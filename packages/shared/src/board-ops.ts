@@ -100,6 +100,7 @@ export function createCard(title: string, patch: CardPatch = {}): Card {
     moveLog: [],
     trail: [],
     links: [],
+    checklist: [],
     github: null,
     number: null,
     sprint: null,
@@ -209,6 +210,13 @@ export function findCard(
     if (index !== -1) return { card: column.cards[index]!, column, index };
   }
   return null;
+}
+
+/** How far a card's checklist is: done and total subtasks, and the rounded percent. */
+export function checklistProgress(card: Pick<Card, 'checklist'>) {
+  const total = card.checklist.length;
+  const done = card.checklist.filter((item) => item.done).length;
+  return { done, total, percent: total ? Math.round((done / total) * 100) : 0 };
 }
 
 /**
@@ -435,6 +443,7 @@ export function mergeSnapshot(local: Board | undefined, remote: Board): Board {
           ...card,
           type: prev.card.type,
           links: prev.card.links,
+          checklist: prev.card.checklist,
           movedAt: prev.card.movedAt,
           moveLog: prev.card.moveLog,
           trail: prev.card.trail,

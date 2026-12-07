@@ -21,6 +21,7 @@ import {
   cardTrail,
   mergeSnapshot,
   archiveBoard,
+  checklistProgress,
 } from './board-ops';
 import { BoardSchema, CardSchema } from './schemas';
 
@@ -167,6 +168,35 @@ describe('copyCardsInto', () => {
     const { board } = seed();
     expect(copyCardsInto(board, 'nope', board, ['x'])).toBe(board);
     expect(copyCardsInto(board, board.columns[0]!.id, board, [])).toBe(board);
+  });
+});
+
+describe('checklist', () => {
+  const item = (text: string, done = false) => ({ id: text, text, done });
+
+  it('reports progress as done/total and a rounded percent', () => {
+    const card = createCard('x', {
+      checklist: [item('a', true), item('b', true), item('c', true), item('d'), item('e')],
+    });
+    expect(checklistProgress(card)).toEqual({ done: 3, total: 5, percent: 60 });
+    expect(checklistProgress(createCard('empty'))).toEqual({ done: 0, total: 0, percent: 0 });
+  });
+
+  it('keeps old cards valid and refuses empty or too many subtasks', () => {
+    const raw = JSON.parse(JSON.stringify(createCard('old'))) as Record<string, unknown>;
+    delete raw.checklist;
+    expect(CardSchema.parse(raw).checklist).toEqual([]);
+    const card = createCard('x');
+    expect(CardSchema.safeParse({ ...card, checklist: [item(' ')] }).success).toBe(false);
+    const many = Array.from({ length: 51 }, (_, i) => item(`t${i}`));
+    expect(CardSchema.safeParse({ ...card, checklist: many }).success).toBe(false);
+  });
+
+  it('survives a GitHub snapshot (GitHub has no place for it)', () => {
+    const { board, c1 } = seed();
+    const local = updateCard(board, c1.id, { checklist: [item('a', true)] });
+    const merged = mergeSnapshot(local, board);
+    expect(findCard(merged, c1.id)!.card.checklist).toEqual([item('a', true)]);
   });
 });
 

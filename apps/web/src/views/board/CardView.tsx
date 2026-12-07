@@ -1,11 +1,12 @@
 import { memo, useEffect, useRef } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import type { Card, Label, ProfileFeatures } from '@devbord/shared';
+import { checklistProgress, type Card, type Label, type ProfileFeatures } from '@devbord/shared';
 import { Badge, PixelIcon, animateFlash, cx } from '../../design';
 import { CARD_TYPE_META, PRIORITY_META, SHIFT, describeDueDate, previewText } from './cardMeta';
 import type { CardMood } from './cardMood';
 import { MoodDecor } from './MoodDecor';
+import { ChecklistBar } from './CardChecklist';
 import './frames.css';
 import { GithubMeta, GithubRef } from '../connections/GithubCardChips';
 import { useIsSelected } from '../../controllers/selectionController';
@@ -52,7 +53,10 @@ export const CardFace = memo(function CardFace({
   const showPoints = features.agile && card.storyPoints !== null;
   const showSprint = features.agile && card.sprint;
   const showLinks = card.links.length > 0;
-  const showMeta = showType || showPriority || showPoints || showSprint || showLinks || due;
+  const progress = checklistProgress(card);
+  const showChecklist = progress.total > 0;
+  const showMeta =
+    showType || showPriority || showPoints || showSprint || showLinks || showChecklist || due;
   // GitHub-style issue reference ("#12") for technical boards.
   const showRef = features.devVocabulary && card.number !== null;
 
@@ -133,6 +137,24 @@ export const CardFace = memo(function CardFace({
             >
               <PixelIcon name="link" size={12} />
               {card.links.length}
+            </span>
+          )}
+          {showChecklist && (
+            // Checklist progress ("3/5" and a mini bar); green once all are done.
+            <span
+              className={cx(
+                'inline-flex items-center gap-1 tabular-nums',
+                progress.percent === 100 ? 'font-semibold' : 'text-muted',
+              )}
+              style={progress.percent === 100 ? { color: 'var(--label-green-ink)' } : undefined}
+            >
+              <PixelIcon name="check" size={12} />
+              {progress.done}/{progress.total}
+              <ChecklistBar
+                percent={progress.percent}
+                label={t('checklist.progress', { done: progress.done, total: progress.total })}
+                className="w-6"
+              />
             </span>
           )}
           {due && (

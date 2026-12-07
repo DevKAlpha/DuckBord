@@ -9,15 +9,21 @@ import {
   type Board,
   type Card,
   type CardPatch,
+  type ChecklistItem,
   type Label,
   type ProfileFeatures,
 } from '@devbord/shared';
 import { Badge, Button, Field, Input, Modal, Select, Textarea, confirm, cx } from '../../design';
 import { CARD_TYPE_META, PRIORITY_META } from './cardMeta';
+import { CardChecklist } from './CardChecklist';
 import { CardCalendar } from '../connections/CardCalendar';
 import { CardLinks } from '../connections/CardLinks';
 import { GithubCardPanel } from '../connections/GithubCardPanel';
 import { useT } from '../../i18n';
+
+/** Drops subtasks left empty, so the card always saves a valid checklist. */
+const cleanChecklist = (items: ChecklistItem[]): ChecklistItem[] =>
+  items.map((i) => ({ ...i, text: i.text.trim() })).filter((i) => i.text);
 
 export interface CardDetailModalProps {
   card: Card | null;
@@ -69,6 +75,7 @@ function CardForm({
     storyPoints: card.storyPoints,
     sprint: card.sprint,
     links: card.links,
+    checklist: card.checklist,
   });
   const set = (patch: CardPatch) => setDraft((d) => ({ ...d, ...patch }));
   const labelIds = draft.labelIds ?? [];
@@ -80,7 +87,11 @@ function CardForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (!canSave) return;
-        onSave(card.id, { ...draft, title: draft.title!.trim() });
+        onSave(card.id, {
+          ...draft,
+          title: draft.title!.trim(),
+          checklist: cleanChecklist(draft.checklist ?? []),
+        });
         onClose();
       }}
     >
@@ -110,6 +121,8 @@ function CardForm({
           onChange={(e) => set({ description: e.target.value })}
         />
       </Field>
+
+      <CardChecklist items={draft.checklist ?? []} onChange={(checklist) => set({ checklist })} />
 
       {labels.length > 0 && (
         <fieldset className="flex flex-col gap-1.5">

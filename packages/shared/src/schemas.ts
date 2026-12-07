@@ -90,6 +90,17 @@ export const CardLinkSchema = z.object({
 });
 export type CardLink = z.infer<typeof CardLinkSchema>;
 
+/** How many subtasks a card's checklist can hold (more means the card should be split). */
+export const CHECKLIST_SIZE = 50;
+
+/** One subtask of a card's checklist. */
+export const ChecklistItemSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().trim().min(1).max(300),
+  done: z.boolean().default(false),
+});
+export type ChecklistItem = z.infer<typeof ChecklistItemSchema>;
+
 export const LabelSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1).max(30),
@@ -120,6 +131,8 @@ export const CardSchema = z.object({
   trail: z.array(TrailStepSchema).max(TRAIL_SIZE).default([]),
   /** Files and pages attached to the card (see CardLinkSchema). */
   links: z.array(CardLinkSchema).max(CARD_LINKS_SIZE).default([]),
+  /** Subtasks, in order. The card shows the progress ("3/5"). */
+  checklist: z.array(ChecklistItemSchema).max(CHECKLIST_SIZE).default([]),
   /** The GitHub issue behind the card, on boards linked to a Project (see github.ts). */
   github: CardGithubSchema.nullable().default(null),
   /** Board-scoped sequential number shown as "#12" (like a GitHub issue). Null on legacy cards. */
