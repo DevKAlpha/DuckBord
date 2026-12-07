@@ -12,6 +12,7 @@
  */
 import {
   BoardSchema,
+  GITHUB_TITLE_MAX,
   NO_STATUS_COLUMN,
   STORY_POINTS,
   type Board,
@@ -262,7 +263,7 @@ export function mapProject(raw: RawProject): { board: Board; meta: ProjectMeta }
 
     const card: Card = {
       id: item.id,
-      title: clip(content.title.trim() || '(sin título)', 200),
+      title: clip(content.title.trim() || '(sin título)', GITHUB_TITLE_MAX),
       description: clip(content.body ?? '', 10_000),
       labelIds: issueLike?.labels.nodes.map((l) => l.id) ?? [],
       dueDate: due ? (values.get(due.id)?.date ?? null) : null,

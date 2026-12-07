@@ -88,7 +88,10 @@ export const CardFace = memo(function CardFace({
           ))}
         </div>
       )}
-      <p className="text-[14px] leading-snug font-semibold break-words">{card.title}</p>
+      {/* Titles go up to 500 characters: the card shows 4 lines, the detail the rest. */}
+      <p className="line-clamp-4 text-[14px] leading-snug font-semibold break-words">
+        {card.title}
+      </p>
       {card.description && (
         <p className="line-clamp-2 text-[13px] leading-snug break-words text-muted">
           {previewText(card.description)}

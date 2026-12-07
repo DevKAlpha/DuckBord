@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
+  CARD_TITLE_MAX,
   CardTypeSchema,
+  GITHUB_TITLE_MAX,
   PrioritySchema,
   STORY_POINTS,
   StoryPointsSchema,
@@ -92,7 +94,8 @@ function CardForm({
         <Input
           id="card-title"
           required
-          maxLength={200}
+          // A linked board's cards are GitHub issues, with GitHub's shorter title limit.
+          maxLength={link ? GITHUB_TITLE_MAX : CARD_TITLE_MAX}
           value={draft.title ?? ''}
           onChange={(e) => set({ title: e.target.value })}
         />

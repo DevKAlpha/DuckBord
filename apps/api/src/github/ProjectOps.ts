@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import {
+  GITHUB_TITLE_MAX,
   NO_STATUS_COLUMN,
   PrioritySchema,
   StoryPointsSchema,
@@ -27,7 +28,7 @@ import * as q from './queries';
  * default would overwrite on GitHub a field the user did not touch.
  */
 const GithubPatchSchema = z.object({
-  title: z.string().trim().min(1).max(200).optional(),
+  title: z.string().trim().min(1).max(GITHUB_TITLE_MAX).optional(),
   description: z.string().max(10_000).optional(),
   labelIds: z.array(z.string().min(1)).optional(),
   storyPoints: StoryPointsSchema.nullable().optional(),
@@ -40,7 +41,7 @@ export const OpSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('createCard'),
     columnId: z.string().min(1),
-    title: z.string().trim().min(1).max(200),
+    title: z.string().trim().min(1).max(GITHUB_TITLE_MAX),
     description: z.string().max(10_000).default(''),
   }),
   z.object({ type: z.literal('updateCard'), cardId: z.string().min(1), patch: GithubPatchSchema }),

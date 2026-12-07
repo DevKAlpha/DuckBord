@@ -147,7 +147,9 @@ function ImportForm({ board, onClose }: Omit<ImportCardsModalProps, 'open'>) {
                         onChange={() => toggle(card.id)}
                       />
                       <span className="flex min-w-0 flex-col">
-                        <span className="text-sm font-semibold break-words">{card.title}</span>
+                        <span className="line-clamp-3 text-sm font-semibold break-words">
+                          {card.title}
+                        </span>
                         {card.description && (
                           <span className="truncate text-xs text-muted">
                             {previewText(card.description)}
