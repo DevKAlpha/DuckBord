@@ -8,8 +8,9 @@
  *
  * Validation uses the shared BoardSchema, the same one IndexedDB and the API use.
  */
-import { BoardSchema, newId, newShareKey, type Board } from '@devbord/shared';
+import { BoardSchema, newId, newShareKey, type Board, type Profile } from '@devbord/shared';
 import { t } from '../i18n';
+import { fromTrello, isTrelloBoard } from './trello';
 
 export const BOARD_FILE_FORMAT = 'devbord.board';
 export const BOARD_FILE_VERSION = 1;
@@ -33,12 +34,14 @@ export function serializeBoard(board: Board): string {
 export class BoardFileError extends Error {}
 
 /**
- * Parses an exported file (or a bare board object) into a NEW board.
+ * Parses an exported file (or a bare board object, or a Trello board export)
+ * into a NEW board. `profile` is only used for Trello boards, which have none:
+ * pass the person's preferred one.
  *
  * The board gets a fresh id, so importing never overwrites an existing board,
  * and importing the same file twice gives two independent copies.
  */
-export function parseBoardFile(text: string): Board {
+export function parseBoardFile(text: string, profile: Profile = 'simple'): Board {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -57,7 +60,9 @@ export function parseBoardFile(text: string): Board {
     throw new BoardFileError(t('file.newer'));
   }
 
-  const result = BoardSchema.safeParse(wrapped ? wrapped.board : data);
+  const result = BoardSchema.safeParse(
+    isTrelloBoard(data) ? fromTrello(data, profile) : wrapped ? wrapped.board : data,
+  );
   if (!result.success) {
     throw new BoardFileError(t('file.damaged'));
   }

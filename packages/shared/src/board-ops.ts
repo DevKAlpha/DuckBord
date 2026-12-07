@@ -9,7 +9,7 @@
  * Unknown ids are a no-op (the board is returned unchanged). That keeps
  * stale UI events (e.g. a double click on a deleted card) harmless.
  */
-import { MOVE_LOG_SIZE, TRAIL_SIZE, type TrailStep } from './schemas';
+import { MOVE_LOG_SIZE, STORY_POINTS, TRAIL_SIZE, type TrailStep } from './schemas';
 import type {
   Board,
   BoardMode,
@@ -18,7 +18,9 @@ import type {
   CardPatch,
   Column,
   Label,
+  Priority,
   Profile,
+  StoryPoints,
 } from './schemas';
 
 /** Collision-safe id. `crypto.randomUUID` exists in modern browsers (secure context) and Node >= 19. */
@@ -347,6 +349,26 @@ export function moveCards(
     return { ...col, cards };
   });
   return touch(board, columns);
+}
+
+// ─── Fields from other tools ────────────────────────────────────────────────
+
+/**
+ * Estimates from other tools (GitHub, Trello) are free numbers; DuckBord uses
+ * Fibonacci. Rounds up to the scale.
+ */
+export function snapPoints(value: number | undefined): StoryPoints | null {
+  if (value === undefined || !(value > 0)) return null;
+  return STORY_POINTS.find((p) => p >= value) ?? 13;
+}
+
+/** "High", "P0", "Alta"… to DuckBord's priority. Unknown names: no priority. */
+export function priorityOf(name: string): Priority | null {
+  const n = name.trim().toLowerCase();
+  if (/^(p0|urgent|critical|high|alta|urgente)/.test(n)) return 'high';
+  if (/^(p1|medium|media|normal)/.test(n)) return 'medium';
+  if (/^(p2|p3|low|baja)/.test(n)) return 'low';
+  return null;
 }
 
 // ─── Cross-board ────────────────────────────────────────────────────────────

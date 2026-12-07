@@ -176,9 +176,18 @@ export const ko: Messages = {
   'errors.load': '보드를 불러오지 못했어요.',
   'errors.connect': '연결하지 못했어요.',
   'file.notJson': '올바른 JSON 파일이 아닙니다.',
-  'file.notBoard': 'DuckBord 보드 파일이 아닙니다.',
+  'file.notBoard': 'DuckBord 또는 Trello 보드 파일이 아닙니다.',
   'file.newer': '더 새로운 버전의 DuckBord에서 만든 파일입니다.',
   'file.damaged': '파일 속 보드가 불완전하거나 손상되었습니다.',
+  'file.untitled': '제목 없음',
+  // Name of a Trello label that has only a color.
+  'labelColor.blue': '파랑',
+  'labelColor.green': '초록',
+  'labelColor.yellow': '노랑',
+  'labelColor.orange': '주황',
+  'labelColor.red': '빨강',
+  'labelColor.purple': '보라',
+  'labelColor.gray': '회색',
 
   // --- canvas, columns and cards -------------------------------------------------------------
   'common.save': '저장',
