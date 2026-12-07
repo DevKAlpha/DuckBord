@@ -94,6 +94,8 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
 - **Recorrido** (botón en el tablero): cada tarjeta guarda las columnas por las que pasa (`Card.trail`, últimas 50; `cardTrail` en shared rellena las antiguas). `views/board/journey.ts` calcula los movimientos (puro, con tests) y `JourneyModal` dibuja el diagrama pixel (adelante arriba, atrás abajo) y el recorrido de cada tarjeta.
 - **Favicon por tema**: `themeController` pone el pato con sombrero del tema (`duckFaviconUri` en `design/duck.ts`) y vuelve a `favicon.svg` en el tema por defecto.
 - Estados de tarjeta (telaraña, caliente, congelada): lógica pura en `views/board/cardMood.ts`, sprites en `MoodDecor.tsx`.
+- **Títulos de tarjeta** (historia 29): hasta 500 caracteres (`CARD_TITLE_MAX`); la tarjeta muestra 4 líneas y el detalle el resto. En tableros vinculados a GitHub el límite es 256 (`GITHUB_TITLE_MAX`, el de las issues), en el compositor, el detalle y las ops de la API.
+- **Checklist** (historia 30): `Card.checklist` (máx. 50 subtareas de 300 caracteres) se edita en el borrador del detalle (`views/board/CardChecklist`) y se guarda con la tarjeta. La tarjeta muestra el progreso "3/5" con una barra (`checklistProgress` en shared). No viaja a GitHub: `mergeSnapshot` lo conserva. "Ocultar marcadas" es solo de la vista, no se guarda.
 
 ## Comandos
 ```

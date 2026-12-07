@@ -352,6 +352,17 @@ export const en: Messages = {
   'links.name': 'Name (optional)',
   'links.attach': 'Attach',
 
+  // --- Checklist --------------------------------------------------------------------------
+  'checklist.title': 'Checklist',
+  'checklist.placeholder': 'Add a subtask…',
+  'checklist.add': 'Add',
+  'checklist.item': 'Subtask',
+  'checklist.remove': 'Remove “{text}”',
+  'checklist.hideDone': 'Hide checked',
+  'checklist.showDone': 'Show checked ({n})',
+  'checklist.progress': '{done} of {total} subtasks done',
+  'checklist.full': 'Up to {max} subtasks: if you need more, split the card.',
+
   // --- GitHub -------------------------------------------------------------------------------------
   'github.error': 'GitHub error.',
   'github.sync.off': 'Not synced',

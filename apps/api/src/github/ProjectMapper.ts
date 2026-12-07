@@ -276,6 +276,7 @@ export function mapProject(raw: RawProject): { board: Board; meta: ProjectMeta }
       moveLog: [],
       trail: [],
       links: [],
+      checklist: [],
       number: issueLike?.number ?? null,
       sprint: iteration ? clip(values.get(iteration.id)?.title ?? '', 30) || null : null,
       github: issueLike

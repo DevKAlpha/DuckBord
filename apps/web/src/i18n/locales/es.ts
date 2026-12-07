@@ -357,6 +357,17 @@ export const es = {
   'links.name': 'Nombre (opcional)',
   'links.attach': 'Adjuntar',
 
+  // --- Checklist --------------------------------------------------------------------------
+  'checklist.title': 'Checklist',
+  'checklist.placeholder': 'Añadir una subtarea…',
+  'checklist.add': 'Añadir',
+  'checklist.item': 'Subtarea',
+  'checklist.remove': 'Quitar «{text}»',
+  'checklist.hideDone': 'Ocultar marcadas',
+  'checklist.showDone': 'Mostrar marcadas ({n})',
+  'checklist.progress': '{done} de {total} subtareas hechas',
+  'checklist.full': 'Máximo {max} subtareas: si hacen falta más, divide la tarjeta.',
+
   // --- GitHub -----------------------------------------------------------------------------
   'github.error': 'Error con GitHub.',
   'github.sync.off': 'Sin sincronizar',

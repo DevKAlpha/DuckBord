@@ -350,6 +350,17 @@ export const ko: Messages = {
   'links.name': '이름 (선택)',
   'links.attach': '첨부',
 
+  // --- Checklist --------------------------------------------------------------------------
+  'checklist.title': '체크리스트',
+  'checklist.placeholder': '하위 작업 추가…',
+  'checklist.add': '추가',
+  'checklist.item': '하위 작업',
+  'checklist.remove': '「{text}」 빼기',
+  'checklist.hideDone': '완료 항목 숨기기',
+  'checklist.showDone': '완료 항목 보기 ({n})',
+  'checklist.progress': '하위 작업 {total}개 중 {done}개 완료',
+  'checklist.full': '하위 작업은 최대 {max}개예요. 더 필요하면 카드를 나누세요.',
+
   // --- GitHub -------------------------------------------------------------------------------------
   'github.error': 'GitHub 오류.',
   'github.sync.off': '동기화 안 됨',
