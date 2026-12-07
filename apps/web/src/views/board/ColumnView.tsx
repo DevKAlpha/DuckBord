@@ -1,7 +1,14 @@
 import { memo, useEffect, useRef } from 'react';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { isOverWip, type Column, type Label, type ProfileFeatures } from '@devbord/shared';
+import {
+  CARD_TITLE_MAX,
+  GITHUB_TITLE_MAX,
+  isOverWip,
+  type Column,
+  type Label,
+  type ProfileFeatures,
+} from '@devbord/shared';
 import {
   IconButton,
   PixelIcon,
@@ -258,6 +265,8 @@ export const ColumnView = memo(function ColumnView({
         triggerLabel={t('column.addCard')}
         placeholder={t('column.cardPlaceholder')}
         submitLabel={t('common.add')}
+        // A linked board's cards are GitHub issues, with GitHub's shorter title limit.
+        maxLength={locked ? GITHUB_TITLE_MAX : CARD_TITLE_MAX}
         onSubmit={(title) => onAddCard(column.id, title)}
       />
     </section>

@@ -98,6 +98,12 @@ export const CardGithubSchema = z.object({
 });
 export type CardGithub = z.infer<typeof CardGithubSchema>;
 
+/**
+ * Longest issue title GitHub accepts. Cards of a linked board stay under it,
+ * so saving a title never fails on GitHub's side.
+ */
+export const GITHUB_TITLE_MAX = 256;
+
 /** Card fields a GitHub Project holds (the rest, like links and type, stay in DuckBord). */
 export const GITHUB_CARD_FIELDS = [
   'title',

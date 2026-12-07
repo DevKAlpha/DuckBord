@@ -7,6 +7,8 @@ export interface ComposerProps {
   triggerLabel: string;
   placeholder: string;
   submitLabel: string;
+  /** Longest text accepted (the card title limit of the board). */
+  maxLength: number;
   onSubmit: (text: string) => void;
 }
 
@@ -14,7 +16,13 @@ export interface ComposerProps {
  * Inline "add item" composer (Trello-style).
  * Enter submits and keeps the composer open for fast entry; Escape closes it.
  */
-export function Composer({ triggerLabel, placeholder, submitLabel, onSubmit }: ComposerProps) {
+export function Composer({
+  triggerLabel,
+  placeholder,
+  submitLabel,
+  maxLength,
+  onSubmit,
+}: ComposerProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -42,7 +50,7 @@ export function Composer({ triggerLabel, placeholder, submitLabel, onSubmit }: C
         aria-label={placeholder}
         placeholder={placeholder}
         value={text}
-        maxLength={200}
+        maxLength={maxLength}
         className="min-h-16"
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {

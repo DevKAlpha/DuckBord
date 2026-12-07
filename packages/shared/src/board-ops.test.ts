@@ -104,6 +104,13 @@ describe('agile fields', () => {
     expect(parsed.columns[0]!.wipLimit).toBeNull();
   });
 
+  it('takes titles up to 500 characters', () => {
+    const card = createCard('x');
+    expect(CardSchema.safeParse({ ...card, title: 'a'.repeat(450) }).success).toBe(true);
+    expect(CardSchema.safeParse({ ...card, title: 'a'.repeat(500) }).success).toBe(true);
+    expect(CardSchema.safeParse({ ...card, title: 'a'.repeat(501) }).success).toBe(false);
+  });
+
   it('accepts only Fibonacci story points', () => {
     const card = createCard('x');
     expect(CardSchema.safeParse({ ...card, storyPoints: 5 }).success).toBe(true);

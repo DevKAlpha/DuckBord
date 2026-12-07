@@ -458,6 +458,8 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                 triggerLabel={t('canvas.addColumn')}
                 placeholder={t('column.name')}
                 submitLabel={t('canvas.createColumn')}
+                // Same limit as renaming a column (ColumnSchema.title).
+                maxLength={60}
                 onSubmit={(title) => ctrl().addColumn(board.id, title)}
               />
             )}

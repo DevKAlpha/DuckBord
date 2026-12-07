@@ -171,7 +171,7 @@ export function JourneyModal({
                     key={card.id}
                     className="rounded-lg border border-line-soft bg-card p-2.5 text-sm"
                   >
-                    <p className="mb-1.5 font-semibold break-words">
+                    <p className="mb-1.5 line-clamp-3 font-semibold break-words">
                       {card.number !== null && (
                         <span className="mr-1.5 text-faint">#{card.number}</span>
                       )}

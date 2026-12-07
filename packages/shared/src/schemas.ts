@@ -69,6 +69,13 @@ export const STORY_POINTS = [1, 2, 3, 5, 8, 13] as const;
 export const StoryPointsSchema = z.literal(STORY_POINTS);
 export type StoryPoints = z.infer<typeof StoryPointsSchema>;
 
+/**
+ * Longest card title: room for a whole user story sentence (Trello allows far
+ * more; at 200, 13 of 126 migrated cards did not fit). Cards clip it to a few
+ * lines; the detail shows it whole.
+ */
+export const CARD_TITLE_MAX = 500;
+
 /** How many files or links a card can hold. */
 export const CARD_LINKS_SIZE = 20;
 
@@ -92,7 +99,7 @@ export type Label = z.infer<typeof LabelSchema>;
 
 export const CardSchema = z.object({
   id: z.string().min(1),
-  title: z.string().trim().min(1).max(200),
+  title: z.string().trim().min(1).max(CARD_TITLE_MAX),
   description: z.string().max(10_000).default(''),
   /** References Label.id entries defined on the parent board. */
   labelIds: z.array(z.string()).default([]),
