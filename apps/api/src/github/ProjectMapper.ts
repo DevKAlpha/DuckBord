@@ -14,12 +14,12 @@ import {
   BoardSchema,
   GITHUB_TITLE_MAX,
   NO_STATUS_COLUMN,
-  STORY_POINTS,
+  priorityOf,
+  snapPoints,
   type Board,
   type Card,
   type LabelColor,
   type Priority,
-  type StoryPoints,
 } from '@devbord/shared';
 
 // ── Raw GraphQL shapes (only what queries.ts asks for) ────────────────────────
@@ -180,21 +180,6 @@ export function labelColor(hex: string): LabelColor {
   if (hue < 170) return 'green';
   if (hue < 250) return 'blue';
   return 'purple';
-}
-
-/** GitHub estimates are free numbers; DuckBord uses Fibonacci. Round up to the scale. */
-export function snapPoints(value: number | undefined): StoryPoints | null {
-  if (value === undefined || !(value > 0)) return null;
-  return STORY_POINTS.find((p) => p >= value) ?? 13;
-}
-
-/** "High", "P0", "Alta"… to DuckBord's priority. Unknown names: no priority. */
-export function priorityOf(name: string): Priority | null {
-  const n = name.trim().toLowerCase();
-  if (/^(p0|urgent|critical|high|alta|urgente)/.test(n)) return 'high';
-  if (/^(p1|medium|media|normal)/.test(n)) return 'medium';
-  if (/^(p2|p3|low|baja)/.test(n)) return 'low';
-  return null;
 }
 
 const clip = (s: string, max: number) => (s.length > max ? s.slice(0, max) : s);

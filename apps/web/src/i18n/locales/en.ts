@@ -175,9 +175,18 @@ export const en: Messages = {
   'errors.load': 'Your boards could not be loaded.',
   'errors.connect': 'Could not connect.',
   'file.notJson': 'The file is not valid JSON.',
-  'file.notBoard': 'The file is not a DuckBord board.',
+  'file.notBoard': 'The file is not a DuckBord or Trello board.',
   'file.newer': 'The file comes from a newer version of DuckBord.',
   'file.damaged': 'The board in the file is incomplete or damaged.',
+  'file.untitled': 'Untitled',
+  // Name of a Trello label that has only a color.
+  'labelColor.blue': 'Blue',
+  'labelColor.green': 'Green',
+  'labelColor.yellow': 'Yellow',
+  'labelColor.orange': 'Orange',
+  'labelColor.red': 'Red',
+  'labelColor.purple': 'Purple',
+  'labelColor.gray': 'Gray',
 
   // --- canvas, columns and cards -------------------------------------------------------------
   'common.save': 'Save',

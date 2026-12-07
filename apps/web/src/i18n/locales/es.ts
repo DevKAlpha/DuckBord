@@ -178,9 +178,18 @@ export const es = {
   'errors.load': 'No se pudieron cargar tus tableros.',
   'errors.connect': 'No se pudo conectar.',
   'file.notJson': 'El archivo no es un JSON válido.',
-  'file.notBoard': 'El archivo no es un tablero de DuckBord.',
+  'file.notBoard': 'El archivo no es un tablero de DuckBord ni de Trello.',
   'file.newer': 'El archivo viene de una versión más nueva de DuckBord.',
   'file.damaged': 'El tablero del archivo está incompleto o dañado.',
+  'file.untitled': 'Sin título',
+  // Name of a Trello label that has only a color.
+  'labelColor.blue': 'Azul',
+  'labelColor.green': 'Verde',
+  'labelColor.yellow': 'Amarillo',
+  'labelColor.orange': 'Naranja',
+  'labelColor.red': 'Rojo',
+  'labelColor.purple': 'Morado',
+  'labelColor.gray': 'Gris',
 
   // --- board canvas, columns and cards ---------------------------------------------
   'common.save': 'Guardar',

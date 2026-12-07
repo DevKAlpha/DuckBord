@@ -1,11 +1,11 @@
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
-import { NO_STATUS_COLUMN, type Board } from '@devbord/shared';
+import { NO_STATUS_COLUMN, priorityOf, snapPoints, type Board } from '@devbord/shared';
 import { createApp } from '../app';
 import type { GithubConfig } from '../config';
 import { decrypt, encrypt, signPayload } from './crypto';
 import { FakeGithub } from './FakeGithub';
-import { labelColor, priorityOf, snapPoints } from './ProjectMapper';
+import { labelColor } from './ProjectMapper';
 
 const CONFIG: GithubConfig = {
   fake: false,
