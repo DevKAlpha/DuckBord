@@ -366,6 +366,20 @@ export const es = {
   'links.name': 'Nombre (opcional)',
   'links.attach': 'Adjuntar',
 
+  // --- Search and filters -------------------------------------------------------------------
+  'filter.search': 'Buscar tarjetas',
+  'filter.button': 'Filtros',
+  'filter.buttonCount': 'Filtros ({n})',
+  'filter.clear': 'Limpiar',
+  'filter.due.any': 'Cualquier fecha',
+  'filter.due.overdue': 'Vencidas',
+  'filter.due.week': 'Vencen esta semana',
+  'filter.due.none': 'Sin fecha',
+  'filter.hideEmpty': 'Ocultar columnas sin coincidencias',
+  'filter.matches_one': '{n} tarjeta coincide',
+  'filter.matches_other': '{n} tarjetas coinciden',
+  'filter.none': 'Ninguna tarjeta coincide.',
+
   // --- Checklist --------------------------------------------------------------------------
   'checklist.title': 'Checklist',
   'checklist.placeholder': 'Añadir una subtarea…',

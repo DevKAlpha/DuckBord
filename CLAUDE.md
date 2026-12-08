@@ -103,6 +103,7 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
 - Estados de tarjeta (telaraña, caliente, congelada): lógica pura en `views/board/cardMood.ts`, sprites en `MoodDecor.tsx`.
 - **Títulos de tarjeta** (historia 29): hasta 500 caracteres (`CARD_TITLE_MAX`); la tarjeta muestra 4 líneas y el detalle el resto. En tableros vinculados a GitHub el límite es 256 (`GITHUB_TITLE_MAX`, el de las issues), en el compositor, el detalle y las ops de la API.
 - **Checklist** (historia 30): `Card.checklist` (máx. 50 subtareas de 300 caracteres) se edita en el borrador del detalle (`views/board/CardChecklist`) y se guarda con la tarjeta. La tarjeta muestra el progreso "3/5" con una barra (`checklistProgress` en shared). No viaja a GitHub: `mergeSnapshot` lo conserva. "Ocultar marcadas" es solo de la vista, no se guarda.
+- **Buscar y filtrar** (historia 31): `views/board/FilterBar` (cabecera del tablero) edita un filtro por tablero que vive en memoria durante la sesión (`controllers/filterController`, nunca se guarda en el tablero). `cardMatches` es puro: el texto ignora mayúsculas y tildes y busca en título, descripción, `#número`, etiquetas y subtareas; dentro de un grupo basta una opción y todos los grupos usados deben cumplirse. `BoardCanvas` pasa a cada columna sus `visibleCards` (chip con lupa y número) y atenúa u oculta las que no tienen coincidencias; el arrastre sigue calculando sobre el tablero completo.
 
 ## Comandos
 ```
