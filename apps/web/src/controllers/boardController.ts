@@ -20,6 +20,7 @@ import type {
 } from '@devbord/shared';
 import { boardRepository, type BoardRepository } from '../models/repositories';
 import { announceMove } from './connectionsController';
+import { useIdentity } from './identityController';
 import { t } from '../i18n';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
@@ -47,6 +48,33 @@ let githubSink: GithubSink | null = null;
 export const setGithubSink = (sink: GithubSink | null) => {
   githubSink = sink;
 };
+
+/**
+ * Who is acting, for comments, activity and the trash: the team name on team
+ * boards (null until the person gives one), null on personal boards.
+ */
+const actor = (board: Board): ops.Actor =>
+  board.mode === 'team' ? useIdentity.getState().name.trim() || null : null;
+
+/** Card fields whose changes show in the card's activity ("Cambió el título"). */
+const TRACKED_FIELDS = [
+  'title',
+  'description',
+  'labelIds',
+  'dueDate',
+  'type',
+  'priority',
+  'storyPoints',
+  'sprint',
+  'links',
+  'checklist',
+] as const;
+
+/** The tracked fields that `patch` really changes (the form saves every field). */
+const changedFields = (card: Card | undefined, patch: CardPatch): string[] =>
+  TRACKED_FIELDS.filter(
+    (key) => key in patch && JSON.stringify(patch[key]) !== JSON.stringify(card?.[key]),
+  );
 
 /** Ops that move `cardIds` to where they are in `next` (after the card above each one). */
 function moveOps(next: Board, cardIds: string[]): GithubOp[] {
@@ -111,7 +139,15 @@ export interface BoardState {
 
   addCard: (boardId: string, columnId: string, title: string) => void;
   updateCard: (boardId: string, cardId: string, patch: CardPatch) => void;
+  /** Sends the card to the board's trash (deletes it for good on linked boards). */
   removeCard: (boardId: string, cardId: string) => void;
+  /** Takes a card out of the trash, back into its column. */
+  restoreCard: (boardId: string, cardId: string) => void;
+  /** Deletes every card in the trash for good. */
+  emptyTrash: (boardId: string) => void;
+  /** Adds a comment, saved at once (not with the card form). */
+  addComment: (boardId: string, cardId: string, text: string) => void;
+  removeComment: (boardId: string, cardId: string, commentId: string) => void;
   moveCard: (boardId: string, cardId: string, toColumnId: string, toIndex: number) => void;
   /** Moves several selected cards as a block (see ops.moveCards). */
   moveCards: (boardId: string, cardIds: string[], toColumnId: string, toIndex: number) => void;
@@ -245,13 +281,16 @@ export function createBoardController(repo: BoardRepository) {
         title.trim() &&
         mutate(
           id,
-          (b) =>
+          (b) => {
             // New cards start from the board template (e.g. the Scrum user story).
-            ops.addNewCard(
-              b,
-              columnId,
-              ops.createCard(title, { description: b.cardTemplate ?? '' }),
-            ),
+            const card = ops.createCard(title, { description: b.cardTemplate ?? '' });
+            return ops.recordActivity(ops.addNewCard(b, columnId, card), [card.id], {
+              kind: 'created',
+              at: card.createdAt,
+              by: actor(b),
+              to: columnId,
+            });
+          },
           (b) => [
             {
               type: 'createCard',
@@ -266,7 +305,13 @@ export function createBoardController(repo: BoardRepository) {
         const before = board ? ops.findCard(board, cardId)?.card : undefined;
         mutate(
           id,
-          (b) => ops.updateCard(b, cardId, patch),
+          (b) => {
+            const next = ops.updateCard(b, cardId, patch);
+            const fields = changedFields(before, patch);
+            return fields.length
+              ? ops.recordActivity(next, [cardId], { kind: 'edited', by: actor(b), fields })
+              : next;
+          },
           () => {
             const out = githubPatch(before, patch);
             return out ? [{ type: 'updateCard', cardId, patch: out }] : [];
@@ -276,15 +321,23 @@ export function createBoardController(repo: BoardRepository) {
       removeCard: (id, cardId) =>
         mutate(
           id,
-          (b) => ops.removeCard(b, cardId),
+          // Into the trash, except on linked boards: there it deletes the GitHub
+          // item, and bringing it back would need a new issue.
+          (b) => (b.github ? ops.removeCard(b, cardId) : ops.trashCard(b, cardId, actor(b))),
           () => [{ type: 'removeCard', cardId }],
         ),
+      restoreCard: (id, cardId) => mutate(id, (b) => ops.restoreCard(b, cardId, actor(b))),
+      emptyTrash: (id) => mutate(id, ops.emptyTrash),
+      addComment: (id, cardId, text) =>
+        mutate(id, (b) => ops.addComment(b, cardId, text, actor(b))),
+      removeComment: (id, cardId, commentId) =>
+        mutate(id, (b) => ops.removeComment(b, cardId, commentId)),
       moveCard: (id, cardId, toColumnId, toIndex) =>
         mutate(
           id,
           (b) => {
             announceMove(b, [cardId], toColumnId);
-            return ops.moveCard(b, cardId, toColumnId, toIndex);
+            return ops.recordMoves(b, ops.moveCard(b, cardId, toColumnId, toIndex), actor(b));
           },
           (next) => moveOps(next, [cardId]),
         ),
@@ -293,7 +346,7 @@ export function createBoardController(repo: BoardRepository) {
           id,
           (b) => {
             announceMove(b, cardIds, toColumnId);
-            return ops.moveCards(b, cardIds, toColumnId, toIndex);
+            return ops.recordMoves(b, ops.moveCards(b, cardIds, toColumnId, toIndex), actor(b));
           },
           // Board order, so each card lands after the one placed before it.
           (next) =>

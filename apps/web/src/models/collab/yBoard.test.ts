@@ -8,6 +8,8 @@ import {
   removeCard,
   renameColumn,
   updateCard,
+  addComment,
+  trashCard,
 } from '@devbord/shared';
 import { readBoard, writeBoard } from './yBoard';
 
@@ -47,6 +49,25 @@ describe('yBoard', () => {
 
   it('returns null for an empty document (teammate not synced yet)', () => {
     expect(readBoard(new Y.Doc())).toBeNull();
+  });
+
+  it('keeps both comments when two people comment on a card at once', () => {
+    const { board, a, b, sync } = twoPeers();
+    const one = board.columns[0]!.cards[0]!.id;
+    writeBoard(a, addComment(readBoard(a)!, one, 'Hola de Ana', 'Ana'));
+    writeBoard(b, addComment(readBoard(b)!, one, 'Hola de Beto', 'Beto'));
+    sync();
+    const comments = readBoard(a)!.columns[0]!.cards[0]!.comments.map((c) => c.text);
+    expect(comments.sort()).toEqual(['Hola de Ana', 'Hola de Beto']);
+    expect(readBoard(b)).toEqual(readBoard(a));
+  });
+
+  it('syncs the trash', () => {
+    const { board, a, b, sync } = twoPeers();
+    const one = board.columns[0]!.cards[0]!.id;
+    writeBoard(a, trashCard(readBoard(a)!, one, 'Ana'));
+    sync();
+    expect(readBoard(b)!.trash.map((e) => e.card.id)).toEqual([one]);
   });
 
   it('merges simultaneous edits to different cards without losing any', () => {

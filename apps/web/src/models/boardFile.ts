@@ -23,7 +23,8 @@ export function serializeBoard(board: Board): string {
       version: BOARD_FILE_VERSION,
       exportedAt: new Date().toISOString(),
       // Never export the team invite secret: a shared file must not grant room access.
-      board: { ...board, shareKey: null },
+      // Nor the trash: a shared file should not carry cards that were deleted.
+      board: { ...board, shareKey: null, trash: [] },
     },
     null,
     2,

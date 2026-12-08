@@ -552,6 +552,10 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
         labels={board.labels}
         features={features}
         board={board.github ? board : undefined}
+        columns={board.columns}
+        team={team}
+        onComment={(cardId, text) => ctrl().addComment(board.id, cardId, text)}
+        onRemoveComment={(cardId, commentId) => ctrl().removeComment(board.id, cardId, commentId)}
         onClose={() => setOpenCardId(null)}
         onSave={(cardId, patch) => ctrl().updateCard(board.id, cardId, patch)}
         onDelete={(cardId) =>

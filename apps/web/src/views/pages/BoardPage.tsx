@@ -9,6 +9,7 @@ import { ExportMenu } from '../board/ExportMenu';
 import { FilterBar } from '../board/FilterBar';
 import { ImportCardsModal } from '../board/ImportCardsModal';
 import { JourneyModal } from '../board/JourneyModal';
+import { TrashModal } from '../board/TrashModal';
 import { ConnectionsModal } from '../connections/ConnectionsModal';
 import { GithubBadge } from '../connections/GithubBadge';
 import { useGithub } from '../../controllers/githubController';
@@ -38,6 +39,7 @@ export function BoardPage() {
   const [importing, setImporting] = useState(false);
   const [journey, setJourney] = useState(false);
   const [connections, setConnections] = useState(false);
+  const [trash, setTrash] = useState(false);
   const team = board?.mode === 'team';
   const sketchOpen = useSketch((s) => s.open && s.boardId === boardId);
 
@@ -121,6 +123,13 @@ export function BoardPage() {
               {t('board.importCards')}
             </Button>
           )}
+          {/* Deleted cards wait here (linked boards delete on GitHub, with no trash). */}
+          {!board.github && board.trash.length > 0 && (
+            <Button size="sm" onClick={() => setTrash(true)}>
+              <PixelIcon name="trash" />
+              {t('trash.button', { n: board.trash.length })}
+            </Button>
+          )}
           <IconButton
             icon="archive"
             label={t('board.archive')}
@@ -178,6 +187,7 @@ export function BoardPage() {
       <ImportCardsModal open={importing} board={board} onClose={() => setImporting(false)} />
       <JourneyModal open={journey} board={board} onClose={() => setJourney(false)} />
       <ConnectionsModal open={connections} board={board} onClose={() => setConnections(false)} />
+      <TrashModal open={trash} board={board} onClose={() => setTrash(false)} />
     </AppShell>
   );
 }

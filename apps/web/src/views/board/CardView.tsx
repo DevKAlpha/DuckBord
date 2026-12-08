@@ -55,8 +55,16 @@ export const CardFace = memo(function CardFace({
   const showLinks = card.links.length > 0;
   const progress = checklistProgress(card);
   const showChecklist = progress.total > 0;
+  const showComments = card.comments.length > 0;
   const showMeta =
-    showType || showPriority || showPoints || showSprint || showLinks || showChecklist || due;
+    showType ||
+    showPriority ||
+    showPoints ||
+    showSprint ||
+    showLinks ||
+    showChecklist ||
+    showComments ||
+    due;
   // GitHub-style issue reference ("#12") for technical boards.
   const showRef = features.devVocabulary && card.number !== null;
 
@@ -137,6 +145,15 @@ export const CardFace = memo(function CardFace({
             >
               <PixelIcon name="link" size={12} />
               {card.links.length}
+            </span>
+          )}
+          {showComments && (
+            <span
+              className="inline-flex items-center gap-1 text-muted tabular-nums"
+              aria-label={t.n('card.comments', card.comments.length)}
+            >
+              <PixelIcon name="comment" size={12} />
+              {card.comments.length}
             </span>
           )}
           {showChecklist && (

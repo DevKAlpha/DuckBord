@@ -101,6 +101,46 @@ export const ChecklistItemSchema = z.object({
 });
 export type ChecklistItem = z.infer<typeof ChecklistItemSchema>;
 
+/**
+ * Who did something on a board: the person's name on team boards, null on
+ * personal boards (only one person works there).
+ */
+export const ActorSchema = z.string().trim().max(30).nullable().default(null);
+export type Actor = z.infer<typeof ActorSchema>;
+
+/** How many comments a card keeps (the oldest drop off first). */
+export const COMMENTS_SIZE = 200;
+
+/** A comment on a card, with its author and time. */
+export const CommentSchema = z.object({
+  id: z.string().min(1),
+  by: ActorSchema,
+  text: z.string().trim().min(1).max(2_000),
+  at: z.iso.datetime(),
+});
+/** Named CardComment: `Comment` is already a DOM type. */
+export type CardComment = z.infer<typeof CommentSchema>;
+
+/** How many activity entries a card keeps (the oldest drop off first). */
+export const ACTIVITY_SIZE = 50;
+
+/**
+ * One line of a card's history: who created, moved, edited or restored it,
+ * and when. Columns are ids, so a renamed column shows its new name.
+ */
+export const ActivitySchema = z.object({
+  at: z.iso.datetime(),
+  by: ActorSchema,
+  kind: z.enum(['created', 'moved', 'edited', 'restored']),
+  /** Column the card left (moved). */
+  from: z.string().nullable().default(null),
+  /** Column the card is in after it (created, moved, restored). */
+  to: z.string().nullable().default(null),
+  /** Card fields that changed (edited), e.g. ["title", "dueDate"]. */
+  fields: z.array(z.string()).default([]),
+});
+export type Activity = z.infer<typeof ActivitySchema>;
+
 export const LabelSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1).max(30),
@@ -133,6 +173,10 @@ export const CardSchema = z.object({
   links: z.array(CardLinkSchema).max(CARD_LINKS_SIZE).default([]),
   /** Subtasks, in order. The card shows the progress ("3/5"). */
   checklist: z.array(ChecklistItemSchema).max(CHECKLIST_SIZE).default([]),
+  /** Comments, oldest first. */
+  comments: z.array(CommentSchema).max(COMMENTS_SIZE).default([]),
+  /** History of the card, oldest first (see ActivitySchema). */
+  activity: z.array(ActivitySchema).max(ACTIVITY_SIZE).default([]),
   /** The GitHub issue behind the card, on boards linked to a Project (see github.ts). */
   github: CardGithubSchema.nullable().default(null),
   /** Board-scoped sequential number shown as "#12" (like a GitHub issue). Null on legacy cards. */
@@ -158,6 +202,18 @@ export const ColumnSchema = z.object({
   cards: z.array(CardSchema),
 });
 export type Column = z.infer<typeof ColumnSchema>;
+
+/** How many deleted cards the trash keeps (the oldest drop off first). */
+export const TRASH_SIZE = 30;
+
+/** A deleted card, kept so it can be restored to the column it was in. */
+export const TrashEntrySchema = z.object({
+  card: CardSchema,
+  columnId: z.string().min(1),
+  deletedAt: z.iso.datetime(),
+  by: ActorSchema,
+});
+export type TrashEntry = z.infer<typeof TrashEntrySchema>;
 
 /**
  * A board is stored as one aggregate document (columns + cards nested).
@@ -192,6 +248,8 @@ export const BoardSchema = z.object({
    * downloaded (JSON) or deleted. Null: an active board.
    */
   archivedAt: z.iso.datetime().nullable().default(null),
+  /** Cards deleted lately, newest last (see TrashEntrySchema). */
+  trash: z.array(TrashEntrySchema).max(TRASH_SIZE).default([]),
   columns: z.array(ColumnSchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

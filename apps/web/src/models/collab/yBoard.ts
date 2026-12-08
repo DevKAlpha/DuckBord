@@ -10,6 +10,8 @@
  *   labels                               JSON array (small, last writer wins)
  *   columns: Y.Array<Y.Map>              id, title, wipLimit, cards
  *     cards: Y.Array<Y.Map>              one map per card, one key per field
+ *       comments: Y.Array<Y.Map>         one map per comment, so two people
+ *                                        commenting at once both keep theirs
  *
  * The app keeps using its pure board operations. `writeBoard` reconciles the
  * document to the new board with a minimal diff, so the rest of the code does
@@ -28,6 +30,8 @@ const META_KEYS = [
   'templateId',
   'cardTemplate',
   'nextNumber',
+  // Deleted cards: one JSON value, last writer wins (two deletes at once are rare).
+  'trash',
   'createdAt',
   'updatedAt',
 ] as const;
@@ -74,9 +78,32 @@ function reconcile<T extends { id: string }>(
   });
 }
 
+const buildComment = (comment: Plain & { id: string }) => {
+  const map = new Y.Map<unknown>();
+  patchMap(map, comment);
+  return map;
+};
+
+/** Writes a card's fields into its map; comments go in their own array. */
+function patchCard(map: Y.Map<unknown>, card: Card) {
+  patchMap(map, card as unknown as Plain, ['comments']);
+  let comments = map.get('comments');
+  if (!(comments instanceof Y.Array)) {
+    comments = new Y.Array<Y.Map<unknown>>();
+    map.set('comments', comments);
+  }
+  reconcile(comments as Y.Array<Y.Map<unknown>>, card.comments, buildComment, (m, c) =>
+    patchMap(m, c),
+  );
+}
+
+/** A new card map, built whole: an array cannot be read before it joins the document. */
 const buildCard = (card: Card) => {
   const map = new Y.Map<unknown>();
-  patchMap(map, card as unknown as Plain);
+  patchMap(map, card as unknown as Plain, ['comments']);
+  const comments = new Y.Array<Y.Map<unknown>>();
+  comments.insert(0, card.comments.map(buildComment));
+  map.set('comments', comments);
   return map;
 };
 
@@ -106,7 +133,7 @@ export function writeBoard(doc: Y.Doc, board: Board, origin: unknown = 'local') 
     reconcile(columns, board.columns, buildColumn, (map, column) => {
       patchMap(map, column as unknown as Plain, ['cards']);
       reconcile(map.get('cards') as Y.Array<Y.Map<unknown>>, column.cards, buildCard, (cm, card) =>
-        patchMap(cm, card as unknown as Plain),
+        patchCard(cm, card),
       );
     });
   }, origin);
