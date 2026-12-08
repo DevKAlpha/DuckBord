@@ -373,6 +373,21 @@ export const ko: Messages = {
   'filter.matches_other': '{n}개 카드 일치',
   'filter.none': '일치하는 카드가 없어요.',
 
+  // --- Calendar view (story 34) -----------------------------------------------------------
+  'calendarView.switch': '보드 보기',
+  'calendarView.boardView': '보드',
+  'calendarView.calendarView': '캘린더',
+  'calendarView.prev': '이전',
+  'calendarView.next': '다음',
+  'calendarView.today': '오늘',
+  'calendarView.mode': '보기 단위',
+  'calendarView.month': '월',
+  'calendarView.week': '주',
+  'calendarView.add': '{date} 마감 새 카드',
+  'calendarView.more': '+{n}개 더',
+  'calendarView.newIn': '{date} 마감 새 카드, {column}에 추가:',
+  'calendarView.moveHint': '끌어 놓거나 Alt+화살표로 날짜를 바꾸세요',
+
   // --- Comments, activity and trash ---------------------------------------------------------
   'comments.placeholder': '댓글을 쓰세요…',
   'comments.send': '댓글 달기',

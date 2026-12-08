@@ -375,6 +375,21 @@ export const en: Messages = {
   'filter.matches_other': '{n} cards match',
   'filter.none': 'No card matches.',
 
+  // --- Calendar view (story 34) -----------------------------------------------------------
+  'calendarView.switch': 'Board view',
+  'calendarView.boardView': 'Board',
+  'calendarView.calendarView': 'Calendar',
+  'calendarView.prev': 'Previous',
+  'calendarView.next': 'Next',
+  'calendarView.today': 'Today',
+  'calendarView.mode': 'Show by',
+  'calendarView.month': 'Month',
+  'calendarView.week': 'Week',
+  'calendarView.add': 'New card due {date}',
+  'calendarView.more': '+{n} more',
+  'calendarView.newIn': 'New card due {date}, in {column}:',
+  'calendarView.moveHint': 'Drag or use Alt+arrows to change the date',
+
   // --- Comments, activity and trash ---------------------------------------------------------
   'comments.placeholder': 'Write a comment…',
   'comments.send': 'Comment',

@@ -116,6 +116,11 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   `views/board/CardActivity` muestra la línea de tiempo (`activity.ts`, pura; las tarjetas antiguas cuentan sus movimientos desde `Card.trail`). `TrashModal` restaura o vacía.
 
   En equipo, los comentarios van como `Y.Array` dentro de la tarjeta (`yBoard.ts`), para que dos comentarios simultáneos no se pisen; la papelera es un valor más del tablero. La exportación JSON sale sin papelera.
+- **Vista Calendario** (historia 34): el selector "Tablero | Calendario" de la cabecera (estado de la página, no se guarda) cambia `BoardCanvas` por `views/board/CalendarView`. Hay vista de mes (6 semanas, 3 tarjetas por día y "+n más", que abre esa semana) y de semana. Los días son `YYYY-MM-DD` locales (`calendarGrid.ts`, puro, con tests); la semana empieza el lunes en español y el domingo en inglés y coreano.
+  - Mover: arrastrar una tarjeta a otro día (dnd-kit) o Alt+flechas (un día o una semana), que cambia `dueDate`.
+  - Crear: "+" crea en la primera columna con esa fecha (`addCard(..., { dueDate })`). No se ofrece en tableros vinculados a GitHub, que solo mueven si el Project tiene campo de fecha.
+  - Respeta el filtro (#31) y abre el mismo detalle. En el móvil, la semana es una lista y el mes solo cuenta las tarjetas.
+  - Sin fechas de inicio (historia 38) ni iCal (historia 50).
 
 ## Comandos
 ```

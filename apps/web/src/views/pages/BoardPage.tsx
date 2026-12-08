@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { Button, IconButton, PixelIcon, confirm } from '../../design';
+import { Button, IconButton, PixelIcon, confirm, cx } from '../../design';
 import { useBoard, useBoardController } from '../../controllers/boardController';
 import { removeBoard } from '../../controllers/boardLifecycle';
 import { ArchiveFullModal } from '../components/ArchiveFullModal';
@@ -10,6 +10,7 @@ import { FilterBar } from '../board/FilterBar';
 import { ImportCardsModal } from '../board/ImportCardsModal';
 import { JourneyModal } from '../board/JourneyModal';
 import { TrashModal } from '../board/TrashModal';
+import { CalendarView } from '../board/CalendarView';
 import { ConnectionsModal } from '../connections/ConnectionsModal';
 import { GithubBadge } from '../connections/GithubBadge';
 import { useGithub } from '../../controllers/githubController';
@@ -40,6 +41,8 @@ export function BoardPage() {
   const [journey, setJourney] = useState(false);
   const [connections, setConnections] = useState(false);
   const [trash, setTrash] = useState(false);
+  // Kanban or calendar (story 34): a way of looking, not saved with the board.
+  const [view, setView] = useState<'board' | 'calendar'>('board');
   const team = board?.mode === 'team';
   const sketchOpen = useSketch((s) => s.open && s.boardId === boardId);
 
@@ -85,7 +88,30 @@ export function BoardPage() {
       <SkinBackdrop skin={board.skin} />
       <header className="mx-auto flex w-full max-w-[1600px] flex-wrap items-end gap-x-4 gap-y-2 px-4 pt-5 pb-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <BoardSwitcher currentId={board.id} />
+          {/* The view toggle sits by the switcher: next to the name it would squeeze it. */}
+          <div className="flex items-center gap-3">
+            <BoardSwitcher currentId={board.id} />
+            <div
+              role="group"
+              aria-label={t('calendarView.switch')}
+              className="flex shrink-0 rounded-lg border border-line-soft p-0.5"
+            >
+              {(['board', 'calendar'] as const).map((v) => (
+                <button
+                  key={v}
+                  aria-pressed={view === v}
+                  className={cx(
+                    'inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-xs',
+                    view === v ? 'bg-surface-3 text-ink' : 'text-muted hover:text-ink',
+                  )}
+                  onClick={() => setView(v)}
+                >
+                  <PixelIcon name={v} size={12} />
+                  {t(`calendarView.${v}View`)}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="flex min-w-0 items-center gap-2">
             <InlineEdit
               value={board.name}
@@ -166,7 +192,11 @@ export function BoardPage() {
 
       <main key={board.id} className="mx-auto min-h-0 w-full max-w-[1600px] flex-1 animate-page-in">
         {/* key: switching boards starts with a clean canvas (no open card or drag state). */}
-        <BoardCanvas key={board.id} board={board} team={team} />
+        {view === 'calendar' ? (
+          <CalendarView key={board.id} board={board} team={team} />
+        ) : (
+          <BoardCanvas key={board.id} board={board} team={team} />
+        )}
       </main>
       {team && <NamePrompt />}
       <ArchiveFullModal
