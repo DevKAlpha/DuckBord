@@ -359,6 +359,20 @@ export const ko: Messages = {
   'links.name': '이름 (선택)',
   'links.attach': '첨부',
 
+  // --- Search and filters -------------------------------------------------------------------
+  'filter.search': '카드 검색',
+  'filter.button': '필터',
+  'filter.buttonCount': '필터 ({n})',
+  'filter.clear': '지우기',
+  'filter.due.any': '모든 날짜',
+  'filter.due.overdue': '기한 지남',
+  'filter.due.week': '이번 주 마감',
+  'filter.due.none': '날짜 없음',
+  'filter.hideEmpty': '일치하는 카드가 없는 열 숨기기',
+  'filter.matches_one': '{n}개 카드 일치',
+  'filter.matches_other': '{n}개 카드 일치',
+  'filter.none': '일치하는 카드가 없어요.',
+
   // --- Checklist --------------------------------------------------------------------------
   'checklist.title': '체크리스트',
   'checklist.placeholder': '하위 작업 추가…',

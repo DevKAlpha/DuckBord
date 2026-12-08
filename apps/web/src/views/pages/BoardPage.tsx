@@ -6,6 +6,7 @@ import { removeBoard } from '../../controllers/boardLifecycle';
 import { ArchiveFullModal } from '../components/ArchiveFullModal';
 import { BoardCanvas } from '../board/BoardCanvas';
 import { ExportMenu } from '../board/ExportMenu';
+import { FilterBar } from '../board/FilterBar';
 import { ImportCardsModal } from '../board/ImportCardsModal';
 import { JourneyModal } from '../board/JourneyModal';
 import { ConnectionsModal } from '../connections/ConnectionsModal';
@@ -97,7 +98,8 @@ export function BoardPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterBar board={board} />
           {team && <TeamBar board={board} />}
           <Button size="sm" onClick={() => useSketch.getState().show(board.id, team)}>
             <PixelIcon name="sketch" />

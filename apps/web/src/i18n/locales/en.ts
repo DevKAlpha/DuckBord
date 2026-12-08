@@ -361,6 +361,20 @@ export const en: Messages = {
   'links.name': 'Name (optional)',
   'links.attach': 'Attach',
 
+  // --- Search and filters -------------------------------------------------------------------
+  'filter.search': 'Search cards',
+  'filter.button': 'Filters',
+  'filter.buttonCount': 'Filters ({n})',
+  'filter.clear': 'Clear',
+  'filter.due.any': 'Any date',
+  'filter.due.overdue': 'Overdue',
+  'filter.due.week': 'Due this week',
+  'filter.due.none': 'No date',
+  'filter.hideEmpty': 'Hide columns with no matches',
+  'filter.matches_one': '{n} card matches',
+  'filter.matches_other': '{n} cards match',
+  'filter.none': 'No card matches.',
+
   // --- Checklist --------------------------------------------------------------------------
   'checklist.title': 'Checklist',
   'checklist.placeholder': 'Add a subtask…',
