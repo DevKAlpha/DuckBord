@@ -380,6 +380,21 @@ export const es = {
   'filter.matches_other': '{n} tarjetas coinciden',
   'filter.none': 'Ninguna tarjeta coincide.',
 
+  // --- Calendar view (story 34) -----------------------------------------------------------
+  'calendarView.switch': 'Vista del tablero',
+  'calendarView.boardView': 'Tablero',
+  'calendarView.calendarView': 'Calendario',
+  'calendarView.prev': 'Anterior',
+  'calendarView.next': 'Siguiente',
+  'calendarView.today': 'Hoy',
+  'calendarView.mode': 'Mostrar por',
+  'calendarView.month': 'Mes',
+  'calendarView.week': 'Semana',
+  'calendarView.add': 'Nueva tarjeta para el {date}',
+  'calendarView.more': '+{n} más',
+  'calendarView.newIn': 'Nueva tarjeta para el {date}, en {column}:',
+  'calendarView.moveHint': 'Arrastra o usa Alt+flechas para cambiar la fecha',
+
   // --- Comments, activity and trash ---------------------------------------------------------
   'comments.placeholder': 'Escribe un comentario…',
   'comments.send': 'Comentar',

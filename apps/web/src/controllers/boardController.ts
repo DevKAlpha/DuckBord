@@ -137,7 +137,13 @@ export interface BoardState {
   setWipLimit: (boardId: string, columnId: string, wipLimit: number | null) => void;
   setColumnDescription: (boardId: string, columnId: string, description: string | null) => void;
 
-  addCard: (boardId: string, columnId: string, title: string) => void;
+  /** `extra.dueDate`: the calendar creates cards on a day (not offered on linked boards). */
+  addCard: (
+    boardId: string,
+    columnId: string,
+    title: string,
+    extra?: Pick<CardPatch, 'dueDate'>,
+  ) => void;
   updateCard: (boardId: string, cardId: string, patch: CardPatch) => void;
   /** Sends the card to the board's trash (deletes it for good on linked boards). */
   removeCard: (boardId: string, cardId: string) => void;
@@ -277,13 +283,13 @@ export function createBoardController(repo: BoardRepository) {
       setWipLimit: (id, columnId, wipLimit) =>
         mutate(id, (b) => ops.setColumnWipLimit(b, columnId, wipLimit)),
 
-      addCard: (id, columnId, title) =>
+      addCard: (id, columnId, title, extra = {}) =>
         title.trim() &&
         mutate(
           id,
           (b) => {
             // New cards start from the board template (e.g. the Scrum user story).
-            const card = ops.createCard(title, { description: b.cardTemplate ?? '' });
+            const card = ops.createCard(title, { description: b.cardTemplate ?? '', ...extra });
             return ops.recordActivity(ops.addNewCard(b, columnId, card), [card.id], {
               kind: 'created',
               at: card.createdAt,
