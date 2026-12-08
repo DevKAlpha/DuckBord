@@ -8,6 +8,7 @@ import {
   StoryPointsSchema,
   type Board,
   type Card,
+  type Column,
   type CardPatch,
   type ChecklistItem,
   type Label,
@@ -16,6 +17,7 @@ import {
 import { Badge, Button, Field, Input, Modal, Select, Textarea, confirm, cx } from '../../design';
 import { CARD_TYPE_META, PRIORITY_META } from './cardMeta';
 import { CardChecklist } from './CardChecklist';
+import { CardActivity } from './CardActivity';
 import { CardCalendar } from '../connections/CardCalendar';
 import { CardLinks } from '../connections/CardLinks';
 import { GithubCardPanel } from '../connections/GithubCardPanel';
@@ -35,6 +37,12 @@ export interface CardDetailModalProps {
   onDelete: (cardId: string) => void;
   /** The board, when it mirrors a GitHub Project: adds the GitHub panel and field rules. */
   board?: Board;
+  /** The board's columns, for the activity (the card's column and the names of moves). */
+  columns: Column[];
+  /** Team board: comments and activity say who. */
+  team?: boolean;
+  onComment: (cardId: string, text: string) => void;
+  onRemoveComment: (cardId: string, commentId: string) => void;
 }
 
 /**
@@ -60,6 +68,10 @@ function CardForm({
   onSave,
   onDelete,
   board,
+  columns,
+  team = false,
+  onComment,
+  onRemoveComment,
 }: Omit<CardDetailModalProps, 'card'> & { card: Card }) {
   const t = useT();
   const link = board?.github ?? null;
@@ -276,9 +288,10 @@ function CardForm({
           variant="ghost"
           className="text-danger hover:text-danger"
           onClick={() => {
-            void confirm(t('cardDetail.deleteConfirm'), {
-              confirmLabel: t('common.delete'),
-              danger: true,
+            // Linked boards delete the GitHub item for good; the rest keep a trash.
+            void confirm(t(link ? 'cardDetail.deleteConfirm' : 'cardDetail.trashConfirm'), {
+              confirmLabel: link ? t('common.delete') : t('cardDetail.toTrash'),
+              danger: Boolean(link),
             }).then((ok) => {
               if (!ok) return;
               onDelete(card.id);
@@ -295,6 +308,15 @@ function CardForm({
           </Button>
         </div>
       </footer>
+
+      {/* Below the form's buttons: comments save at once, not with "Guardar". */}
+      <CardActivity
+        card={card}
+        columns={columns}
+        team={team}
+        onComment={(text) => onComment(card.id, text)}
+        onRemoveComment={(commentId) => onRemoveComment(card.id, commentId)}
+      />
     </form>
   );
 }

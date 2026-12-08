@@ -9,8 +9,18 @@
  * Unknown ids are a no-op (the board is returned unchanged). That keeps
  * stale UI events (e.g. a double click on a deleted card) harmless.
  */
-import { MOVE_LOG_SIZE, STORY_POINTS, TRAIL_SIZE, type TrailStep } from './schemas';
+import {
+  ACTIVITY_SIZE,
+  COMMENTS_SIZE,
+  MOVE_LOG_SIZE,
+  STORY_POINTS,
+  TRAIL_SIZE,
+  TRASH_SIZE,
+  type TrailStep,
+} from './schemas';
 import type {
+  Activity,
+  Actor,
   Board,
   BoardMode,
   BoardSkin,
@@ -77,6 +87,7 @@ export function createBoard(input: NewBoardInput): Board {
     nextNumber: 1,
     github: null,
     archivedAt: null,
+    trash: [],
     columns: (input.columnTitles ?? []).map((title, i) => ({
       id: newId(),
       title,
@@ -103,6 +114,8 @@ export function createCard(title: string, patch: CardPatch = {}): Card {
     trail: [],
     links: [],
     checklist: [],
+    comments: [],
+    activity: [],
     github: null,
     number: null,
     sprint: null,
@@ -351,6 +364,116 @@ export function moveCards(
   return touch(board, columns);
 }
 
+// ─── Comments, activity and trash ───────────────────────────────────────────
+
+/** What an activity entry says; `at` defaults to now. */
+export type ActivityInput = Pick<Activity, 'kind' | 'by'> &
+  Partial<Pick<Activity, 'at' | 'from' | 'to' | 'fields'>>;
+
+/** Adds an entry to the history of the given cards (the last ACTIVITY_SIZE are kept). */
+export function recordActivity(
+  board: Board,
+  cardIds: readonly string[],
+  input: ActivityInput,
+): Board {
+  const ids = new Set(cardIds);
+  const entry: Activity = { from: null, to: null, fields: [], at: nowIso(), ...input };
+  if (!board.columns.some((c) => c.cards.some((card) => ids.has(card.id)))) return board;
+  return {
+    ...board,
+    columns: board.columns.map((col) =>
+      col.cards.some((card) => ids.has(card.id))
+        ? {
+            ...col,
+            cards: col.cards.map((card) =>
+              ids.has(card.id)
+                ? { ...card, activity: [...card.activity, entry].slice(-ACTIVITY_SIZE) }
+                : card,
+            ),
+          }
+        : col,
+    ),
+  };
+}
+
+/**
+ * Records a "moved" entry for every card that is in another column in `after`
+ * than in `before` (one card or a multi-select block).
+ */
+export function recordMoves(before: Board, after: Board, by: Actor): Board {
+  const columnOf = new Map(before.columns.flatMap((c) => c.cards.map((card) => [card.id, c.id])));
+  let next = after;
+  const at = nowIso();
+  for (const col of after.columns) {
+    for (const card of col.cards) {
+      const from = columnOf.get(card.id);
+      if (from && from !== col.id) {
+        // Same time as the trail step the move added, so both tell one story.
+        next = recordActivity(next, [card.id], {
+          kind: 'moved',
+          by,
+          at: card.movedAt ?? at,
+          from,
+          to: col.id,
+        });
+      }
+    }
+  }
+  return next;
+}
+
+/** Adds a comment at the end of a card's comments. Empty text is a no-op. */
+export function addComment(board: Board, cardId: string, text: string, by: Actor): Board {
+  const found = findCard(board, cardId);
+  const clean = text.trim();
+  if (!found || !clean) return board;
+  const comment = { id: newId(), by, text: clean.slice(0, 2_000), at: nowIso() };
+  return updateCard(board, cardId, {
+    comments: [...found.card.comments, comment].slice(-COMMENTS_SIZE),
+  });
+}
+
+export function removeComment(board: Board, cardId: string, commentId: string): Board {
+  const found = findCard(board, cardId);
+  if (!found?.card.comments.some((c) => c.id === commentId)) return board;
+  return updateCard(board, cardId, {
+    comments: found.card.comments.filter((c) => c.id !== commentId),
+  });
+}
+
+/** Deletes a card into the board's trash (the last TRASH_SIZE are kept). */
+export function trashCard(board: Board, cardId: string, by: Actor): Board {
+  const found = findCard(board, cardId);
+  if (!found) return board;
+  const entry = { card: found.card, columnId: found.column.id, deletedAt: nowIso(), by };
+  return { ...removeCard(board, cardId), trash: [...board.trash, entry].slice(-TRASH_SIZE) };
+}
+
+/**
+ * Takes a card out of the trash and puts it back at the end of its column (or
+ * of the first one, if its column was deleted). It keeps its number.
+ */
+export function restoreCard(board: Board, cardId: string, by: Actor): Board {
+  const entry = board.trash.find((e) => e.card.id === cardId);
+  const first = board.columns[0];
+  if (!entry || !first) return board;
+  const columnId = board.columns.some((c) => c.id === entry.columnId) ? entry.columnId : first.id;
+  const trash = board.trash.filter((e) => e !== entry);
+  // Already back (two people restored it at once): just tidy the trash.
+  if (findCard(board, cardId)) return { ...touch(board), trash };
+  const restored = recordActivity(addCard(board, columnId, entry.card), [cardId], {
+    kind: 'restored',
+    by,
+    to: columnId,
+  });
+  return { ...restored, trash };
+}
+
+/** Deletes every card in the trash for good. */
+export function emptyTrash(board: Board): Board {
+  return board.trash.length ? { ...touch(board), trash: [] } : board;
+}
+
 // ─── Fields from other tools ────────────────────────────────────────────────
 
 /**
@@ -420,6 +543,8 @@ export function copyCardsInto(
     movedAt: null,
     moveLog: [],
     trail: [{ columnId, at }],
+    // Its history names columns of the other board: it starts a new one here.
+    activity: [],
     createdAt: at,
     updatedAt: at,
   }));
@@ -466,6 +591,8 @@ export function mergeSnapshot(local: Board | undefined, remote: Board): Board {
           type: prev.card.type,
           links: prev.card.links,
           checklist: prev.card.checklist,
+          comments: prev.card.comments,
+          activity: prev.card.activity,
           movedAt: prev.card.movedAt,
           moveLog: prev.card.moveLog,
           trail: prev.card.trail,

@@ -22,6 +22,13 @@ import {
   mergeSnapshot,
   archiveBoard,
   checklistProgress,
+  addComment,
+  removeComment,
+  recordActivity,
+  recordMoves,
+  trashCard,
+  restoreCard,
+  emptyTrash,
 } from './board-ops';
 import { BoardSchema, CardSchema } from './schemas';
 
@@ -347,5 +354,65 @@ describe('archive', () => {
     const legacy: Record<string, unknown> = { ...board };
     delete legacy.archivedAt;
     expect(BoardSchema.parse(legacy).archivedAt).toBeNull();
+  });
+});
+
+describe('comments, activity and trash', () => {
+  it('adds and removes comments with their author', () => {
+    const { board, c1 } = seed();
+    const commented = addComment(board, c1.id, '  Listo para revisar ', 'Ana');
+    const [comment] = findCard(commented, c1.id)!.card.comments;
+    expect(comment).toMatchObject({ by: 'Ana', text: 'Listo para revisar' });
+    expect(addComment(board, c1.id, '   ', 'Ana')).toBe(board);
+    expect(findCard(removeComment(commented, c1.id, comment!.id), c1.id)!.card.comments).toEqual(
+      [],
+    );
+  });
+
+  it('records who moved a card and between which columns', () => {
+    const { board, a, b, c1, c2 } = seed();
+    const moved = recordMoves(board, moveCard(board, c1.id, b.id, 0), 'Ana');
+    expect(findCard(moved, c1.id)!.card.activity).toEqual([
+      expect.objectContaining({ kind: 'moved', by: 'Ana', from: a.id, to: b.id }),
+    ]);
+    // Reordering inside a column is not a move.
+    expect(findCard(moved, c2.id)!.card.activity).toEqual([]);
+  });
+
+  it('keeps only the last 50 entries', () => {
+    const { board, c1 } = seed();
+    let b = board;
+    for (let i = 0; i < 55; i++) b = recordActivity(b, [c1.id], { kind: 'edited', by: null });
+    expect(findCard(b, c1.id)!.card.activity).toHaveLength(50);
+  });
+
+  it('sends a deleted card to the trash and restores it to its column', () => {
+    const { board, a, c1 } = seed();
+    const trashed = trashCard(board, c1.id, null);
+    expect(findCard(trashed, c1.id)).toBeNull();
+    expect(trashed.trash).toEqual([expect.objectContaining({ columnId: a.id, by: null })]);
+
+    const restored = restoreCard(trashed, c1.id, null);
+    const back = findCard(restored, c1.id)!;
+    expect(back.column.id).toBe(a.id);
+    expect(back.card.activity.at(-1)).toMatchObject({ kind: 'restored', to: a.id });
+    expect(restored.trash).toEqual([]);
+    expect(BoardSchema.parse(restored)).toBeTruthy();
+  });
+
+  it('restores into the first column when its own was deleted, and empties the trash', () => {
+    const { board, a, b, c1, c2 } = seed();
+    const trashed = removeColumn(trashCard(board, c1.id, null), a.id);
+    expect(findCard(restoreCard(trashed, c1.id, null), c1.id)!.column.id).toBe(b.id);
+    const two = trashCard(trashed, c2.id, null);
+    expect(two.trash).toHaveLength(1); // c2 went with column A
+    expect(emptyTrash(trashCard(board, c2.id, null)).trash).toEqual([]);
+  });
+
+  it('keeps comments and activity across a GitHub snapshot', () => {
+    const { board, c1 } = seed();
+    const local = addComment(board, c1.id, 'Hola', null);
+    const merged = mergeSnapshot(local, board);
+    expect(findCard(merged, c1.id)!.card.comments).toHaveLength(1);
   });
 });
