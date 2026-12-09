@@ -198,6 +198,11 @@ export const ColumnSchema = z.object({
    * warns when a column goes over it: stop starting, start finishing.
    */
   wipLimit: z.number().int().positive().max(99).nullable().default(null),
+  /**
+   * Tint of the column, from the label palette, so it follows the theme (light,
+   * dark, seasonal skins). Null: the plain column.
+   */
+  color: LabelColorSchema.nullable().default(null),
   /** Ordered: array position is the visual position. */
   cards: z.array(CardSchema),
 });

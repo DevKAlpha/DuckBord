@@ -32,7 +32,7 @@ import {
   sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
 import { getEventCoordinates } from '@dnd-kit/utilities';
-import { PROFILE_FEATURES, findCard, moveCard, type Board } from '@devbord/shared';
+import { PROFILE_FEATURES, findCard, moveCard, type Board, type LabelColor } from '@devbord/shared';
 import { useBoardController } from '../../controllers/boardController';
 import { useCursorController } from '../../controllers/cursorController';
 import { useCollab } from '../../controllers/collabController';
@@ -43,6 +43,7 @@ import {
   useFilters,
 } from '../../controllers/filterController';
 import { orderedSelection, useSelection } from '../../controllers/selectionController';
+import { useColumnFold, useFoldedColumns } from '../../controllers/columnFoldController';
 import {
   animateLand,
   animateOut,
@@ -409,6 +410,26 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
     (columnId: string, wipLimit: number | null) => ctrl().setWipLimit(board.id, columnId, wipLimit),
     [board.id],
   );
+  const onColor = useCallback(
+    (columnId: string, color: LabelColor | null) =>
+      ctrl().setColumnColor(board.id, columnId, color),
+    [board.id],
+  );
+  // Folding is a personal view (story 37): it stays in this browser.
+  const folded = useFoldedColumns(board.id);
+  const anyFolded = board.columns.some((c) => folded.includes(c.id));
+  const onFold = useCallback(
+    (columnId: string) => useColumnFold.getState().toggle(board.id, columnId),
+    [board.id],
+  );
+  const columnIdsKey = board.columns.map((c) => c.id).join(',');
+  const onFoldAll = useCallback(
+    (fold: boolean) =>
+      useColumnFold
+        .getState()
+        .setAll(board.id, fold && columnIdsKey ? columnIdsKey.split(',') : []),
+    [board.id, columnIdsKey],
+  );
 
   return (
     <>
@@ -482,6 +503,11 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                 onOpenCard={setOpenCardId}
                 onSelectCard={onSelectCard}
                 onWipLimit={onWipLimit}
+                onColor={onColor}
+                onFold={onFold}
+                onFoldAll={onFoldAll}
+                folded={folded.includes(column.id)}
+                anyFolded={anyFolded}
                 onDescribe={onDescribe}
                 locked={Boolean(board.github)}
               />

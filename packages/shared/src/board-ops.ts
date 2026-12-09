@@ -28,6 +28,7 @@ import type {
   CardPatch,
   Column,
   Label,
+  LabelColor,
   Priority,
   Profile,
   StoryPoints,
@@ -93,6 +94,7 @@ export function createBoard(input: NewBoardInput): Board {
       title,
       description: input.columnDescriptions?.[i] ?? null,
       wipLimit: input.wipLimits?.[i] ?? null,
+      color: null,
       cards: [],
     })),
     createdAt: at,
@@ -155,6 +157,7 @@ export function addColumn(board: Board, title: string, index = board.columns.len
     title: title.trim(),
     description: null,
     wipLimit: null,
+    color: null,
     cards: [],
   });
   return touch(board, columns);
@@ -166,6 +169,16 @@ export function setColumnWipLimit(board: Board, columnId: string, wipLimit: numb
   return touch(
     board,
     board.columns.map((c) => (c.id === columnId ? { ...c, wipLimit } : c)),
+  );
+}
+
+/** Paints a column with a label color, or clears it with null. */
+export function setColumnColor(board: Board, columnId: string, color: LabelColor | null): Board {
+  const column = board.columns.find((c) => c.id === columnId);
+  if (!column || column.color === color) return board;
+  return touch(
+    board,
+    board.columns.map((c) => (c.id === columnId ? { ...c, color } : c)),
   );
 }
 
@@ -582,6 +595,7 @@ export function mergeSnapshot(local: Board | undefined, remote: Board): Board {
     return {
       ...col,
       wipLimit: before?.wipLimit ?? col.wipLimit,
+      color: before?.color ?? col.color,
       description: before?.description ?? col.description,
       cards: col.cards.map((card) => {
         const prev = localCards.get(card.id);
