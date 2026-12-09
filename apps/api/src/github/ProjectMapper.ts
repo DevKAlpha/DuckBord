@@ -12,13 +12,14 @@
  */
 import {
   BoardSchema,
+  GITHUB_TITLE_MAX,
   NO_STATUS_COLUMN,
-  STORY_POINTS,
+  priorityOf,
+  snapPoints,
   type Board,
   type Card,
   type LabelColor,
   type Priority,
-  type StoryPoints,
 } from '@devbord/shared';
 
 // ── Raw GraphQL shapes (only what queries.ts asks for) ────────────────────────
@@ -181,21 +182,6 @@ export function labelColor(hex: string): LabelColor {
   return 'purple';
 }
 
-/** GitHub estimates are free numbers; DuckBord uses Fibonacci. Round up to the scale. */
-export function snapPoints(value: number | undefined): StoryPoints | null {
-  if (value === undefined || !(value > 0)) return null;
-  return STORY_POINTS.find((p) => p >= value) ?? 13;
-}
-
-/** "High", "P0", "Alta"… to DuckBord's priority. Unknown names: no priority. */
-export function priorityOf(name: string): Priority | null {
-  const n = name.trim().toLowerCase();
-  if (/^(p0|urgent|critical|high|alta|urgente)/.test(n)) return 'high';
-  if (/^(p1|medium|media|normal)/.test(n)) return 'medium';
-  if (/^(p2|p3|low|baja)/.test(n)) return 'low';
-  return null;
-}
-
 const clip = (s: string, max: number) => (s.length > max ? s.slice(0, max) : s);
 
 // ── Mapper ───────────────────────────────────────────────────────────────────
@@ -262,10 +248,12 @@ export function mapProject(raw: RawProject): { board: Board; meta: ProjectMeta }
 
     const card: Card = {
       id: item.id,
-      title: clip(content.title.trim() || '(sin título)', 200),
+      title: clip(content.title.trim() || '(sin título)', GITHUB_TITLE_MAX),
       description: clip(content.body ?? '', 10_000),
       labelIds: issueLike?.labels.nodes.map((l) => l.id) ?? [],
       dueDate: due ? (values.get(due.id)?.date ?? null) : null,
+      startDate: null,
+      reminder: null,
       type: 'task',
       priority: priority
         ? (priorityById.get(values.get(priority.id)?.optionId ?? '') ?? null)
@@ -275,6 +263,9 @@ export function mapProject(raw: RawProject): { board: Board; meta: ProjectMeta }
       moveLog: [],
       trail: [],
       links: [],
+      checklist: [],
+      comments: [],
+      activity: [],
       number: issueLike?.number ?? null,
       sprint: iteration ? clip(values.get(iteration.id)?.title ?? '', 30) || null : null,
       github: issueLike

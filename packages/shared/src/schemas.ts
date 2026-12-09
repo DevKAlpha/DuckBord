@@ -69,6 +69,13 @@ export const STORY_POINTS = [1, 2, 3, 5, 8, 13] as const;
 export const StoryPointsSchema = z.literal(STORY_POINTS);
 export type StoryPoints = z.infer<typeof StoryPointsSchema>;
 
+/**
+ * Longest card title: room for a whole user story sentence (Trello allows far
+ * more; at 200, 13 of 126 migrated cards did not fit). Cards clip it to a few
+ * lines; the detail shows it whole.
+ */
+export const CARD_TITLE_MAX = 500;
+
 /** How many files or links a card can hold. */
 export const CARD_LINKS_SIZE = 20;
 
@@ -83,6 +90,62 @@ export const CardLinkSchema = z.object({
 });
 export type CardLink = z.infer<typeof CardLinkSchema>;
 
+/** How many subtasks a card's checklist can hold (more means the card should be split). */
+export const CHECKLIST_SIZE = 50;
+
+/** One subtask of a card's checklist. */
+export const ChecklistItemSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().trim().min(1).max(300),
+  done: z.boolean().default(false),
+});
+export type ChecklistItem = z.infer<typeof ChecklistItemSchema>;
+
+/**
+ * Who did something on a board: the person's name on team boards, null on
+ * personal boards (only one person works there).
+ */
+export const ActorSchema = z.string().trim().max(30).nullable().default(null);
+export type Actor = z.infer<typeof ActorSchema>;
+
+/** How many comments a card keeps (the oldest drop off first). */
+/** Reminder choices, in days before the due date (story 38). */
+export const REMINDER_DAYS = [0, 1, 2, 7] as const;
+
+export const COMMENTS_SIZE = 200;
+
+/** A comment on a card, with its author and time. */
+export const CommentSchema = z.object({
+  id: z.string().min(1),
+  by: ActorSchema,
+  text: z.string().trim().min(1).max(2_000),
+  at: z.iso.datetime(),
+});
+/** Named CardComment: `Comment` is already a DOM type. */
+export type CardComment = z.infer<typeof CommentSchema>;
+
+/** How many activity entries a card keeps (the oldest drop off first). */
+export const ACTIVITY_SIZE = 50;
+
+/**
+ * One line of a card's history: who created, moved, edited or restored it,
+ * and when. Columns are ids, so a renamed column shows its new name.
+ */
+export const ActivitySchema = z.object({
+  at: z.iso.datetime(),
+  by: ActorSchema,
+  kind: z.enum(['created', 'moved', 'edited', 'restored']),
+  /** Column the card left (moved). */
+  from: z.string().nullable().default(null),
+  /** Column the card is in after it (created, moved, restored). */
+  to: z.string().nullable().default(null),
+  /** Card fields that changed (edited), e.g. ["title", "dueDate"]. */
+  fields: z.array(z.string()).default([]),
+  /** The automation (Rule.id) that did it (story 36); null: a person did. */
+  rule: z.string().nullable().default(null),
+});
+export type Activity = z.infer<typeof ActivitySchema>;
+
 export const LabelSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1).max(30),
@@ -92,12 +155,19 @@ export type Label = z.infer<typeof LabelSchema>;
 
 export const CardSchema = z.object({
   id: z.string().min(1),
-  title: z.string().trim().min(1).max(200),
+  title: z.string().trim().min(1).max(CARD_TITLE_MAX),
   description: z.string().max(10_000).default(''),
   /** References Label.id entries defined on the parent board. */
   labelIds: z.array(z.string()).default([]),
   /** ISO date (YYYY-MM-DD). Date-only on purpose: due dates are not time-zone sensitive. */
   dueDate: z.iso.date().nullable().default(null),
+  /** When work on the card starts (YYYY-MM-DD), so it spans "8 dic – 9 dic". Not after dueDate. */
+  startDate: z.iso.date().nullable().default(null),
+  /**
+   * Days before the due date to remind (0: that same day), always at 9:00 local
+   * time, as due dates are days. Null: no reminder. One of REMINDER_DAYS.
+   */
+  reminder: z.number().int().min(0).max(7).nullable().default(null),
   type: CardTypeSchema.default('task'),
   priority: PrioritySchema.nullable().default(null),
   /** Relative size estimate (Scrum). Null means "not refined yet". */
@@ -113,6 +183,12 @@ export const CardSchema = z.object({
   trail: z.array(TrailStepSchema).max(TRAIL_SIZE).default([]),
   /** Files and pages attached to the card (see CardLinkSchema). */
   links: z.array(CardLinkSchema).max(CARD_LINKS_SIZE).default([]),
+  /** Subtasks, in order. The card shows the progress ("3/5"). */
+  checklist: z.array(ChecklistItemSchema).max(CHECKLIST_SIZE).default([]),
+  /** Comments, oldest first. */
+  comments: z.array(CommentSchema).max(COMMENTS_SIZE).default([]),
+  /** History of the card, oldest first (see ActivitySchema). */
+  activity: z.array(ActivitySchema).max(ACTIVITY_SIZE).default([]),
   /** The GitHub issue behind the card, on boards linked to a Project (see github.ts). */
   github: CardGithubSchema.nullable().default(null),
   /** Board-scoped sequential number shown as "#12" (like a GitHub issue). Null on legacy cards. */
@@ -134,10 +210,90 @@ export const ColumnSchema = z.object({
    * warns when a column goes over it: stop starting, start finishing.
    */
   wipLimit: z.number().int().positive().max(99).nullable().default(null),
+  /**
+   * Tint of the column, from the label palette, so it follows the theme (light,
+   * dark, seasonal skins). Null: the plain column.
+   */
+  color: LabelColorSchema.nullable().default(null),
   /** Ordered: array position is the visual position. */
   cards: z.array(CardSchema),
 });
 export type Column = z.infer<typeof ColumnSchema>;
+
+/** How many deleted cards the trash keeps (the oldest drop off first). */
+export const TRASH_SIZE = 30;
+
+/** A deleted card, kept so it can be restored to the column it was in. */
+export const TrashEntrySchema = z.object({
+  card: CardSchema,
+  columnId: z.string().min(1),
+  deletedAt: z.iso.datetime(),
+  by: ActorSchema,
+});
+export type TrashEntry = z.infer<typeof TrashEntrySchema>;
+
+/** How many automations a board keeps, and how many actions each one runs (story 36). */
+export const RULES_SIZE = 50;
+export const RULE_ACTIONS_SIZE = 5;
+
+/**
+ * When an automation runs. Rules react to what people do, never to what
+ * other rules do: there are no chains and no loops.
+ */
+export const RuleTriggerSchema = z.discriminatedUnion('type', [
+  /** A card is created in the column. */
+  z.object({ type: z.literal('created'), columnId: z.string().min(1) }),
+  /** A card is moved into the column. */
+  z.object({ type: z.literal('entered'), columnId: z.string().min(1) }),
+  /** Every subtask of a card's checklist gets checked. */
+  z.object({ type: z.literal('checklistDone') }),
+  /** A button in the card detail. */
+  z.object({ type: z.literal('button'), name: z.string().trim().min(1).max(30) }),
+  /**
+   * Every day, or every week on `weekday` (0 = Sunday), at `hour` (local), on
+   * the cards of the column. It runs while the board is open; if the time
+   * passed with the app closed, it runs once when the board opens.
+   */
+  z.object({
+    type: z.literal('schedule'),
+    every: z.enum(['day', 'week']),
+    weekday: z.number().int().min(0).max(6).default(1),
+    hour: z.number().int().min(0).max(23),
+    columnId: z.string().min(1),
+  }),
+]);
+export type RuleTrigger = z.infer<typeof RuleTriggerSchema>;
+
+/** What an automation does to a card. Every action is idempotent: running it twice changes nothing more. */
+export const RuleActionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('addLabel'), labelId: z.string().min(1) }),
+  z.object({ type: z.literal('removeLabel'), labelId: z.string().min(1) }),
+  z.object({
+    type: z.literal('moveTo'),
+    columnId: z.string().min(1),
+    place: z.enum(['top', 'bottom']).default('bottom'),
+  }),
+  /** Due date `days` after the day the rule runs. */
+  z.object({ type: z.literal('setDue'), days: z.number().int().min(0).max(365) }),
+  z.object({ type: z.literal('clearDue') }),
+  z.object({ type: z.literal('setPriority'), priority: PrioritySchema.nullable() }),
+  /** Checks every subtask (the card's work is complete). */
+  z.object({ type: z.literal('checkAll') }),
+  z.object({ type: z.literal('uncheckAll') }),
+]);
+export type RuleAction = z.infer<typeof RuleActionSchema>;
+
+/** A no-code automation of a board (story 36): when `trigger`, do `actions` in order. */
+export const RuleSchema = z.object({
+  id: z.string().min(1),
+  enabled: z.boolean().default(true),
+  trigger: RuleTriggerSchema,
+  actions: z.array(RuleActionSchema).min(1).max(RULE_ACTIONS_SIZE),
+  /** Scheduled rules: when they last ran, so a missed time runs once, not again and again. */
+  lastRunAt: z.iso.datetime().nullable().default(null),
+  createdAt: z.iso.datetime(),
+});
+export type Rule = z.infer<typeof RuleSchema>;
 
 /**
  * A board is stored as one aggregate document (columns + cards nested).
@@ -172,6 +328,10 @@ export const BoardSchema = z.object({
    * downloaded (JSON) or deleted. Null: an active board.
    */
   archivedAt: z.iso.datetime().nullable().default(null),
+  /** Cards deleted lately, newest last (see TrashEntrySchema). */
+  trash: z.array(TrashEntrySchema).max(TRASH_SIZE).default([]),
+  /** No-code automations (story 36). Not on boards linked to GitHub. */
+  rules: z.array(RuleSchema).max(RULES_SIZE).default([]),
   columns: z.array(ColumnSchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

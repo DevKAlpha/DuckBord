@@ -5,7 +5,7 @@
  * every column (the on-screen board scrolls horizontally), it uses the pixel
  * font and the active theme colors, and it needs no extra library.
  */
-import { PROFILE_FEATURES, type Board } from '@devbord/shared';
+import { PROFILE_FEATURES, checklistProgress, type Board } from '@devbord/shared';
 import { CARD_TYPE_META, PRIORITY_META, previewText } from './cardMeta';
 import { dateFormat, t } from '../../i18n';
 
@@ -90,6 +90,16 @@ function layoutCards(ctx: Ctx, board: Board) {
           text: t('export.points', { n: card.storyPoints }),
           bg: themeColor('surface-3'),
           fg: themeColor('ink'),
+        });
+      }
+      const progress = checklistProgress(card);
+      if (progress.total > 0) {
+        // Same as the card: "☑ 3/5", green once everything is done.
+        meta.push({
+          text: `☑ ${progress.done}/${progress.total}`,
+          ...(progress.percent === 100
+            ? label('green')
+            : { bg: themeColor('surface-3'), fg: themeColor('ink') }),
         });
       }
 

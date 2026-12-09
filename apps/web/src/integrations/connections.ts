@@ -83,6 +83,16 @@ const calendarTool = (id: AccountId, calendar: string): ConnectionTool => ({
     properties: {
       title: { type: 'string', description: 'Título del evento' },
       date: { type: 'string', format: 'date', description: 'Día (AAAA-MM-DD)' },
+      start: {
+        type: 'string',
+        format: 'date',
+        description: 'Primer día, si el evento dura varios (AAAA-MM-DD)',
+      },
+      remindAt: {
+        type: 'string',
+        format: 'date-time',
+        description: 'Cuándo avisar (fecha y hora ISO 8601)',
+      },
       details: { type: 'string', description: 'Descripción' },
     },
     required: ['title', 'date'],
@@ -91,6 +101,8 @@ const calendarTool = (id: AccountId, calendar: string): ConnectionTool => ({
     createCalendarEvent(id, {
       title: str(input, 'title'),
       date: str(input, 'date'),
+      start: typeof input.start === 'string' ? input.start : null,
+      remindAt: typeof input.remindAt === 'string' ? input.remindAt : null,
       details: typeof input.details === 'string' ? input.details : '',
     }),
 });

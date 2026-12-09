@@ -13,7 +13,7 @@
  * closing the tab signs out. Client ids come from the build environment
  * (VITE_GOOGLE_CLIENT_ID, VITE_MS_CLIENT_ID); see docs/integraciones.md.
  */
-import { nextDay, type CalendarEvent } from './calendar';
+import { nextDay, reminderMinutes, type CalendarEvent } from './calendar';
 import { t } from '../i18n';
 
 export type AccountId = 'google' | 'microsoft';
@@ -207,6 +207,9 @@ async function post<T>(id: AccountId, url: string, payload: unknown): Promise<T>
  * link to open it.
  */
 export async function createCalendarEvent(id: AccountId, e: CalendarEvent): Promise<string> {
+  // From the start day (story 38), or just the due day; with the card's reminder when it fits.
+  const first = e.start ?? e.date;
+  const minutes = reminderMinutes(e);
   if (id === 'google') {
     const event = await post<{ htmlLink: string }>(
       id,
@@ -214,8 +217,11 @@ export async function createCalendarEvent(id: AccountId, e: CalendarEvent): Prom
       {
         summary: e.title,
         description: e.details,
-        start: { date: e.date },
+        start: { date: first },
         end: { date: nextDay(e.date) },
+        ...(minutes !== null && {
+          reminders: { useDefault: false, overrides: [{ method: 'popup', minutes }] },
+        }),
       },
     );
     return event.htmlLink;
@@ -224,8 +230,9 @@ export async function createCalendarEvent(id: AccountId, e: CalendarEvent): Prom
     subject: e.title,
     body: { contentType: 'text', content: e.details },
     isAllDay: true,
-    start: { dateTime: `${e.date}T00:00:00`, timeZone: 'UTC' },
+    start: { dateTime: `${first}T00:00:00`, timeZone: 'UTC' },
     end: { dateTime: `${nextDay(e.date)}T00:00:00`, timeZone: 'UTC' },
+    ...(minutes !== null && { isReminderOn: true, reminderMinutesBeforeStart: minutes }),
   });
   return event.webLink;
 }

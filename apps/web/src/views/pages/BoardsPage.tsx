@@ -16,6 +16,7 @@ import { GithubProjectsModal } from '../connections/GithubProjectsModal';
 import { BathCaption, BathScene } from '../components/BathScene';
 import { SKINS } from '../../controllers/themeController';
 import { BoardFileError, parseBoardFile } from '../../models/boardFile';
+import { usePreferences } from '../../controllers/preferencesController';
 import { dateFormat, useT } from '../../i18n';
 
 const updatedFormat = () => dateFormat({ day: 'numeric', month: 'short' });
@@ -72,7 +73,7 @@ export function BoardsPage() {
             try {
               const board = await useBoardController
                 .getState()
-                .addBoard(parseBoardFile(await file.text()));
+                .addBoard(parseBoardFile(await file.text(), usePreferences.getState().profile));
               navigate(`/b/${board.id}`);
             } catch (err) {
               setImportError(

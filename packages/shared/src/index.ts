@@ -3,4 +3,5 @@ export * from './schemas';
 export * from './github';
 export * from './profiles';
 export * from './board-ops';
+export * from './automation';
 export type * from './desktop';

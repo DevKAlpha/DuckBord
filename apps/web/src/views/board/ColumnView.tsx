@@ -1,7 +1,16 @@
 import { memo, useEffect, useRef } from 'react';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { isOverWip, type Column, type Label, type ProfileFeatures } from '@devbord/shared';
+import {
+  CARD_TITLE_MAX,
+  GITHUB_TITLE_MAX,
+  isOverWip,
+  type Card,
+  type Column,
+  type Label,
+  type LabelColor,
+  type ProfileFeatures,
+} from '@devbord/shared';
 import {
   IconButton,
   PixelIcon,
@@ -14,6 +23,7 @@ import { cardMood, describeMood } from './cardMood';
 import { CardView } from './CardView';
 import { SHIFT } from './cardMeta';
 import { ColumnSprite, Snowfall, StatusRing } from './ColumnDecor';
+import { ColumnMenu } from './ColumnMenu';
 import { columnKind } from './columnKind';
 import { Composer } from './Composer';
 import { InlineEdit } from './InlineEdit';
@@ -39,6 +49,22 @@ export interface ColumnViewProps {
    * cannot be renamed, moved or deleted here. WIP and description stay editable.
    */
   locked?: boolean;
+  /**
+   * Cards that pass the board filter (story 31), in order. Undefined when no
+   * filter is on: then every card shows. WIP, count and estimate stay on all cards.
+   */
+  visibleCards?: Card[];
+  /** No card of this column passes the filter: the column steps back. */
+  dimmed?: boolean;
+  /** Shown as a thin strip (story 37): a personal view, see columnFoldController. */
+  folded?: boolean;
+  /** Some column of the board is folded (the menu offers "unfold all"). */
+  anyFolded?: boolean;
+  onColor: (columnId: string, color: LabelColor | null) => void;
+  onFold: (columnId: string) => void;
+  onFoldAll: (fold: boolean) => void;
+  /** "Automatizar esta columna…" (story 36); missing on linked boards. */
+  onAutomate?: (columnId: string) => void;
 }
 
 const WIP_OPTIONS = [1, 2, 3, 4, 5, 6, 8, 10];
@@ -102,6 +128,14 @@ export const ColumnView = memo(function ColumnView({
   isLastColumn = false,
   now,
   locked = false,
+  visibleCards,
+  dimmed = false,
+  folded = false,
+  anyFolded = false,
+  onColor,
+  onFold,
+  onFoldAll,
+  onAutomate,
 }: ColumnViewProps) {
   const {
     attributes,
@@ -114,9 +148,11 @@ export const ColumnView = memo(function ColumnView({
   } = useSortable({
     id: column.id,
     data: { type: 'column' },
-    disabled: locked,
+    // A folded column still takes cards (they go to its end); unfold it to move it.
+    disabled: locked ? true : { draggable: folded, droppable: false },
     transition: SHIFT,
   });
+  const shown = visibleCards ?? column.cards;
   const points = column.cards.reduce((sum, c) => sum + (c.storyPoints ?? 0), 0);
   const overWip = isOverWip(column);
   const kind = columnKind(column.title, isLastColumn);
@@ -135,20 +171,67 @@ export const ColumnView = memo(function ColumnView({
     const section = headerRef.current?.parentElement;
     if (!section) return;
     return pauseLoopsOffscreen(section);
-  }, []);
+  }, [folded]);
+
+  if (folded) {
+    // A strip with the column's color, name, count and filter matches.
+    return (
+      <section
+        ref={setNodeRef}
+        data-flip-id={`col:${column.id}`}
+        aria-label={t('column.aria', { name: column.title })}
+        data-color={column.color ?? undefined}
+        data-over-wip={overWip || undefined}
+        style={{ transform: CSS.Translate.toString(transform), transition }}
+        className={cx(
+          'kb-col pixel-box relative flex min-h-48 w-11 shrink-0 snap-start bg-surface-2 p-[3px]',
+          dimmed && 'opacity-55',
+        )}
+      >
+        <button
+          aria-expanded={false}
+          aria-label={t('column.unfold', { name: column.title })}
+          data-cursor-hint={t('column.unfold', { name: column.title })}
+          className="flex w-full flex-col items-center gap-2 rounded-md py-2 hover:bg-surface-3/60"
+          onClick={() => onFold(column.id)}
+        >
+          <StatusRing kind={kind} />
+          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-surface-3 px-1 text-[11px] font-semibold text-muted tabular-nums">
+            {column.cards.length}
+          </span>
+          {visibleCards && (
+            <span
+              className="inline-flex h-5 items-center rounded-full bg-accent-soft px-1 text-[11px] font-semibold text-accent tabular-nums"
+              aria-label={t.n('filter.matches', visibleCards.length)}
+            >
+              {visibleCards.length}
+            </span>
+          )}
+          <span
+            className="min-h-0 truncate font-pixel text-sm"
+            style={{ writingMode: 'vertical-rl' }}
+          >
+            {column.title}
+          </span>
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section
       ref={setNodeRef}
       data-flip-id={`col:${column.id}`}
       aria-label={t('column.aria', { name: column.title })}
-      // Over the WIP limit the frame turns red (frames.css).
+      // Tint from the label palette, and over the WIP limit a red frame (frames.css).
+      data-color={column.color ?? undefined}
       data-over-wip={overWip || undefined}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cx(
         // *:relative keeps the content above decorative layers (icebox snowfall).
         'kb-col group/col pixel-box relative flex max-h-full w-[min(320px,85vw)] shrink-0 snap-start flex-col gap-3 bg-surface-2 p-[7px] *:relative',
         isDragging && 'opacity-50',
+        dimmed && !isDragging && 'opacity-55',
       )}
     >
       {kind === 'icebox' && <Snowfall />}
@@ -199,8 +282,26 @@ export const ColumnView = memo(function ColumnView({
               {t('column.estimate', { n: points })}
             </span>
           )}
+          {visibleCards && (
+            // How many cards of the column pass the filter.
+            <span
+              className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-accent-soft px-1.5 text-[11px] font-semibold text-accent tabular-nums"
+              aria-label={t.n('filter.matches', visibleCards.length)}
+            >
+              <PixelIcon name="search" size={10} />
+              {visibleCards.length}
+            </span>
+          )}
           <span className="flex-1" />
           <ColumnSprite kind={kind} />
+          <ColumnMenu
+            column={column}
+            anyFolded={anyFolded}
+            onColor={(color) => onColor(column.id, color)}
+            onFold={() => onFold(column.id)}
+            onFoldAll={onFoldAll}
+            onAutomate={onAutomate && (() => onAutomate(column.id))}
+          />
           {!locked && (
             <IconButton
               icon="trash"
@@ -234,9 +335,9 @@ export const ColumnView = memo(function ColumnView({
         />
       </header>
 
-      <SortableContext items={column.cards.map((c) => c.id)} strategy={verticalListSortingStrategy}>
+      <SortableContext items={shown.map((c) => c.id)} strategy={verticalListSortingStrategy}>
         <ul className="-mx-1 flex min-h-8 flex-col gap-2.5 overflow-y-auto px-1 py-1">
-          {column.cards.map((card) => {
+          {shown.map((card) => {
             const mood = cardMood(card, column, isLastColumn, now);
             return (
               <CardView
@@ -258,6 +359,8 @@ export const ColumnView = memo(function ColumnView({
         triggerLabel={t('column.addCard')}
         placeholder={t('column.cardPlaceholder')}
         submitLabel={t('common.add')}
+        // A linked board's cards are GitHub issues, with GitHub's shorter title limit.
+        maxLength={locked ? GITHUB_TITLE_MAX : CARD_TITLE_MAX}
         onSubmit={(title) => onAddCard(column.id, title)}
       />
     </section>

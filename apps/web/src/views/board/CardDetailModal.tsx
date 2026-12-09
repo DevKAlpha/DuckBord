@@ -1,21 +1,45 @@
 import { useState } from 'react';
 import {
+  CARD_TITLE_MAX,
+  REMINDER_DAYS,
   CardTypeSchema,
+  GITHUB_TITLE_MAX,
   PrioritySchema,
   STORY_POINTS,
   StoryPointsSchema,
   type Board,
   type Card,
+  type Column,
   type CardPatch,
+  type ChecklistItem,
   type Label,
   type ProfileFeatures,
+  type Rule,
 } from '@devbord/shared';
-import { Badge, Button, Field, Input, Modal, Select, Textarea, confirm, cx } from '../../design';
+import {
+  Badge,
+  Button,
+  Field,
+  Input,
+  Modal,
+  PixelIcon,
+  Select,
+  Textarea,
+  confirm,
+  cx,
+} from '../../design';
 import { CARD_TYPE_META, PRIORITY_META } from './cardMeta';
+import { CardChecklist } from './CardChecklist';
+import { CardActivity } from './CardActivity';
+import { SystemNotices } from '../components/ReminderToasts';
 import { CardCalendar } from '../connections/CardCalendar';
 import { CardLinks } from '../connections/CardLinks';
 import { GithubCardPanel } from '../connections/GithubCardPanel';
 import { useT } from '../../i18n';
+
+/** Drops subtasks left empty, so the card always saves a valid checklist. */
+const cleanChecklist = (items: ChecklistItem[]): ChecklistItem[] =>
+  items.map((i) => ({ ...i, text: i.text.trim() })).filter((i) => i.text);
 
 export interface CardDetailModalProps {
   card: Card | null;
@@ -27,6 +51,16 @@ export interface CardDetailModalProps {
   onDelete: (cardId: string) => void;
   /** The board, when it mirrors a GitHub Project: adds the GitHub panel and field rules. */
   board?: Board;
+  /** The board's columns, for the activity (the card's column and the names of moves). */
+  columns: Column[];
+  /** Team board: comments and activity say who. */
+  team?: boolean;
+  onComment: (cardId: string, text: string) => void;
+  onRemoveComment: (cardId: string, commentId: string) => void;
+  /** Card buttons (story 36): enabled automations with a button trigger. */
+  buttons?: Rule[];
+  /** Saves the draft and runs a card button on the card. */
+  onButton?: (cardId: string, ruleId: string, patch: CardPatch) => void;
 }
 
 /**
@@ -52,6 +86,12 @@ function CardForm({
   onSave,
   onDelete,
   board,
+  columns,
+  team = false,
+  onComment,
+  onRemoveComment,
+  buttons = [],
+  onButton,
 }: Omit<CardDetailModalProps, 'card'> & { card: Card }) {
   const t = useT();
   const link = board?.github ?? null;
@@ -67,10 +107,23 @@ function CardForm({
     storyPoints: card.storyPoints,
     sprint: card.sprint,
     links: card.links,
+    checklist: card.checklist,
+    startDate: card.startDate,
+    reminder: card.reminder,
   });
   const set = (patch: CardPatch) => setDraft((d) => ({ ...d, ...patch }));
   const labelIds = draft.labelIds ?? [];
-  const canSave = Boolean(draft.title?.trim());
+  // Dates are YYYY-MM-DD, so comparing the strings compares the days.
+  const startAfterDue = Boolean(
+    draft.startDate && draft.dueDate && draft.startDate > draft.dueDate,
+  );
+  const canSave = Boolean(draft.title?.trim()) && !startAfterDue;
+  /** The draft as it is saved: trimmed title, no empty subtasks. */
+  const saved = (): CardPatch => ({
+    ...draft,
+    title: draft.title!.trim(),
+    checklist: cleanChecklist(draft.checklist ?? []),
+  });
 
   return (
     <form
@@ -78,7 +131,7 @@ function CardForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (!canSave) return;
-        onSave(card.id, { ...draft, title: draft.title!.trim() });
+        onSave(card.id, saved());
         onClose();
       }}
     >
@@ -92,7 +145,8 @@ function CardForm({
         <Input
           id="card-title"
           required
-          maxLength={200}
+          // A linked board's cards are GitHub issues, with GitHub's shorter title limit.
+          maxLength={link ? GITHUB_TITLE_MAX : CARD_TITLE_MAX}
           value={draft.title ?? ''}
           onChange={(e) => set({ title: e.target.value })}
         />
@@ -107,6 +161,8 @@ function CardForm({
           onChange={(e) => set({ description: e.target.value })}
         />
       </Field>
+
+      <CardChecklist items={draft.checklist ?? []} onChange={(checklist) => set({ checklist })} />
 
       {labels.length > 0 && (
         <fieldset className="flex flex-col gap-1.5">
@@ -139,15 +195,52 @@ function CardForm({
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
+        {/* Start and reminder only live in DuckBord (a GitHub Project has neither). */}
+        <Field label={t('cardDetail.start')} htmlFor="card-start">
+          <Input
+            id="card-start"
+            type="date"
+            max={draft.dueDate ?? undefined}
+            value={draft.startDate ?? ''}
+            onChange={(e) => set({ startDate: e.target.value || null })}
+          />
+        </Field>
         <Field label={t('cardDetail.due')} htmlFor="card-due">
           <Input
             id="card-due"
             type="date"
+            min={draft.startDate ?? undefined}
             disabled={Boolean(missing(link?.fields.dueDate ?? true))}
             title={missing(link?.fields.dueDate ?? true)}
             value={draft.dueDate ?? ''}
-            onChange={(e) => set({ dueDate: e.target.value || null })}
+            onChange={(e) => {
+              const dueDate = e.target.value || null;
+              // A first due date comes with the default reminder: 1 day before.
+              set(
+                dueDate && !draft.dueDate && draft.reminder == null
+                  ? { dueDate, reminder: 1 }
+                  : { dueDate },
+              );
+            }}
           />
+        </Field>
+        <Field label={t('cardDetail.reminder')} htmlFor="card-reminder">
+          <Select
+            id="card-reminder"
+            disabled={!draft.dueDate}
+            value={draft.reminder ?? ''}
+            onChange={(e) =>
+              set({ reminder: e.target.value === '' ? null : Number(e.target.value) })
+            }
+          >
+            <option value="">{t('reminder.none')}</option>
+            {REMINDER_DAYS.map((days) => (
+              <option key={days} value={days}>
+                {t(`reminder.d${days}`)}
+              </option>
+            ))}
+          </Select>
+          {draft.dueDate && draft.reminder != null && <SystemNotices />}
         </Field>
         {features.cardTypes && (
           <Field label={t('cardDetail.type')} htmlFor="card-type">
@@ -241,12 +334,19 @@ function CardForm({
           </Field>
         )}
       </div>
+      {startAfterDue && (
+        <p role="alert" className="-mt-2 text-sm text-danger">
+          {t('cardDetail.startAfterDue')}
+        </p>
+      )}
 
       {draft.dueDate && (
         <CardCalendar
           cardId={card.id}
           title={draft.title?.trim() || card.title}
           date={draft.dueDate}
+          start={draft.startDate ?? null}
+          reminder={draft.reminder ?? null}
           description={draft.description ?? ''}
         />
       )}
@@ -255,14 +355,43 @@ function CardForm({
 
       <CardLinks links={draft.links ?? []} onChange={(links) => set({ links })} />
 
+      {buttons.length > 0 && onButton && (
+        <section aria-labelledby={`buttons-${card.id}`} className="flex flex-col gap-1.5">
+          <h3
+            id={`buttons-${card.id}`}
+            className="text-xs font-semibold tracking-wide text-muted uppercase"
+          >
+            {t('cardDetail.buttons')}
+          </h3>
+          <div className="flex flex-wrap gap-2">
+            {buttons.map((rule) => (
+              <Button
+                key={rule.id}
+                size="sm"
+                disabled={!canSave}
+                onClick={() => {
+                  // Saves the form too: the button works on what the person sees.
+                  onButton(card.id, rule.id, saved());
+                  onClose();
+                }}
+              >
+                <PixelIcon name="robot" />
+                {rule.trigger.type === 'button' ? rule.trigger.name : ''}
+              </Button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <footer className="mt-2 flex items-center justify-between gap-2">
         <Button
           variant="ghost"
           className="text-danger hover:text-danger"
           onClick={() => {
-            void confirm(t('cardDetail.deleteConfirm'), {
-              confirmLabel: t('common.delete'),
-              danger: true,
+            // Linked boards delete the GitHub item for good; the rest keep a trash.
+            void confirm(t(link ? 'cardDetail.deleteConfirm' : 'cardDetail.trashConfirm'), {
+              confirmLabel: link ? t('common.delete') : t('cardDetail.toTrash'),
+              danger: Boolean(link),
             }).then((ok) => {
               if (!ok) return;
               onDelete(card.id);
@@ -279,6 +408,15 @@ function CardForm({
           </Button>
         </div>
       </footer>
+
+      {/* Below the form's buttons: comments save at once, not with "Guardar". */}
+      <CardActivity
+        card={card}
+        columns={columns}
+        team={team}
+        onComment={(text) => onComment(card.id, text)}
+        onRemoveComment={(commentId) => onRemoveComment(card.id, commentId)}
+      />
     </form>
   );
 }

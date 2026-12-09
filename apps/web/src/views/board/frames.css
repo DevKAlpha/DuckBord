@@ -38,3 +38,42 @@ html[data-motion='lite'] .kb-card-lifted {
   border: 2px dashed var(--line);
   background: color-mix(in srgb, var(--surface-3) 60%, transparent);
 }
+
+/* ── Column colors (story 37): a tint and a band on top, from the label palette ── */
+/* Label tokens change with light/dark and the seasonal skins, so colors always match. */
+.kb-col.pixel-box[data-color] {
+  background-color: color-mix(in srgb, var(--col) 70%, var(--surface-2));
+  --pxb-fill: linear-gradient(to bottom, var(--col-ink) 4px, transparent 4px);
+}
+/* Custom properties inherit: the cards inside must not get the column's band. */
+.kb-col[data-color] > * {
+  --pxb-fill: none;
+}
+.kb-col[data-color='blue'] {
+  --col: var(--label-blue);
+  --col-ink: var(--label-blue-ink);
+}
+.kb-col[data-color='green'] {
+  --col: var(--label-green);
+  --col-ink: var(--label-green-ink);
+}
+.kb-col[data-color='yellow'] {
+  --col: var(--label-yellow);
+  --col-ink: var(--label-yellow-ink);
+}
+.kb-col[data-color='orange'] {
+  --col: var(--label-orange);
+  --col-ink: var(--label-orange-ink);
+}
+.kb-col[data-color='red'] {
+  --col: var(--label-red);
+  --col-ink: var(--label-red-ink);
+}
+.kb-col[data-color='purple'] {
+  --col: var(--label-purple);
+  --col-ink: var(--label-purple-ink);
+}
+.kb-col[data-color='gray'] {
+  --col: var(--label-gray);
+  --col-ink: var(--label-gray-ink);
+}

@@ -169,3 +169,31 @@ describe('archive and limits', () => {
     expect(store.getState().boards.find((b) => b.id === last)!.archivedAt).toBeNull();
   });
 });
+
+describe('boardController activity and trash', () => {
+  it('records creation, moves and edits, and keeps deleted cards in the trash', async () => {
+    const { store } = setup();
+    const board = await store
+      .getState()
+      .createBoard({ name: 'B', profile: 'simple', columnTitles: ['A', 'B'] });
+    const [a, b] = board.columns;
+    const s = () => store.getState();
+    s().addCard(board.id, a!.id, 'Hola');
+    const cardId = s().boards[0]!.columns[0]!.cards[0]!.id;
+    s().moveCard(board.id, cardId, b!.id, 0);
+    s().updateCard(board.id, cardId, { title: 'Hola 2', description: '' });
+    s().addComment(board.id, cardId, 'Revisado');
+
+    const card = findCard(s().boards[0]!, cardId)!.card;
+    expect(card.activity.map((e) => e.kind)).toEqual(['created', 'moved', 'edited']);
+    // Only what really changed: the description was already empty.
+    expect(card.activity[2]!.fields).toEqual(['title']);
+    expect(card.comments.map((c) => c.text)).toEqual(['Revisado']);
+
+    s().removeCard(board.id, cardId);
+    expect(s().boards[0]!.trash.map((e) => e.card.id)).toEqual([cardId]);
+    s().restoreCard(board.id, cardId);
+    expect(findCard(s().boards[0]!, cardId)?.column.id).toBe(b!.id);
+    expect(BoardSchema.parse(s().boards[0])).toBeTruthy();
+  });
+});

@@ -323,6 +323,9 @@ function createWindow() {
 }
 
 // One DuckBord at a time: a second launch brings the open window forward.
+// Windows shows notifications under the app's id: the same one the installer registers.
+if (process.platform === 'win32') app.setAppUserModelId('io.github.devkalpha.duckbord');
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -367,9 +370,14 @@ if (!app.requestSingleInstanceLock()) {
       app.quit();
       return;
     }
-    // Only what DuckBord uses: copying to the clipboard. Camera, location… denied.
+    // Only what DuckBord uses: copying to the clipboard and due-date reminders
+    // (notifications, story 38). Camera, location… denied.
     session.defaultSession.setPermissionRequestHandler((_contents, permission, allow) =>
-      allow(permission === 'clipboard-sanitized-write' || permission === 'fullscreen'),
+      allow(
+        permission === 'clipboard-sanitized-write' ||
+          permission === 'fullscreen' ||
+          permission === 'notifications',
+      ),
     );
     serveApp();
     bridge();

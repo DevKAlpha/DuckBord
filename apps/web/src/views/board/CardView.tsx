@@ -1,11 +1,12 @@
 import { memo, useEffect, useRef } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import type { Card, Label, ProfileFeatures } from '@devbord/shared';
+import { checklistProgress, type Card, type Label, type ProfileFeatures } from '@devbord/shared';
 import { Badge, PixelIcon, animateFlash, cx } from '../../design';
-import { CARD_TYPE_META, PRIORITY_META, SHIFT, describeDueDate, previewText } from './cardMeta';
+import { CARD_TYPE_META, PRIORITY_META, SHIFT, describeDates, previewText } from './cardMeta';
 import type { CardMood } from './cardMood';
 import { MoodDecor } from './MoodDecor';
+import { ChecklistBar } from './CardChecklist';
 import './frames.css';
 import { GithubMeta, GithubRef } from '../connections/GithubCardChips';
 import { useIsSelected } from '../../controllers/selectionController';
@@ -46,13 +47,24 @@ export const CardFace = memo(function CardFace({
 }: Omit<CardViewProps, 'onOpen' | 'onSelect' | 'moodLabel'>) {
   const t = useT();
   const cardLabels = labels.filter((l) => card.labelIds.includes(l.id));
-  const due = card.dueDate ? describeDueDate(card.dueDate) : null;
+  const due = describeDates(card);
   const showType = features.cardTypes && card.type !== 'task';
   const showPriority = features.priority && card.priority;
   const showPoints = features.agile && card.storyPoints !== null;
   const showSprint = features.agile && card.sprint;
   const showLinks = card.links.length > 0;
-  const showMeta = showType || showPriority || showPoints || showSprint || showLinks || due;
+  const progress = checklistProgress(card);
+  const showChecklist = progress.total > 0;
+  const showComments = card.comments.length > 0;
+  const showMeta =
+    showType ||
+    showPriority ||
+    showPoints ||
+    showSprint ||
+    showLinks ||
+    showChecklist ||
+    showComments ||
+    due;
   // GitHub-style issue reference ("#12") for technical boards.
   const showRef = features.devVocabulary && card.number !== null;
 
@@ -88,7 +100,10 @@ export const CardFace = memo(function CardFace({
           ))}
         </div>
       )}
-      <p className="text-[14px] leading-snug font-semibold break-words">{card.title}</p>
+      {/* Titles go up to 500 characters: the card shows 4 lines, the detail the rest. */}
+      <p className="line-clamp-4 text-[14px] leading-snug font-semibold break-words">
+        {card.title}
+      </p>
       {card.description && (
         <p className="line-clamp-2 text-[13px] leading-snug break-words text-muted">
           {previewText(card.description)}
@@ -130,6 +145,33 @@ export const CardFace = memo(function CardFace({
             >
               <PixelIcon name="link" size={12} />
               {card.links.length}
+            </span>
+          )}
+          {showComments && (
+            <span
+              className="inline-flex items-center gap-1 text-muted tabular-nums"
+              aria-label={t.n('card.comments', card.comments.length)}
+            >
+              <PixelIcon name="comment" size={12} />
+              {card.comments.length}
+            </span>
+          )}
+          {showChecklist && (
+            // Checklist progress ("3/5" and a mini bar); green once all are done.
+            <span
+              className={cx(
+                'inline-flex items-center gap-1 tabular-nums',
+                progress.percent === 100 ? 'font-semibold' : 'text-muted',
+              )}
+              style={progress.percent === 100 ? { color: 'var(--label-green-ink)' } : undefined}
+            >
+              <PixelIcon name="check" size={12} />
+              {progress.done}/{progress.total}
+              <ChecklistBar
+                percent={progress.percent}
+                label={t('checklist.progress', { done: progress.done, total: progress.total })}
+                className="w-6"
+              />
             </span>
           )}
           {due && (

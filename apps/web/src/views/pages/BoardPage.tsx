@@ -1,13 +1,18 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { Button, IconButton, PixelIcon, confirm } from '../../design';
+import { Button, IconButton, PixelIcon, confirm, cx } from '../../design';
 import { useBoard, useBoardController } from '../../controllers/boardController';
 import { removeBoard } from '../../controllers/boardLifecycle';
 import { ArchiveFullModal } from '../components/ArchiveFullModal';
 import { BoardCanvas } from '../board/BoardCanvas';
 import { ExportMenu } from '../board/ExportMenu';
+import { FilterBar } from '../board/FilterBar';
 import { ImportCardsModal } from '../board/ImportCardsModal';
 import { JourneyModal } from '../board/JourneyModal';
+import { TrashModal } from '../board/TrashModal';
+import { RulesModal } from '../board/rules/RulesModal';
+import { useRulesPanel, useScheduledRules } from '../../controllers/rulesController';
+import { CalendarView } from '../board/CalendarView';
 import { ConnectionsModal } from '../connections/ConnectionsModal';
 import { GithubBadge } from '../connections/GithubBadge';
 import { useGithub } from '../../controllers/githubController';
@@ -37,6 +42,9 @@ export function BoardPage() {
   const [importing, setImporting] = useState(false);
   const [journey, setJourney] = useState(false);
   const [connections, setConnections] = useState(false);
+  const [trash, setTrash] = useState(false);
+  // Kanban or calendar (story 34): a way of looking, not saved with the board.
+  const [view, setView] = useState<'board' | 'calendar'>('board');
   const team = board?.mode === 'team';
   const sketchOpen = useSketch((s) => s.open && s.boardId === boardId);
 
@@ -54,6 +62,15 @@ export function BoardPage() {
     if (!linked || !boardId) return;
     return useGithub.getState().watch(boardId);
   }, [linked, boardId]);
+
+  // Scheduled automations run while the board is open (story 36). Linked
+  // boards have none: GitHub is their source of truth.
+  const schedules = Boolean(
+    !board?.github && board?.rules.some((r) => r.enabled && r.trigger.type === 'schedule'),
+  );
+  useScheduledRules(boardId, schedules);
+  // The rules panel belongs to this page: leaving closes it.
+  useEffect(() => () => useRulesPanel.getState().close(), [boardId]);
 
   // The board's skin dresses the whole page while it is open; leaving restores the app look.
   const skin = board?.skin ?? 'default';
@@ -82,7 +99,30 @@ export function BoardPage() {
       <SkinBackdrop skin={board.skin} />
       <header className="mx-auto flex w-full max-w-[1600px] flex-wrap items-end gap-x-4 gap-y-2 px-4 pt-5 pb-3">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <BoardSwitcher currentId={board.id} />
+          {/* The view toggle sits by the switcher: next to the name it would squeeze it. */}
+          <div className="flex items-center gap-3">
+            <BoardSwitcher currentId={board.id} />
+            <div
+              role="group"
+              aria-label={t('calendarView.switch')}
+              className="flex shrink-0 rounded-lg border border-line-soft p-0.5"
+            >
+              {(['board', 'calendar'] as const).map((v) => (
+                <button
+                  key={v}
+                  aria-pressed={view === v}
+                  className={cx(
+                    'inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-xs',
+                    view === v ? 'bg-surface-3 text-ink' : 'text-muted hover:text-ink',
+                  )}
+                  onClick={() => setView(v)}
+                >
+                  <PixelIcon name={v} size={12} />
+                  {t(`calendarView.${v}View`)}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="flex min-w-0 items-center gap-2">
             <InlineEdit
               value={board.name}
@@ -97,7 +137,8 @@ export function BoardPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterBar board={board} />
           {team && <TeamBar board={board} />}
           <Button size="sm" onClick={() => useSketch.getState().show(board.id, team)}>
             <PixelIcon name="sketch" />
@@ -111,12 +152,26 @@ export function BoardPage() {
             <PixelIcon name="plug" />
             {t('board.connections')}
           </Button>
+          {/* Linked boards follow GitHub's own workflows, not DuckBord automations. */}
+          {!board.github && (
+            <Button size="sm" onClick={() => useRulesPanel.getState().open(board.id)}>
+              <PixelIcon name="robot" />
+              {t('rules.button')}
+            </Button>
+          )}
           <ExportMenu board={board} />
           {/* Linked boards get their cards from GitHub, not from other boards. */}
           {!board.github && (
             <Button size="sm" onClick={() => setImporting(true)}>
               <PixelIcon name="import" />
               {t('board.importCards')}
+            </Button>
+          )}
+          {/* Deleted cards wait here (linked boards delete on GitHub, with no trash). */}
+          {!board.github && board.trash.length > 0 && (
+            <Button size="sm" onClick={() => setTrash(true)}>
+              <PixelIcon name="trash" />
+              {t('trash.button', { n: board.trash.length })}
             </Button>
           )}
           <IconButton
@@ -155,7 +210,11 @@ export function BoardPage() {
 
       <main key={board.id} className="mx-auto min-h-0 w-full max-w-[1600px] flex-1 animate-page-in">
         {/* key: switching boards starts with a clean canvas (no open card or drag state). */}
-        <BoardCanvas key={board.id} board={board} team={team} />
+        {view === 'calendar' ? (
+          <CalendarView key={board.id} board={board} team={team} />
+        ) : (
+          <BoardCanvas key={board.id} board={board} team={team} />
+        )}
       </main>
       {team && <NamePrompt />}
       <ArchiveFullModal
@@ -176,6 +235,8 @@ export function BoardPage() {
       <ImportCardsModal open={importing} board={board} onClose={() => setImporting(false)} />
       <JourneyModal open={journey} board={board} onClose={() => setJourney(false)} />
       <ConnectionsModal open={connections} board={board} onClose={() => setConnections(false)} />
+      <TrashModal open={trash} board={board} onClose={() => setTrash(false)} />
+      <RulesModal board={board} />
     </AppShell>
   );
 }

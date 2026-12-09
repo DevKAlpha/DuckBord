@@ -9,8 +9,18 @@
  * Unknown ids are a no-op (the board is returned unchanged). That keeps
  * stale UI events (e.g. a double click on a deleted card) harmless.
  */
-import { MOVE_LOG_SIZE, TRAIL_SIZE, type TrailStep } from './schemas';
+import {
+  ACTIVITY_SIZE,
+  COMMENTS_SIZE,
+  MOVE_LOG_SIZE,
+  STORY_POINTS,
+  TRAIL_SIZE,
+  TRASH_SIZE,
+  type TrailStep,
+} from './schemas';
 import type {
+  Activity,
+  Actor,
   Board,
   BoardMode,
   BoardSkin,
@@ -18,7 +28,10 @@ import type {
   CardPatch,
   Column,
   Label,
+  LabelColor,
+  Priority,
   Profile,
+  StoryPoints,
 } from './schemas';
 
 /** Collision-safe id. `crypto.randomUUID` exists in modern browsers (secure context) and Node >= 19. */
@@ -75,11 +88,14 @@ export function createBoard(input: NewBoardInput): Board {
     nextNumber: 1,
     github: null,
     archivedAt: null,
+    trash: [],
+    rules: [],
     columns: (input.columnTitles ?? []).map((title, i) => ({
       id: newId(),
       title,
       description: input.columnDescriptions?.[i] ?? null,
       wipLimit: input.wipLimits?.[i] ?? null,
+      color: null,
       cards: [],
     })),
     createdAt: at,
@@ -93,6 +109,8 @@ export function createCard(title: string, patch: CardPatch = {}): Card {
     description: '',
     labelIds: [],
     dueDate: null,
+    startDate: null,
+    reminder: null,
     type: 'task',
     priority: null,
     storyPoints: null,
@@ -100,6 +118,9 @@ export function createCard(title: string, patch: CardPatch = {}): Card {
     moveLog: [],
     trail: [],
     links: [],
+    checklist: [],
+    comments: [],
+    activity: [],
     github: null,
     number: null,
     sprint: null,
@@ -139,6 +160,7 @@ export function addColumn(board: Board, title: string, index = board.columns.len
     title: title.trim(),
     description: null,
     wipLimit: null,
+    color: null,
     cards: [],
   });
   return touch(board, columns);
@@ -150,6 +172,16 @@ export function setColumnWipLimit(board: Board, columnId: string, wipLimit: numb
   return touch(
     board,
     board.columns.map((c) => (c.id === columnId ? { ...c, wipLimit } : c)),
+  );
+}
+
+/** Paints a column with a label color, or clears it with null. */
+export function setColumnColor(board: Board, columnId: string, color: LabelColor | null): Board {
+  const column = board.columns.find((c) => c.id === columnId);
+  if (!column || column.color === color) return board;
+  return touch(
+    board,
+    board.columns.map((c) => (c.id === columnId ? { ...c, color } : c)),
   );
 }
 
@@ -209,6 +241,25 @@ export function findCard(
     if (index !== -1) return { card: column.cards[index]!, column, index };
   }
   return null;
+}
+
+/** Hour of the day (local) when reminders go off: due dates are days, not instants. */
+export const REMINDER_HOUR = 9;
+
+/**
+ * When a card's reminder goes off: `days` before its due date, at 9:00 local
+ * time (story 38). `dueDate` is YYYY-MM-DD.
+ */
+export function reminderTime(dueDate: string, days: number): Date {
+  const [y, m, d] = dueDate.split('-').map(Number) as [number, number, number];
+  return new Date(y, m - 1, d - days, REMINDER_HOUR);
+}
+
+/** How far a card's checklist is: done and total subtasks, and the rounded percent. */
+export function checklistProgress(card: Pick<Card, 'checklist'>) {
+  const total = card.checklist.length;
+  const done = card.checklist.filter((item) => item.done).length;
+  return { done, total, percent: total ? Math.round((done / total) * 100) : 0 };
 }
 
 /**
@@ -341,6 +392,150 @@ export function moveCards(
   return touch(board, columns);
 }
 
+// ─── Comments, activity and trash ───────────────────────────────────────────
+
+/** What an activity entry says; `at` defaults to now. */
+export type ActivityInput = Pick<Activity, 'kind' | 'by'> &
+  Partial<Pick<Activity, 'at' | 'from' | 'to' | 'fields' | 'rule'>>;
+
+/** Adds an entry to the history of the given cards (the last ACTIVITY_SIZE are kept). */
+export function recordActivity(
+  board: Board,
+  cardIds: readonly string[],
+  input: ActivityInput,
+): Board {
+  const ids = new Set(cardIds);
+  const entry: Activity = {
+    from: null,
+    to: null,
+    fields: [],
+    rule: null,
+    at: nowIso(),
+    ...input,
+  };
+  if (!board.columns.some((c) => c.cards.some((card) => ids.has(card.id)))) return board;
+  return {
+    ...board,
+    columns: board.columns.map((col) =>
+      col.cards.some((card) => ids.has(card.id))
+        ? {
+            ...col,
+            cards: col.cards.map((card) =>
+              ids.has(card.id)
+                ? { ...card, activity: [...card.activity, entry].slice(-ACTIVITY_SIZE) }
+                : card,
+            ),
+          }
+        : col,
+    ),
+  };
+}
+
+/**
+ * Records a "moved" entry for every card that is in another column in `after`
+ * than in `before` (one card or a multi-select block).
+ */
+export function recordMoves(
+  before: Board,
+  after: Board,
+  by: Actor,
+  /** The automation that moved them (story 36). */
+  rule: string | null = null,
+): Board {
+  const columnOf = new Map(before.columns.flatMap((c) => c.cards.map((card) => [card.id, c.id])));
+  let next = after;
+  const at = nowIso();
+  for (const col of after.columns) {
+    for (const card of col.cards) {
+      const from = columnOf.get(card.id);
+      if (from && from !== col.id) {
+        // Same time as the trail step the move added, so both tell one story.
+        next = recordActivity(next, [card.id], {
+          kind: 'moved',
+          by,
+          at: card.movedAt ?? at,
+          from,
+          to: col.id,
+          rule,
+        });
+      }
+    }
+  }
+  return next;
+}
+
+/** Adds a comment at the end of a card's comments. Empty text is a no-op. */
+export function addComment(board: Board, cardId: string, text: string, by: Actor): Board {
+  const found = findCard(board, cardId);
+  const clean = text.trim();
+  if (!found || !clean) return board;
+  const comment = { id: newId(), by, text: clean.slice(0, 2_000), at: nowIso() };
+  return updateCard(board, cardId, {
+    comments: [...found.card.comments, comment].slice(-COMMENTS_SIZE),
+  });
+}
+
+export function removeComment(board: Board, cardId: string, commentId: string): Board {
+  const found = findCard(board, cardId);
+  if (!found?.card.comments.some((c) => c.id === commentId)) return board;
+  return updateCard(board, cardId, {
+    comments: found.card.comments.filter((c) => c.id !== commentId),
+  });
+}
+
+/** Deletes a card into the board's trash (the last TRASH_SIZE are kept). */
+export function trashCard(board: Board, cardId: string, by: Actor): Board {
+  const found = findCard(board, cardId);
+  if (!found) return board;
+  const entry = { card: found.card, columnId: found.column.id, deletedAt: nowIso(), by };
+  return { ...removeCard(board, cardId), trash: [...board.trash, entry].slice(-TRASH_SIZE) };
+}
+
+/**
+ * Takes a card out of the trash and puts it back at the end of its column (or
+ * of the first one, if its column was deleted). It keeps its number.
+ */
+export function restoreCard(board: Board, cardId: string, by: Actor): Board {
+  const entry = board.trash.find((e) => e.card.id === cardId);
+  const first = board.columns[0];
+  if (!entry || !first) return board;
+  const columnId = board.columns.some((c) => c.id === entry.columnId) ? entry.columnId : first.id;
+  const trash = board.trash.filter((e) => e !== entry);
+  // Already back (two people restored it at once): just tidy the trash.
+  if (findCard(board, cardId)) return { ...touch(board), trash };
+  const restored = recordActivity(addCard(board, columnId, entry.card), [cardId], {
+    kind: 'restored',
+    by,
+    to: columnId,
+  });
+  return { ...restored, trash };
+}
+
+/** Deletes every card in the trash for good. */
+export function emptyTrash(board: Board): Board {
+  return board.trash.length ? { ...touch(board), trash: [] } : board;
+}
+
+// ─── Fields from other tools ────────────────────────────────────────────────
+
+/**
+ * Estimates from other tools (GitHub, Trello) are free numbers; DuckBord uses
+ * Fibonacci. Rounds up to the scale.
+ */
+export function snapPoints(value: number | undefined): StoryPoints | null {
+  if (value === undefined || !(value > 0)) return null;
+  return STORY_POINTS.find((p) => p >= value) ?? 13;
+}
+
+/** "High", "P0", "Alta"… to DuckBord's priority. Unknown names: no priority. */
+export function priorityOf(name: string): Priority | null {
+  const n = name.trim().toLowerCase();
+  if (/^(p0|urgent|critical|high|alta|urgente)/.test(n)) return 'high';
+  if (/^(p1|medium|media|normal)/.test(n)) return 'medium';
+  if (/^(p2|p3|low|baja)/.test(n)) return 'low';
+  return null;
+}
+
 // ─── Cross-board ────────────────────────────────────────────────────────────
 
 /**
@@ -390,6 +585,8 @@ export function copyCardsInto(
     movedAt: null,
     moveLog: [],
     trail: [{ columnId, at }],
+    // Its history names columns of the other board: it starts a new one here.
+    activity: [],
     createdAt: at,
     updatedAt: at,
   }));
@@ -427,6 +624,7 @@ export function mergeSnapshot(local: Board | undefined, remote: Board): Board {
     return {
       ...col,
       wipLimit: before?.wipLimit ?? col.wipLimit,
+      color: before?.color ?? col.color,
       description: before?.description ?? col.description,
       cards: col.cards.map((card) => {
         const prev = localCards.get(card.id);
@@ -435,6 +633,11 @@ export function mergeSnapshot(local: Board | undefined, remote: Board): Board {
           ...card,
           type: prev.card.type,
           links: prev.card.links,
+          startDate: prev.card.startDate,
+          reminder: prev.card.reminder,
+          checklist: prev.card.checklist,
+          comments: prev.card.comments,
+          activity: prev.card.activity,
           movedAt: prev.card.movedAt,
           moveLog: prev.card.moveLog,
           trail: prev.card.trail,

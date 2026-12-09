@@ -32,11 +32,19 @@ import {
   sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
 import { getEventCoordinates } from '@dnd-kit/utilities';
-import { PROFILE_FEATURES, findCard, moveCard, type Board } from '@devbord/shared';
+import { PROFILE_FEATURES, findCard, moveCard, type Board, type LabelColor } from '@devbord/shared';
 import { useBoardController } from '../../controllers/boardController';
 import { useCursorController } from '../../controllers/cursorController';
 import { useCollab } from '../../controllers/collabController';
+import {
+  cardMatches,
+  isFilterActive,
+  useBoardFilter,
+  useFilters,
+} from '../../controllers/filterController';
 import { orderedSelection, useSelection } from '../../controllers/selectionController';
+import { useColumnFold, useFoldedColumns } from '../../controllers/columnFoldController';
+import { useRulesPanel } from '../../controllers/rulesController';
 import {
   animateLand,
   animateOut,
@@ -49,6 +57,7 @@ import { RemoteCursors } from '../team/RemoteCursors';
 import { useNow } from './useNow';
 import './drag.css';
 import { CardDetailModal } from './CardDetailModal';
+import { cardButtons } from './rules/describeRule';
 import { CardFace } from './CardView';
 import { ColumnView } from './ColumnView';
 import { Composer } from './Composer';
@@ -297,7 +306,31 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
 
   const activeCard = activeId ? findCard(view, activeId)?.card : undefined;
   const openCard = openCardId ? findCard(board, openCardId) : null;
-  const columnIds = useMemo(() => view.columns.map((c) => c.id), [view.columns]);
+  // Search and filters (story 31): which cards of each column show. The drag
+  // logic keeps working on the whole board, so moving a card while filtering
+  // lands it where it was dropped among the visible ones.
+  const filter = useBoardFilter(board.id);
+  const filtering = isFilterActive(filter);
+  const visible = useMemo(() => {
+    if (!filtering) return null;
+    const today = new Date(now);
+    return new Map(
+      view.columns.map((c) => [
+        c.id,
+        c.cards.filter((card) => cardMatches(card, filter, board.labels, today)),
+      ]),
+    );
+  }, [filtering, filter, view.columns, board.labels, now]);
+  const matches = visible ? [...visible.values()].reduce((n, cards) => n + cards.length, 0) : 0;
+  /** Columns on screen: all of them, unless empty ones are hidden by the filter. */
+  const shownColumns = useMemo(
+    () =>
+      visible && filter.hideEmpty
+        ? view.columns.filter((c) => visible.get(c.id)!.length > 0)
+        : view.columns,
+    [visible, filter.hideEmpty, view.columns],
+  );
+  const columnIds = useMemo(() => shownColumns.map((c) => c.id), [shownColumns]);
 
   // Stable callbacks keep memoized columns/cards from re-rendering on every drag frame.
   const onRename = useCallback(
@@ -379,6 +412,31 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
     (columnId: string, wipLimit: number | null) => ctrl().setWipLimit(board.id, columnId, wipLimit),
     [board.id],
   );
+  const onColor = useCallback(
+    (columnId: string, color: LabelColor | null) =>
+      ctrl().setColumnColor(board.id, columnId, color),
+    [board.id],
+  );
+  // Folding is a personal view (story 37): it stays in this browser.
+  const folded = useFoldedColumns(board.id);
+  const anyFolded = board.columns.some((c) => folded.includes(c.id));
+  const onFold = useCallback(
+    (columnId: string) => useColumnFold.getState().toggle(board.id, columnId),
+    [board.id],
+  );
+  // A new automation that starts on the column (story 36).
+  const onAutomate = useCallback(
+    (columnId: string) => useRulesPanel.getState().open(board.id, { type: 'entered', columnId }),
+    [board.id],
+  );
+  const columnIdsKey = board.columns.map((c) => c.id).join(',');
+  const onFoldAll = useCallback(
+    (fold: boolean) =>
+      useColumnFold
+        .getState()
+        .setAll(board.id, fold && columnIdsKey ? columnIdsKey.split(',') : []),
+    [board.id, columnIdsKey],
+  );
 
   return (
     <>
@@ -415,6 +473,20 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
           onPointerLeave={team ? () => useCollab.getState().setCursor(null) : undefined}
         >
           {team && <RemoteCursors />}
+          {filtering && matches === 0 && (
+            <p
+              role="status"
+              className="absolute top-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-line-soft bg-surface px-3 py-2 text-sm shadow-pixel"
+            >
+              {t('filter.none')}
+              <button
+                className="font-semibold text-accent hover:underline"
+                onClick={() => useFilters.getState().clear(board.id)}
+              >
+                {t('filter.clear')}
+              </button>
+            </p>
+          )}
           {lasso && (
             <div
               className="board-lasso"
@@ -422,10 +494,12 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
             />
           )}
           <SortableContext items={columnIds} strategy={horizontalListSortingStrategy}>
-            {view.columns.map((column, i) => (
+            {shownColumns.map((column) => (
               <ColumnView
                 key={column.id}
-                isLastColumn={i === view.columns.length - 1}
+                isLastColumn={column.id === view.columns.at(-1)?.id}
+                visibleCards={visible?.get(column.id)}
+                dimmed={visible?.get(column.id)?.length === 0}
                 now={now}
                 column={column}
                 labels={board.labels}
@@ -436,6 +510,12 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                 onOpenCard={setOpenCardId}
                 onSelectCard={onSelectCard}
                 onWipLimit={onWipLimit}
+                onColor={onColor}
+                onFold={onFold}
+                onFoldAll={onFoldAll}
+                onAutomate={board.github ? undefined : onAutomate}
+                folded={folded.includes(column.id)}
+                anyFolded={anyFolded}
                 onDescribe={onDescribe}
                 locked={Boolean(board.github)}
               />
@@ -458,6 +538,8 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                 triggerLabel={t('canvas.addColumn')}
                 placeholder={t('column.name')}
                 submitLabel={t('canvas.createColumn')}
+                // Same limit as renaming a column (ColumnSchema.title).
+                maxLength={60}
                 onSubmit={(title) => ctrl().addColumn(board.id, title)}
               />
             )}
@@ -504,6 +586,12 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
         labels={board.labels}
         features={features}
         board={board.github ? board : undefined}
+        columns={board.columns}
+        team={team}
+        onComment={(cardId, text) => ctrl().addComment(board.id, cardId, text)}
+        onRemoveComment={(cardId, commentId) => ctrl().removeComment(board.id, cardId, commentId)}
+        buttons={cardButtons(board)}
+        onButton={(cardId, ruleId, patch) => ctrl().runButton(board.id, cardId, ruleId, patch)}
         onClose={() => setOpenCardId(null)}
         onSave={(cardId, patch) => ctrl().updateCard(board.id, cardId, patch)}
         onDelete={(cardId) =>
