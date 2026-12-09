@@ -10,6 +10,8 @@ import {
   updateCard,
   addComment,
   trashCard,
+  createRule,
+  saveRule,
 } from '@devbord/shared';
 import { readBoard, writeBoard } from './yBoard';
 
@@ -68,6 +70,16 @@ describe('yBoard', () => {
     writeBoard(a, trashCard(readBoard(a)!, one, 'Ana'));
     sync();
     expect(readBoard(b)!.trash.map((e) => e.card.id)).toEqual([one]);
+  });
+
+  it('syncs the automations', () => {
+    const { board, a, b, sync } = twoPeers();
+    const rule = createRule({ type: 'entered', columnId: board.columns[1]!.id }, [
+      { type: 'checkAll' },
+    ]);
+    writeBoard(a, saveRule(readBoard(a)!, rule));
+    sync();
+    expect(readBoard(b)!.rules).toEqual([rule]);
   });
 
   it('merges simultaneous edits to different cards without losing any', () => {

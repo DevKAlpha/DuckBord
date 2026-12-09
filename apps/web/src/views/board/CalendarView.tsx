@@ -36,6 +36,7 @@ import { useBoardController } from '../../controllers/boardController';
 import { cardMatches, isFilterActive, useBoardFilter } from '../../controllers/filterController';
 import { dateFormat, useT } from '../../i18n';
 import { CardDetailModal } from './CardDetailModal';
+import { cardButtons } from './rules/describeRule';
 import {
   addDays,
   dateOf,
@@ -500,6 +501,8 @@ export function CalendarView({ board, team = false }: { board: Board; team?: boo
         onDelete={(cardId) => ctrl().removeCard(board.id, cardId)}
         onComment={(cardId, text) => ctrl().addComment(board.id, cardId, text)}
         onRemoveComment={(cardId, commentId) => ctrl().removeComment(board.id, cardId, commentId)}
+        buttons={cardButtons(board)}
+        onButton={(cardId, ruleId, patch) => ctrl().runButton(board.id, cardId, ruleId, patch)}
       />
     </div>
   );

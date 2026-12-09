@@ -44,6 +44,7 @@ import {
 } from '../../controllers/filterController';
 import { orderedSelection, useSelection } from '../../controllers/selectionController';
 import { useColumnFold, useFoldedColumns } from '../../controllers/columnFoldController';
+import { useRulesPanel } from '../../controllers/rulesController';
 import {
   animateLand,
   animateOut,
@@ -56,6 +57,7 @@ import { RemoteCursors } from '../team/RemoteCursors';
 import { useNow } from './useNow';
 import './drag.css';
 import { CardDetailModal } from './CardDetailModal';
+import { cardButtons } from './rules/describeRule';
 import { CardFace } from './CardView';
 import { ColumnView } from './ColumnView';
 import { Composer } from './Composer';
@@ -422,6 +424,11 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
     (columnId: string) => useColumnFold.getState().toggle(board.id, columnId),
     [board.id],
   );
+  // A new automation that starts on the column (story 36).
+  const onAutomate = useCallback(
+    (columnId: string) => useRulesPanel.getState().open(board.id, { type: 'entered', columnId }),
+    [board.id],
+  );
   const columnIdsKey = board.columns.map((c) => c.id).join(',');
   const onFoldAll = useCallback(
     (fold: boolean) =>
@@ -506,6 +513,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                 onColor={onColor}
                 onFold={onFold}
                 onFoldAll={onFoldAll}
+                onAutomate={board.github ? undefined : onAutomate}
                 folded={folded.includes(column.id)}
                 anyFolded={anyFolded}
                 onDescribe={onDescribe}
@@ -582,6 +590,8 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
         team={team}
         onComment={(cardId, text) => ctrl().addComment(board.id, cardId, text)}
         onRemoveComment={(cardId, commentId) => ctrl().removeComment(board.id, cardId, commentId)}
+        buttons={cardButtons(board)}
+        onButton={(cardId, ruleId, patch) => ctrl().runButton(board.id, cardId, ruleId, patch)}
         onClose={() => setOpenCardId(null)}
         onSave={(cardId, patch) => ctrl().updateCard(board.id, cardId, patch)}
         onDelete={(cardId) =>

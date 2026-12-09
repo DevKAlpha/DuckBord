@@ -132,6 +132,12 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   - Al poner el primer vencimiento, el detalle propone un recordatorio de 1 día; los datos antiguos siguen sin recordatorio.
   - Los avisos solo salen con la app abierta: `controllers/reminderController` (`dueReminders`, pura, y `devbord:reminded` para no repetir) y `views/components/ReminderToasts`, montado en `AppShell`. Con permiso, también salen como notificación del sistema; el permiso se pide con un clic en el detalle. En escritorio, `main.ts` permite `notifications` y fija el AppUserModelId.
   - Para cuando la app está cerrada, "Llevar al calendario" crea el evento de inicio a vencimiento con alarma (`VALARM` en el `.ics` y `reminders` en las APIs de Google y Microsoft).
+- **Automatizaciones sin código** (historia 36): `Board.rules` (máx. 50), motor puro en `packages/shared/src/automation.ts` (con tests).
+  - Disparadores: tarjeta creada en o llegada a una columna, subtareas completadas, botón en el detalle y programada (cada día o semana, a una hora, sobre una columna). Acciones (1–5, en orden, todas idempotentes): etiqueta, mover, vencimiento a n días, prioridad (solo perfil técnico) y marcar o desmarcar subtareas.
+  - `boardController` pasa `addCard`, `moveCard(s)`, `updateCard` e `importCards` por `applyRules` en el mismo cambio. **Una regla nunca dispara otra** (sin cadenas ni bucles). Lo que hace queda en la actividad con `Activity.rule` ("Automatización · …"). Una acción con columna o etiqueta borrada se salta.
+  - Las programadas corren con el tablero abierto (`useScheduledRules`, cada minuto); si su hora pasó con la app cerrada, corren una vez al abrir (`lastRunAt`). En equipo, `rules` viaja por Yjs como valor del tablero (`META_KEYS`).
+  - Vista en `views/board/rules/`: botón "Automatizar" de la cabecera, "Automatizar esta columna…" en el menú de columna (#37) y la fila "Botones" del detalle. El panel abierto vive en `controllers/rulesController` (`useRulesPanel`).
+  - Los tableros vinculados a GitHub no tienen automatizaciones: GitHub manda y sus cambios no viajarían.
 
 ## Comandos
 ```

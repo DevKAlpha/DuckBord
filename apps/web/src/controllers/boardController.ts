@@ -17,6 +17,7 @@ import type {
   GithubOp,
   LabelColor,
   NewBoardInput,
+  Rule,
   Profile,
 } from '@devbord/shared';
 import { boardRepository, type BoardRepository } from '../models/repositories';
@@ -172,6 +173,15 @@ export interface BoardState {
     cardIds: string[];
     move: boolean;
   }) => void;
+
+  /** Adds or replaces an automation (story 36). Not on boards linked to GitHub. */
+  saveRule: (boardId: string, rule: Rule) => void;
+  removeRule: (boardId: string, ruleId: string) => void;
+  toggleRule: (boardId: string, ruleId: string, enabled: boolean) => void;
+  /** A card button: saves the detail's edits (`patch`), then runs the rule on the card. */
+  runButton: (boardId: string, cardId: string, ruleId: string, patch?: CardPatch) => void;
+  /** Runs the scheduled automations whose time has come (once each). */
+  runSchedules: (boardId: string) => void;
 }
 
 /**
@@ -211,6 +221,12 @@ export function createBoardController(repo: BoardRepository) {
      * on GitHub. Cards from other boards would need new issues: not offered.
      */
     const linked = (boardId: string) => Boolean(get().boards.find((b) => b.id === boardId)?.github);
+    /**
+     * Runs the board's automations on what a person just did (story 36). Their
+     * effects go in the same change, so they persist and sync with it.
+     */
+    const automate = (before: Board, after: Board) =>
+      after === before ? after : ops.applyRules(before, after, ops.localDay(), actor(after));
 
     return {
       boards: [],
@@ -296,12 +312,13 @@ export function createBoardController(repo: BoardRepository) {
           (b) => {
             // New cards start from the board template (e.g. the Scrum user story).
             const card = ops.createCard(title, { description: b.cardTemplate ?? '', ...extra });
-            return ops.recordActivity(ops.addNewCard(b, columnId, card), [card.id], {
+            const created = ops.recordActivity(ops.addNewCard(b, columnId, card), [card.id], {
               kind: 'created',
               at: card.createdAt,
               by: actor(b),
               to: columnId,
             });
+            return automate(b, created);
           },
           (b) => [
             {
@@ -320,9 +337,10 @@ export function createBoardController(repo: BoardRepository) {
           (b) => {
             const next = ops.updateCard(b, cardId, patch);
             const fields = changedFields(before, patch);
-            return fields.length
+            const edited = fields.length
               ? ops.recordActivity(next, [cardId], { kind: 'edited', by: actor(b), fields })
               : next;
+            return automate(b, edited);
           },
           () => {
             const out = githubPatch(before, patch);
@@ -349,7 +367,10 @@ export function createBoardController(repo: BoardRepository) {
           id,
           (b) => {
             announceMove(b, [cardId], toColumnId);
-            return ops.recordMoves(b, ops.moveCard(b, cardId, toColumnId, toIndex), actor(b));
+            return automate(
+              b,
+              ops.recordMoves(b, ops.moveCard(b, cardId, toColumnId, toIndex), actor(b)),
+            );
           },
           (next) => moveOps(next, [cardId]),
         ),
@@ -358,7 +379,10 @@ export function createBoardController(repo: BoardRepository) {
           id,
           (b) => {
             announceMove(b, cardIds, toColumnId);
-            return ops.recordMoves(b, ops.moveCards(b, cardIds, toColumnId, toIndex), actor(b));
+            return automate(
+              b,
+              ops.recordMoves(b, ops.moveCards(b, cardIds, toColumnId, toIndex), actor(b)),
+            );
           },
           // Board order, so each card lands after the one placed before it.
           (next) =>
@@ -372,11 +396,28 @@ export function createBoardController(repo: BoardRepository) {
       importCards: ({ boardId, columnId, sourceBoardId, cardIds, move }) => {
         const source = get().boards.find((b) => b.id === sourceBoardId);
         if (!source || sourceBoardId === boardId || linked(boardId)) return;
-        mutate(boardId, (b) => ops.copyCardsInto(b, columnId, source, cardIds));
+        mutate(boardId, (b) => automate(b, ops.copyCardsInto(b, columnId, source, cardIds)));
         if (move) {
           mutate(sourceBoardId, (b) => cardIds.reduce((acc, id) => ops.removeCard(acc, id), b));
         }
       },
+
+      saveRule: (id, rule) => !linked(id) && mutate(id, (b) => ops.saveRule(b, rule)),
+      removeRule: (id, ruleId) => mutate(id, (b) => ops.removeRule(b, ruleId)),
+      toggleRule: (id, ruleId, enabled) =>
+        mutate(id, (b) => ops.setRuleEnabled(b, ruleId, enabled)),
+      runButton: (id, cardId, ruleId, patch) => {
+        // The detail's unsaved edits first, so the button works on what the person sees.
+        if (patch) get().updateCard(id, cardId, patch);
+        mutate(id, (b) => ops.runButton(b, cardId, ruleId, ops.localDay(), actor(b)));
+      },
+      runSchedules: (id) =>
+        mutate(id, (b) => {
+          const now = new Date();
+          return ops
+            .dueSchedules(b, now)
+            .reduce((acc, rule) => ops.runSchedule(acc, rule.id, now, actor(acc)), b);
+        }),
     };
   });
 }

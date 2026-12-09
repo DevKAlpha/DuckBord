@@ -32,6 +32,9 @@ const META_KEYS = [
   'nextNumber',
   // Deleted cards: one JSON value, last writer wins (two deletes at once are rare).
   'trash',
+  // Automations (story 36): one value too. Scheduled ones note `lastRunAt` here, so
+  // the team runs each time once (and their actions are idempotent anyway).
+  'rules',
   'createdAt',
   'updatedAt',
 ] as const;

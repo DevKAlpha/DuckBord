@@ -1,5 +1,6 @@
 /**
- * The "…" menu of a column (story 37): its color, folding it or all of them.
+ * The "…" menu of a column (story 37): its color, folding it or all of them,
+ * and a shortcut to automate it (story 36).
  *
  * It lives in the top layer (Popover API, `popover="auto"`): the column is a
  * clipped pixel box inside a scrolling board, so a menu drawn inside it would
@@ -17,12 +18,21 @@ export interface ColumnMenuProps {
   onColor: (color: LabelColor | null) => void;
   onFold: () => void;
   onFoldAll: (fold: boolean) => void;
+  /** Opens a new automation on this column (story 36). Missing on boards linked to GitHub. */
+  onAutomate?: () => void;
 }
 
 const item =
   'flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-surface-3/70 focus-visible:bg-surface-3/70';
 
-export function ColumnMenu({ column, anyFolded, onColor, onFold, onFoldAll }: ColumnMenuProps) {
+export function ColumnMenu({
+  column,
+  anyFolded,
+  onColor,
+  onFold,
+  onFoldAll,
+  onAutomate,
+}: ColumnMenuProps) {
   const t = useT();
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -103,6 +113,11 @@ export function ColumnMenu({ column, anyFolded, onColor, onFold, onFoldAll }: Co
         {anyFolded && (
           <button role="menuitem" className={item} onClick={pick(() => onFoldAll(false))}>
             <PixelIcon name="expand" /> {t('column.unfoldAll')}
+          </button>
+        )}
+        {onAutomate && (
+          <button role="menuitem" className={item} onClick={pick(onAutomate)}>
+            <PixelIcon name="robot" /> {t('column.automate')}
           </button>
         )}
       </div>

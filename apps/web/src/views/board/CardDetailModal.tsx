@@ -14,8 +14,20 @@ import {
   type ChecklistItem,
   type Label,
   type ProfileFeatures,
+  type Rule,
 } from '@devbord/shared';
-import { Badge, Button, Field, Input, Modal, Select, Textarea, confirm, cx } from '../../design';
+import {
+  Badge,
+  Button,
+  Field,
+  Input,
+  Modal,
+  PixelIcon,
+  Select,
+  Textarea,
+  confirm,
+  cx,
+} from '../../design';
 import { CARD_TYPE_META, PRIORITY_META } from './cardMeta';
 import { CardChecklist } from './CardChecklist';
 import { CardActivity } from './CardActivity';
@@ -45,6 +57,10 @@ export interface CardDetailModalProps {
   team?: boolean;
   onComment: (cardId: string, text: string) => void;
   onRemoveComment: (cardId: string, commentId: string) => void;
+  /** Card buttons (story 36): enabled automations with a button trigger. */
+  buttons?: Rule[];
+  /** Saves the draft and runs a card button on the card. */
+  onButton?: (cardId: string, ruleId: string, patch: CardPatch) => void;
 }
 
 /**
@@ -74,6 +90,8 @@ function CardForm({
   team = false,
   onComment,
   onRemoveComment,
+  buttons = [],
+  onButton,
 }: Omit<CardDetailModalProps, 'card'> & { card: Card }) {
   const t = useT();
   const link = board?.github ?? null;
@@ -100,6 +118,12 @@ function CardForm({
     draft.startDate && draft.dueDate && draft.startDate > draft.dueDate,
   );
   const canSave = Boolean(draft.title?.trim()) && !startAfterDue;
+  /** The draft as it is saved: trimmed title, no empty subtasks. */
+  const saved = (): CardPatch => ({
+    ...draft,
+    title: draft.title!.trim(),
+    checklist: cleanChecklist(draft.checklist ?? []),
+  });
 
   return (
     <form
@@ -107,11 +131,7 @@ function CardForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (!canSave) return;
-        onSave(card.id, {
-          ...draft,
-          title: draft.title!.trim(),
-          checklist: cleanChecklist(draft.checklist ?? []),
-        });
+        onSave(card.id, saved());
         onClose();
       }}
     >
@@ -334,6 +354,34 @@ function CardForm({
       {board?.github && <GithubCardPanel board={board} card={card} />}
 
       <CardLinks links={draft.links ?? []} onChange={(links) => set({ links })} />
+
+      {buttons.length > 0 && onButton && (
+        <section aria-labelledby={`buttons-${card.id}`} className="flex flex-col gap-1.5">
+          <h3
+            id={`buttons-${card.id}`}
+            className="text-xs font-semibold tracking-wide text-muted uppercase"
+          >
+            {t('cardDetail.buttons')}
+          </h3>
+          <div className="flex flex-wrap gap-2">
+            {buttons.map((rule) => (
+              <Button
+                key={rule.id}
+                size="sm"
+                disabled={!canSave}
+                onClick={() => {
+                  // Saves the form too: the button works on what the person sees.
+                  onButton(card.id, rule.id, saved());
+                  onClose();
+                }}
+              >
+                <PixelIcon name="robot" />
+                {rule.trigger.type === 'button' ? rule.trigger.name : ''}
+              </Button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <footer className="mt-2 flex items-center justify-between gap-2">
         <Button
