@@ -3,7 +3,8 @@
 #
 # - A push that touches apps/desktop builds them as a check (artifacts kept 14 days).
 # - A tag v* (git tag v0.1.0 && git push origin v0.1.0) also publishes them
-#   in a GitHub Release, where people download DuckBord.
+#   in a GitHub Release, where people download DuckBord. A tag with a hyphen
+#   (v0.2A-pre) makes a pre-release instead.
 name: Desktop installers
 
 on:
@@ -66,6 +67,12 @@ jobs:
         with:
           path: installers
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" installers/* --repo "$GITHUB_REPOSITORY" --title "DuckBord $GITHUB_REF_NAME" --generate-notes
+      # A tag with a hyphen (v0.2A-pre) is a test version: published as a
+      # pre-release, so it never shows as the latest DuckBord to download.
+      - run: |
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" installers/* --repo "$GITHUB_REPOSITORY" --title "DuckBord $GITHUB_REF_NAME" --generate-notes "${flags[@]}"
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
