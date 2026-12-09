@@ -49,6 +49,8 @@ Para pasar tableros desde la web: en la web, _Exportar_; en la app, _Importar JS
 2. Crear y subir la etiqueta con la versión pública: `git tag v0.2A && git push origin v0.2A`.
 3. GitHub Actions (`.github/workflows/desktop.yml`) construye los instaladores en Windows, macOS y Linux y crea la Release con ellos.
 
+Una versión de prueba lleva un guion en `displayVersion` y en la etiqueta (por ejemplo `0.2A-pre` y `v0.2A-pre`). Su Release sale como _pre-release_, así que la versión final anterior sigue siendo la que GitHub muestra como la última.
+
 Cada push que toca `apps/desktop` también construye los tres instaladores como comprobación (quedan 14 días en la pestaña _Actions_).
 
 ## Desarrollo
