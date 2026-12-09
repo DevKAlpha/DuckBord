@@ -121,6 +121,10 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   - Crear: "+" crea en la primera columna con esa fecha (`addCard(..., { dueDate })`). No se ofrece en tableros vinculados a GitHub, que solo mueven si el Project tiene campo de fecha.
   - Respeta el filtro (#31) y abre el mismo detalle. En el móvil, la semana es una lista y el mes solo cuenta las tarjetas.
   - Sin fechas de inicio (historia 38) ni iCal (historia 50).
+- **Color y plegado de columnas** (historia 37):
+  - Menú "…" de cada columna (`views/board/ColumnMenu`): está en la capa superior (Popover API, `popover="auto"`), porque la columna es una pixel box recortada.
+  - Color: `Column.color` toma la paleta de las etiquetas (`--label-*`), que ya sigue al tema. `frames.css` tiñe el fondo y pinta una franja arriba con `--pxb-fill`, que se anula en los hijos porque las variables se heredan.
+  - Plegado: es una preferencia personal, no del tablero (`controllers/columnFoldController`, `devbord:folded`), para que en equipo no se oculte a los demás. La columna plegada es una franja con nombre, contador y coincidencias del filtro; sigue aceptando tarjetas (`useSortable` con `draggable` desactivado).
 
 ## Comandos
 ```

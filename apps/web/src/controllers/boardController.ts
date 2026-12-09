@@ -15,6 +15,7 @@ import type {
   Card,
   CardPatch,
   GithubOp,
+  LabelColor,
   NewBoardInput,
   Profile,
 } from '@devbord/shared';
@@ -136,6 +137,8 @@ export interface BoardState {
   /** Lean WIP limit for a column; null removes it. */
   setWipLimit: (boardId: string, columnId: string, wipLimit: number | null) => void;
   setColumnDescription: (boardId: string, columnId: string, description: string | null) => void;
+  /** Tints a column with a label color (null: plain). */
+  setColumnColor: (boardId: string, columnId: string, color: LabelColor | null) => void;
 
   /** `extra.dueDate`: the calendar creates cards on a day (not offered on linked boards). */
   addCard: (
@@ -282,6 +285,8 @@ export function createBoardController(repo: BoardRepository) {
         mutate(id, (b) => ops.setColumnDescription(b, columnId, description)),
       setWipLimit: (id, columnId, wipLimit) =>
         mutate(id, (b) => ops.setColumnWipLimit(b, columnId, wipLimit)),
+      setColumnColor: (id, columnId, color) =>
+        mutate(id, (b) => ops.setColumnColor(b, columnId, color)),
 
       addCard: (id, columnId, title, extra = {}) =>
         title.trim() &&

@@ -29,6 +29,7 @@ import {
   trashCard,
   restoreCard,
   emptyTrash,
+  setColumnColor,
 } from './board-ops';
 import { BoardSchema, CardSchema } from './schemas';
 
@@ -414,5 +415,18 @@ describe('comments, activity and trash', () => {
     const local = addComment(board, c1.id, 'Hola', null);
     const merged = mergeSnapshot(local, board);
     expect(findCard(merged, c1.id)!.card.comments).toHaveLength(1);
+  });
+});
+
+describe('column colors', () => {
+  it('paints and clears a column, and a GitHub snapshot keeps the color', () => {
+    const board = createBoard({ name: 'x', profile: 'simple', columnTitles: ['A', 'B'] });
+    const colId = board.columns[1]!.id;
+    const red = setColumnColor(board, colId, 'red');
+    expect(red.columns[1]!.color).toBe('red');
+    expect(setColumnColor(red, colId, 'red')).toBe(red); // no-op keeps the reference
+    expect(setColumnColor(red, colId, null).columns[1]!.color).toBeNull();
+    expect(mergeSnapshot(red, board).columns[1]!.color).toBe('red');
+    expect(BoardSchema.parse(red)).toBeTruthy();
   });
 });
