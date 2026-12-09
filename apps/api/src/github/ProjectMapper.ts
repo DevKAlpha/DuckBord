@@ -252,6 +252,8 @@ export function mapProject(raw: RawProject): { board: Board; meta: ProjectMeta }
       description: clip(content.body ?? '', 10_000),
       labelIds: issueLike?.labels.nodes.map((l) => l.id) ?? [],
       dueDate: due ? (values.get(due.id)?.date ?? null) : null,
+      startDate: null,
+      reminder: null,
       type: 'task',
       priority: priority
         ? (priorityById.get(values.get(priority.id)?.optionId ?? '') ?? null)

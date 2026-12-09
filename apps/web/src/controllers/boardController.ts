@@ -63,6 +63,7 @@ const TRACKED_FIELDS = [
   'description',
   'labelIds',
   'dueDate',
+  'startDate',
   'type',
   'priority',
   'storyPoints',
@@ -145,7 +146,7 @@ export interface BoardState {
     boardId: string,
     columnId: string,
     title: string,
-    extra?: Pick<CardPatch, 'dueDate'>,
+    extra?: Pick<CardPatch, 'dueDate' | 'reminder'>,
   ) => void;
   updateCard: (boardId: string, cardId: string, patch: CardPatch) => void;
   /** Sends the card to the board's trash (deletes it for good on linked boards). */

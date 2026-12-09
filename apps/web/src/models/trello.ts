@@ -5,13 +5,14 @@
  * Pure: takes the parsed JSON and returns a NEW board (the caller validates it
  * with BoardSchema). Reads the file defensively, field by field: it comes from
  * outside and Trello adds fields over time. What DuckBord has no place for yet
- * is left out: members, comments, start dates, stickers, locations, and
+ * is left out: members, comments, stickers, locations, and
  * archived lists and cards (DuckBord has no card archive).
  */
 import {
   CARD_LINKS_SIZE,
   CARD_TITLE_MAX,
   CHECKLIST_SIZE,
+  REMINDER_DAYS,
   addCard,
   createBoard,
   createCard,
@@ -89,6 +90,16 @@ function localDate(value: unknown): string | null {
   if (!str(value) || Number.isNaN(date.getTime())) return null;
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * Trello's due reminder (minutes before the due instant, -1: none) as the
+ * closest DuckBord choice, in days (story 38). DuckBord reminds at 9:00.
+ */
+function reminderOf(minutes: unknown): number | null {
+  if (typeof minutes !== 'number' || minutes < 0) return null;
+  const days = minutes / 1440;
+  return REMINDER_DAYS.reduce((best, d) => (Math.abs(d - days) < Math.abs(best - days) ? d : best));
 }
 
 /**
@@ -200,6 +211,8 @@ export function fromTrello(data: Obj, profile: Profile): Board {
         ),
       ],
       dueDate: localDate(raw.due),
+      startDate: localDate(raw.start),
+      reminder: localDate(raw.due) ? reminderOf(raw.dueReminder) : null,
       storyPoints:
         points && isObj(points.value) ? snapPoints(num(points.value.number) ?? undefined) : null,
       priority: priority ? (priorityByOption.get(str(priority.idValue)) ?? null) : null,

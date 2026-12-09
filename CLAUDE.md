@@ -51,7 +51,7 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   - etiquetas, vencimientos, checklists y adjuntos web;
   - campos "Story points" y "Priority" (con `snapPoints`/`priorityOf` de shared).
 
-  Lo archivado, los miembros, los comentarios y la fecha de inicio no se importan. El tablero toma el perfil preferido, o técnico si trae puntos o prioridad.
+  La fecha de inicio y el recordatorio (`dueReminder`, al valor de `REMINDER_DAYS` más cercano) también se importan. Lo archivado, los miembros y los comentarios no. El tablero toma el perfil preferido, o técnico si trae puntos o prioridad.
 
 ### MVC en `apps/api/src`
 `routes → controllers → services → models`. La validación usa los schemas de `@devbord/shared`.
@@ -120,11 +120,18 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   - Mover: arrastrar una tarjeta a otro día (dnd-kit) o Alt+flechas (un día o una semana), que cambia `dueDate`.
   - Crear: "+" crea en la primera columna con esa fecha (`addCard(..., { dueDate })`). No se ofrece en tableros vinculados a GitHub, que solo mueven si el Project tiene campo de fecha.
   - Respeta el filtro (#31) y abre el mismo detalle. En el móvil, la semana es una lista y el mes solo cuenta las tarjetas.
-  - Sin fechas de inicio (historia 38) ni iCal (historia 50).
+  - Al mover una tarjeta, su inicio se corre los mismos días (#38). No hay suscripción iCal (historia 50).
 - **Color y plegado de columnas** (historia 37):
   - Menú "…" de cada columna (`views/board/ColumnMenu`): está en la capa superior (Popover API, `popover="auto"`), porque la columna es una pixel box recortada.
   - Color: `Column.color` toma la paleta de las etiquetas (`--label-*`), que ya sigue al tema. `frames.css` tiñe el fondo y pinta una franja arriba con `--pxb-fill`, que se anula en los hijos porque las variables se heredan.
   - Plegado: es una preferencia personal, no del tablero (`controllers/columnFoldController`, `devbord:folded`), para que en equipo no se oculte a los demás. La columna plegada es una franja con nombre, contador y coincidencias del filtro; sigue aceptando tarjetas (`useSortable` con `draggable` desactivado).
+- **Fecha de inicio y recordatorios** (historia 38):
+  - `Card.startDate` (no posterior al vencimiento) y `Card.reminder`, que son los días antes del vencimiento (`REMINDER_DAYS`: 0, 1, 2 o 7). Avisa siempre a las 9:00 locales (`reminderTime` en shared).
+  - Los dos campos son solo de DuckBord: `mergeSnapshot` los conserva.
+  - La tarjeta muestra "8 dic – 9 dic" (`describeDates` en `cardMeta.ts`).
+  - Al poner el primer vencimiento, el detalle propone un recordatorio de 1 día; los datos antiguos siguen sin recordatorio.
+  - Los avisos solo salen con la app abierta: `controllers/reminderController` (`dueReminders`, pura, y `devbord:reminded` para no repetir) y `views/components/ReminderToasts`, montado en `AppShell`. Con permiso, también salen como notificación del sistema; el permiso se pide con un clic en el detalle. En escritorio, `main.ts` permite `notifications` y fija el AppUserModelId.
+  - Para cuando la app está cerrada, "Llevar al calendario" crea el evento de inicio a vencimiento con alarma (`VALARM` en el `.ics` y `reminders` en las APIs de Google y Microsoft).
 
 ## Comandos
 ```

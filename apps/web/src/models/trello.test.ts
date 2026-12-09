@@ -44,6 +44,7 @@ const sample = () => ({
       closed: false,
       idLabels: ['l1', 'l2', 'l3'],
       due: '2026-12-10T12:00:00.000Z',
+      dueReminder: 1440,
       start: '2026-12-01T12:00:00.000Z',
       customFieldItems: [
         { idCustomField: 'cf1', value: { number: '4' } },
@@ -107,6 +108,9 @@ describe('Trello import', () => {
     expect(login.title).toBe('Login');
     expect(login.description).toBe('Detalle');
     expect(login.dueDate).toBe('2026-12-10');
+    // Story 38: the start and the reminder (1440 minutes = 1 day before) come along.
+    expect(login.startDate).toBe('2026-12-01');
+    expect(login.reminder).toBe(1);
     // Same-named labels merge; a color-only label takes its color's name.
     expect(board.labels.map((l) => [l.name, l.color])).toEqual([
       ['bug', 'red'],

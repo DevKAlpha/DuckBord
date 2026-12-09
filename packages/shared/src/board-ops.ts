@@ -108,6 +108,8 @@ export function createCard(title: string, patch: CardPatch = {}): Card {
     description: '',
     labelIds: [],
     dueDate: null,
+    startDate: null,
+    reminder: null,
     type: 'task',
     priority: null,
     storyPoints: null,
@@ -238,6 +240,18 @@ export function findCard(
     if (index !== -1) return { card: column.cards[index]!, column, index };
   }
   return null;
+}
+
+/** Hour of the day (local) when reminders go off: due dates are days, not instants. */
+export const REMINDER_HOUR = 9;
+
+/**
+ * When a card's reminder goes off: `days` before its due date, at 9:00 local
+ * time (story 38). `dueDate` is YYYY-MM-DD.
+ */
+export function reminderTime(dueDate: string, days: number): Date {
+  const [y, m, d] = dueDate.split('-').map(Number) as [number, number, number];
+  return new Date(y, m - 1, d - days, REMINDER_HOUR);
 }
 
 /** How far a card's checklist is: done and total subtasks, and the rounded percent. */
@@ -604,6 +618,8 @@ export function mergeSnapshot(local: Board | undefined, remote: Board): Board {
           ...card,
           type: prev.card.type,
           links: prev.card.links,
+          startDate: prev.card.startDate,
+          reminder: prev.card.reminder,
           checklist: prev.card.checklist,
           comments: prev.card.comments,
           activity: prev.card.activity,
