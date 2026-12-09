@@ -7,6 +7,7 @@ import { useThemeController } from '../../controllers/themeController';
 import { useT } from '../../i18n';
 import { LanguageMenu } from './LanguageMenu';
 import { Logo } from './Logo';
+import { ReminderToasts } from './ReminderToasts';
 
 /**
  * Animations on or reduced. For machines where DuckBord feels heavy: lite mode
@@ -88,6 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+      <ReminderToasts />
     </div>
   );
 }

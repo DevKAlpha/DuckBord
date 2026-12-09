@@ -15,6 +15,7 @@ const FIELD_LABEL: Record<string, MessageKey> = {
   description: 'cardDetail.description',
   labelIds: 'cardDetail.labels',
   dueDate: 'cardDetail.due',
+  startDate: 'activity.start',
   type: 'cardDetail.type',
   priority: 'cardDetail.priority',
   storyPoints: 'activity.points',

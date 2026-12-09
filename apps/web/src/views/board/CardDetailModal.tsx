@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   CARD_TITLE_MAX,
+  REMINDER_DAYS,
   CardTypeSchema,
   GITHUB_TITLE_MAX,
   PrioritySchema,
@@ -18,6 +19,7 @@ import { Badge, Button, Field, Input, Modal, Select, Textarea, confirm, cx } fro
 import { CARD_TYPE_META, PRIORITY_META } from './cardMeta';
 import { CardChecklist } from './CardChecklist';
 import { CardActivity } from './CardActivity';
+import { SystemNotices } from '../components/ReminderToasts';
 import { CardCalendar } from '../connections/CardCalendar';
 import { CardLinks } from '../connections/CardLinks';
 import { GithubCardPanel } from '../connections/GithubCardPanel';
@@ -88,10 +90,16 @@ function CardForm({
     sprint: card.sprint,
     links: card.links,
     checklist: card.checklist,
+    startDate: card.startDate,
+    reminder: card.reminder,
   });
   const set = (patch: CardPatch) => setDraft((d) => ({ ...d, ...patch }));
   const labelIds = draft.labelIds ?? [];
-  const canSave = Boolean(draft.title?.trim());
+  // Dates are YYYY-MM-DD, so comparing the strings compares the days.
+  const startAfterDue = Boolean(
+    draft.startDate && draft.dueDate && draft.startDate > draft.dueDate,
+  );
+  const canSave = Boolean(draft.title?.trim()) && !startAfterDue;
 
   return (
     <form
@@ -167,15 +175,52 @@ function CardForm({
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
+        {/* Start and reminder only live in DuckBord (a GitHub Project has neither). */}
+        <Field label={t('cardDetail.start')} htmlFor="card-start">
+          <Input
+            id="card-start"
+            type="date"
+            max={draft.dueDate ?? undefined}
+            value={draft.startDate ?? ''}
+            onChange={(e) => set({ startDate: e.target.value || null })}
+          />
+        </Field>
         <Field label={t('cardDetail.due')} htmlFor="card-due">
           <Input
             id="card-due"
             type="date"
+            min={draft.startDate ?? undefined}
             disabled={Boolean(missing(link?.fields.dueDate ?? true))}
             title={missing(link?.fields.dueDate ?? true)}
             value={draft.dueDate ?? ''}
-            onChange={(e) => set({ dueDate: e.target.value || null })}
+            onChange={(e) => {
+              const dueDate = e.target.value || null;
+              // A first due date comes with the default reminder: 1 day before.
+              set(
+                dueDate && !draft.dueDate && draft.reminder == null
+                  ? { dueDate, reminder: 1 }
+                  : { dueDate },
+              );
+            }}
           />
+        </Field>
+        <Field label={t('cardDetail.reminder')} htmlFor="card-reminder">
+          <Select
+            id="card-reminder"
+            disabled={!draft.dueDate}
+            value={draft.reminder ?? ''}
+            onChange={(e) =>
+              set({ reminder: e.target.value === '' ? null : Number(e.target.value) })
+            }
+          >
+            <option value="">{t('reminder.none')}</option>
+            {REMINDER_DAYS.map((days) => (
+              <option key={days} value={days}>
+                {t(`reminder.d${days}`)}
+              </option>
+            ))}
+          </Select>
+          {draft.dueDate && draft.reminder != null && <SystemNotices />}
         </Field>
         {features.cardTypes && (
           <Field label={t('cardDetail.type')} htmlFor="card-type">
@@ -269,12 +314,19 @@ function CardForm({
           </Field>
         )}
       </div>
+      {startAfterDue && (
+        <p role="alert" className="-mt-2 text-sm text-danger">
+          {t('cardDetail.startAfterDue')}
+        </p>
+      )}
 
       {draft.dueDate && (
         <CardCalendar
           cardId={card.id}
           title={draft.title?.trim() || card.title}
           date={draft.dueDate}
+          start={draft.startDate ?? null}
+          reminder={draft.reminder ?? null}
           description={draft.description ?? ''}
         />
       )}

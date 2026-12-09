@@ -109,6 +109,9 @@ export const ActorSchema = z.string().trim().max(30).nullable().default(null);
 export type Actor = z.infer<typeof ActorSchema>;
 
 /** How many comments a card keeps (the oldest drop off first). */
+/** Reminder choices, in days before the due date (story 38). */
+export const REMINDER_DAYS = [0, 1, 2, 7] as const;
+
 export const COMMENTS_SIZE = 200;
 
 /** A comment on a card, with its author and time. */
@@ -156,6 +159,13 @@ export const CardSchema = z.object({
   labelIds: z.array(z.string()).default([]),
   /** ISO date (YYYY-MM-DD). Date-only on purpose: due dates are not time-zone sensitive. */
   dueDate: z.iso.date().nullable().default(null),
+  /** When work on the card starts (YYYY-MM-DD), so it spans "8 dic – 9 dic". Not after dueDate. */
+  startDate: z.iso.date().nullable().default(null),
+  /**
+   * Days before the due date to remind (0: that same day), always at 9:00 local
+   * time, as due dates are days. Null: no reminder. One of REMINDER_DAYS.
+   */
+  reminder: z.number().int().min(0).max(7).nullable().default(null),
   type: CardTypeSchema.default('task'),
   priority: PrioritySchema.nullable().default(null),
   /** Relative size estimate (Scrum). Null means "not refined yet". */

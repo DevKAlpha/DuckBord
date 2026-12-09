@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addCard, createBoard, createCard } from '@devbord/shared';
+import { addCard, createBoard, createCard, reminderTime } from '@devbord/shared';
 import { describeLink } from './links';
-import { googleCalendarUrl, icsFile, nextDay, outlookCalendarUrl } from './calendar';
+import {
+  googleCalendarUrl,
+  icsFile,
+  nextDay,
+  outlookCalendarUrl,
+  reminderMinutes,
+} from './calendar';
 import { isSlackWebhook, moveMessage, readSlack, saveSlack } from './slack';
 import { runTool } from './connections';
 import { announceMove } from '../controllers/connectionsController';
@@ -35,6 +41,21 @@ describe('calendar', () => {
     expect(ics).toContain('DTSTART;VALUE=DATE:20261231');
     expect(ics).toContain('SUMMARY:Entrega\\, v2');
     expect(ics).toContain('DESCRIPTION:Línea 1\\nLínea 2');
+    expect(ics).not.toContain('VALARM');
+  });
+
+  it('spans from the start day and carries the reminder (story 38)', () => {
+    const remindAt = reminderTime('2026-12-31', 1).toISOString(); // 30 Dec, 9:00 local
+    const ranged = { ...event, start: '2026-12-29', remindAt };
+    expect(googleCalendarUrl(ranged)).toContain('dates=20261229%2F20270101');
+    expect(outlookCalendarUrl(ranged)).toContain('startdt=2026-12-29');
+    const ics = icsFile(ranged, 'c1');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20261229');
+    expect(ics).toContain('BEGIN:VALARM');
+    expect(ics).toMatch(/TRIGGER;VALUE=DATE-TIME:\d{8}T\d{6}Z/);
+    // Google and Outlook count minutes before the event: after its start there are none.
+    expect(reminderMinutes(ranged)).toBeNull();
+    expect(reminderMinutes({ ...event, remindAt })).toBe(15 * 60); // 30 Dec 9:00 → 31 Dec 0:00
   });
 });
 

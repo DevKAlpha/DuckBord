@@ -402,6 +402,25 @@ export const es = {
   'calendarView.newIn': 'Nueva tarjeta para el {date}, en {column}:',
   'calendarView.moveHint': 'Arrastra o usa Alt+flechas para cambiar la fecha',
 
+  // --- Start dates and reminders (story 38) ----------------------------------------------
+  'card.from': 'Desde {date}',
+  'cardDetail.start': 'Inicio',
+  'cardDetail.reminder': 'Recordatorio',
+  'cardDetail.startAfterDue': 'El inicio no puede ser después del vencimiento.',
+  'reminder.none': 'Ninguno',
+  'reminder.d0': 'El mismo día (9:00)',
+  'reminder.d1': '1 día antes',
+  'reminder.d2': '2 días antes',
+  'reminder.d7': '1 semana antes',
+  'reminder.allow': 'Avisarme también con el sistema',
+  'reminder.denied': 'Los avisos del sistema están bloqueados en este navegador.',
+  'reminder.region': 'Recordatorios',
+  'reminder.today': 'Vence hoy',
+  'reminder.tomorrow': 'Vence mañana',
+  'reminder.on': 'Vence el {date}',
+  'reminder.open': 'Abrir',
+  'reminder.dismiss': 'Cerrar aviso',
+
   // --- Comments, activity and trash ---------------------------------------------------------
   'comments.placeholder': 'Escribe un comentario…',
   'comments.send': 'Comentar',
@@ -422,6 +441,7 @@ export const es = {
   'activity.restored': 'Restaurada de la papelera en {to}',
   'activity.goneColumn': 'una columna borrada',
   'activity.points': 'Story points',
+  'activity.start': 'Fecha de inicio',
   'trash.button': 'Papelera ({n})',
   'trash.title': 'Papelera',
   'trash.empty': 'La papelera está vacía.',

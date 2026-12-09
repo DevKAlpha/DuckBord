@@ -291,8 +291,13 @@ export function CalendarView({ board, team = false }: { board: Board; team?: boo
 
   const moveTo = (cardId: string, day: Day) => {
     const card = findCard(board, cardId)?.card;
-    if (!card || !canDate || card.dueDate === day) return;
-    ctrl().updateCard(board.id, cardId, { dueDate: day });
+    if (!card?.dueDate || !canDate || card.dueDate === day) return;
+    // The start moves the same days, so the card keeps its span (story 38).
+    const shift = Math.round((dateOf(day).getTime() - dateOf(card.dueDate).getTime()) / 86_400_000);
+    ctrl().updateCard(board.id, cardId, {
+      dueDate: day,
+      ...(card.startDate && { startDate: addDays(card.startDate, shift) }),
+    });
     // Keep the card in sight when it leaves the days on screen.
     if (!days.includes(day)) setAnchor(day);
   };
@@ -313,7 +318,8 @@ export function CalendarView({ board, team = false }: { board: Board; team?: boo
 
   const add = () => {
     if (!creating || !firstColumn || !title.trim()) return;
-    ctrl().addCard(board.id, firstColumn.id, title, { dueDate: creating });
+    // With the default reminder, as when a due date is set in the detail.
+    ctrl().addCard(board.id, firstColumn.id, title, { dueDate: creating, reminder: 1 });
     setTitle('');
   };
 

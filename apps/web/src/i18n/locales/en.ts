@@ -397,6 +397,25 @@ export const en: Messages = {
   'calendarView.newIn': 'New card due {date}, in {column}:',
   'calendarView.moveHint': 'Drag or use Alt+arrows to change the date',
 
+  // --- Start dates and reminders (story 38) ----------------------------------------------
+  'card.from': 'From {date}',
+  'cardDetail.start': 'Start',
+  'cardDetail.reminder': 'Reminder',
+  'cardDetail.startAfterDue': 'The start cannot be after the due date.',
+  'reminder.none': 'None',
+  'reminder.d0': 'Same day (9:00)',
+  'reminder.d1': '1 day before',
+  'reminder.d2': '2 days before',
+  'reminder.d7': '1 week before',
+  'reminder.allow': 'Also notify me through the system',
+  'reminder.denied': 'System notifications are blocked in this browser.',
+  'reminder.region': 'Reminders',
+  'reminder.today': 'Due today',
+  'reminder.tomorrow': 'Due tomorrow',
+  'reminder.on': 'Due {date}',
+  'reminder.open': 'Open',
+  'reminder.dismiss': 'Dismiss reminder',
+
   // --- Comments, activity and trash ---------------------------------------------------------
   'comments.placeholder': 'Write a comment…',
   'comments.send': 'Comment',
@@ -417,6 +436,7 @@ export const en: Messages = {
   'activity.restored': 'Restored from the trash to {to}',
   'activity.goneColumn': 'a deleted column',
   'activity.points': 'Story points',
+  'activity.start': 'Start date',
   'trash.button': 'Trash ({n})',
   'trash.title': 'Trash',
   'trash.empty': 'The trash is empty.',

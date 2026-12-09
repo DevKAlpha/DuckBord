@@ -3,7 +3,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { checklistProgress, type Card, type Label, type ProfileFeatures } from '@devbord/shared';
 import { Badge, PixelIcon, animateFlash, cx } from '../../design';
-import { CARD_TYPE_META, PRIORITY_META, SHIFT, describeDueDate, previewText } from './cardMeta';
+import { CARD_TYPE_META, PRIORITY_META, SHIFT, describeDates, previewText } from './cardMeta';
 import type { CardMood } from './cardMood';
 import { MoodDecor } from './MoodDecor';
 import { ChecklistBar } from './CardChecklist';
@@ -47,7 +47,7 @@ export const CardFace = memo(function CardFace({
 }: Omit<CardViewProps, 'onOpen' | 'onSelect' | 'moodLabel'>) {
   const t = useT();
   const cardLabels = labels.filter((l) => card.labelIds.includes(l.id));
-  const due = card.dueDate ? describeDueDate(card.dueDate) : null;
+  const due = describeDates(card);
   const showType = features.cardTypes && card.type !== 'task';
   const showPriority = features.priority && card.priority;
   const showPoints = features.agile && card.storyPoints !== null;

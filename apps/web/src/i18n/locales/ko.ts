@@ -395,6 +395,25 @@ export const ko: Messages = {
   'calendarView.newIn': '{date} 마감 새 카드, {column}에 추가:',
   'calendarView.moveHint': '끌어 놓거나 Alt+화살표로 날짜를 바꾸세요',
 
+  // --- Start dates and reminders (story 38) ----------------------------------------------
+  'card.from': '{date}부터',
+  'cardDetail.start': '시작일',
+  'cardDetail.reminder': '알림',
+  'cardDetail.startAfterDue': '시작일은 마감일보다 늦을 수 없어요.',
+  'reminder.none': '없음',
+  'reminder.d0': '당일 (9:00)',
+  'reminder.d1': '1일 전',
+  'reminder.d2': '2일 전',
+  'reminder.d7': '1주 전',
+  'reminder.allow': '시스템 알림도 받기',
+  'reminder.denied': '이 브라우저에서 시스템 알림이 차단되어 있어요.',
+  'reminder.region': '알림',
+  'reminder.today': '오늘 마감',
+  'reminder.tomorrow': '내일 마감',
+  'reminder.on': '{date} 마감',
+  'reminder.open': '열기',
+  'reminder.dismiss': '알림 닫기',
+
   // --- Comments, activity and trash ---------------------------------------------------------
   'comments.placeholder': '댓글을 쓰세요…',
   'comments.send': '댓글 달기',
@@ -415,6 +434,7 @@ export const ko: Messages = {
   'activity.restored': '휴지통에서 {to}(으)로 복원',
   'activity.goneColumn': '삭제된 열',
   'activity.points': '스토리 포인트',
+  'activity.start': '시작일',
   'trash.button': '휴지통 ({n})',
   'trash.title': '휴지통',
   'trash.empty': '휴지통이 비어 있어요.',

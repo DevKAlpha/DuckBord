@@ -5,6 +5,7 @@
  * every other calendar app.
  */
 import { useState } from 'react';
+import { reminderTime } from '@devbord/shared';
 import { Button, PixelIcon } from '../../design';
 import { useConnections } from '../../controllers/connectionsController';
 import type { AccountId } from '../../integrations/accounts';
@@ -24,11 +25,17 @@ export function CardCalendar({
   cardId,
   title,
   date,
+  start = null,
+  reminder = null,
   description,
 }: {
   cardId: string;
   title: string;
   date: string;
+  /** Start day: the event spans from it to the due day (story 38). */
+  start?: string | null;
+  /** The card's reminder, days before the due date. */
+  reminder?: number | null;
   description: string;
 }) {
   const signedIn = useConnections((s) => s.signedIn);
@@ -37,6 +44,8 @@ export function CardCalendar({
   const event: CalendarEvent = {
     title,
     date,
+    start,
+    remindAt: reminder === null ? null : reminderTime(date, reminder).toISOString(),
     details: [
       description.slice(0, DETAILS_MAX),
       t('calendar.cardLink', { url: window.location.href }),
