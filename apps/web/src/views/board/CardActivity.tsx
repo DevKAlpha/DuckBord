@@ -148,13 +148,18 @@ export function CardActivity({
               </li>
             ) : (
               <li
-                key={`${item.entry.kind}-${item.at}`}
+                key={`${item.entry.kind}-${item.at}-${item.entry.rule ?? ''}`}
                 className="flex items-baseline gap-2 px-1 text-xs text-muted"
               >
                 <span aria-hidden className="size-1.5 shrink-0 translate-y-[-1px] bg-line" />
                 <span className="min-w-0 flex-1">
-                  {who(item.entry.by) && (
-                    <strong className="text-ink">{who(item.entry.by)} · </strong>
+                  {/* An automation did it (story 36): said instead of who. */}
+                  {item.entry.rule ? (
+                    <strong className="text-ink">{t('rules.actor')} · </strong>
+                  ) : (
+                    who(item.entry.by) && (
+                      <strong className="text-ink">{who(item.entry.by)} · </strong>
+                    )
                   )}
                   {describe(item.entry)}
                 </span>

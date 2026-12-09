@@ -63,6 +63,8 @@ export interface ColumnViewProps {
   onColor: (columnId: string, color: LabelColor | null) => void;
   onFold: (columnId: string) => void;
   onFoldAll: (fold: boolean) => void;
+  /** "Automatizar esta columna…" (story 36); missing on linked boards. */
+  onAutomate?: (columnId: string) => void;
 }
 
 const WIP_OPTIONS = [1, 2, 3, 4, 5, 6, 8, 10];
@@ -133,6 +135,7 @@ export const ColumnView = memo(function ColumnView({
   onColor,
   onFold,
   onFoldAll,
+  onAutomate,
 }: ColumnViewProps) {
   const {
     attributes,
@@ -297,6 +300,7 @@ export const ColumnView = memo(function ColumnView({
             onColor={(color) => onColor(column.id, color)}
             onFold={() => onFold(column.id)}
             onFoldAll={onFoldAll}
+            onAutomate={onAutomate && (() => onAutomate(column.id))}
           />
           {!locked && (
             <IconButton

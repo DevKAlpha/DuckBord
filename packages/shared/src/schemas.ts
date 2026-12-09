@@ -141,6 +141,8 @@ export const ActivitySchema = z.object({
   to: z.string().nullable().default(null),
   /** Card fields that changed (edited), e.g. ["title", "dueDate"]. */
   fields: z.array(z.string()).default([]),
+  /** The automation (Rule.id) that did it (story 36); null: a person did. */
+  rule: z.string().nullable().default(null),
 });
 export type Activity = z.infer<typeof ActivitySchema>;
 
@@ -230,6 +232,69 @@ export const TrashEntrySchema = z.object({
 });
 export type TrashEntry = z.infer<typeof TrashEntrySchema>;
 
+/** How many automations a board keeps, and how many actions each one runs (story 36). */
+export const RULES_SIZE = 50;
+export const RULE_ACTIONS_SIZE = 5;
+
+/**
+ * When an automation runs. Rules react to what people do, never to what
+ * other rules do: there are no chains and no loops.
+ */
+export const RuleTriggerSchema = z.discriminatedUnion('type', [
+  /** A card is created in the column. */
+  z.object({ type: z.literal('created'), columnId: z.string().min(1) }),
+  /** A card is moved into the column. */
+  z.object({ type: z.literal('entered'), columnId: z.string().min(1) }),
+  /** Every subtask of a card's checklist gets checked. */
+  z.object({ type: z.literal('checklistDone') }),
+  /** A button in the card detail. */
+  z.object({ type: z.literal('button'), name: z.string().trim().min(1).max(30) }),
+  /**
+   * Every day, or every week on `weekday` (0 = Sunday), at `hour` (local), on
+   * the cards of the column. It runs while the board is open; if the time
+   * passed with the app closed, it runs once when the board opens.
+   */
+  z.object({
+    type: z.literal('schedule'),
+    every: z.enum(['day', 'week']),
+    weekday: z.number().int().min(0).max(6).default(1),
+    hour: z.number().int().min(0).max(23),
+    columnId: z.string().min(1),
+  }),
+]);
+export type RuleTrigger = z.infer<typeof RuleTriggerSchema>;
+
+/** What an automation does to a card. Every action is idempotent: running it twice changes nothing more. */
+export const RuleActionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('addLabel'), labelId: z.string().min(1) }),
+  z.object({ type: z.literal('removeLabel'), labelId: z.string().min(1) }),
+  z.object({
+    type: z.literal('moveTo'),
+    columnId: z.string().min(1),
+    place: z.enum(['top', 'bottom']).default('bottom'),
+  }),
+  /** Due date `days` after the day the rule runs. */
+  z.object({ type: z.literal('setDue'), days: z.number().int().min(0).max(365) }),
+  z.object({ type: z.literal('clearDue') }),
+  z.object({ type: z.literal('setPriority'), priority: PrioritySchema.nullable() }),
+  /** Checks every subtask (the card's work is complete). */
+  z.object({ type: z.literal('checkAll') }),
+  z.object({ type: z.literal('uncheckAll') }),
+]);
+export type RuleAction = z.infer<typeof RuleActionSchema>;
+
+/** A no-code automation of a board (story 36): when `trigger`, do `actions` in order. */
+export const RuleSchema = z.object({
+  id: z.string().min(1),
+  enabled: z.boolean().default(true),
+  trigger: RuleTriggerSchema,
+  actions: z.array(RuleActionSchema).min(1).max(RULE_ACTIONS_SIZE),
+  /** Scheduled rules: when they last ran, so a missed time runs once, not again and again. */
+  lastRunAt: z.iso.datetime().nullable().default(null),
+  createdAt: z.iso.datetime(),
+});
+export type Rule = z.infer<typeof RuleSchema>;
+
 /**
  * A board is stored as one aggregate document (columns + cards nested).
  * Boards are small, and this keeps moves atomic: one write, no ordering
@@ -265,6 +330,8 @@ export const BoardSchema = z.object({
   archivedAt: z.iso.datetime().nullable().default(null),
   /** Cards deleted lately, newest last (see TrashEntrySchema). */
   trash: z.array(TrashEntrySchema).max(TRASH_SIZE).default([]),
+  /** No-code automations (story 36). Not on boards linked to GitHub. */
+  rules: z.array(RuleSchema).max(RULES_SIZE).default([]),
   columns: z.array(ColumnSchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

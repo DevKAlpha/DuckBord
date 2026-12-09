@@ -89,6 +89,7 @@ export function createBoard(input: NewBoardInput): Board {
     github: null,
     archivedAt: null,
     trash: [],
+    rules: [],
     columns: (input.columnTitles ?? []).map((title, i) => ({
       id: newId(),
       title,
@@ -395,7 +396,7 @@ export function moveCards(
 
 /** What an activity entry says; `at` defaults to now. */
 export type ActivityInput = Pick<Activity, 'kind' | 'by'> &
-  Partial<Pick<Activity, 'at' | 'from' | 'to' | 'fields'>>;
+  Partial<Pick<Activity, 'at' | 'from' | 'to' | 'fields' | 'rule'>>;
 
 /** Adds an entry to the history of the given cards (the last ACTIVITY_SIZE are kept). */
 export function recordActivity(
@@ -404,7 +405,14 @@ export function recordActivity(
   input: ActivityInput,
 ): Board {
   const ids = new Set(cardIds);
-  const entry: Activity = { from: null, to: null, fields: [], at: nowIso(), ...input };
+  const entry: Activity = {
+    from: null,
+    to: null,
+    fields: [],
+    rule: null,
+    at: nowIso(),
+    ...input,
+  };
   if (!board.columns.some((c) => c.cards.some((card) => ids.has(card.id)))) return board;
   return {
     ...board,
@@ -427,7 +435,13 @@ export function recordActivity(
  * Records a "moved" entry for every card that is in another column in `after`
  * than in `before` (one card or a multi-select block).
  */
-export function recordMoves(before: Board, after: Board, by: Actor): Board {
+export function recordMoves(
+  before: Board,
+  after: Board,
+  by: Actor,
+  /** The automation that moved them (story 36). */
+  rule: string | null = null,
+): Board {
   const columnOf = new Map(before.columns.flatMap((c) => c.cards.map((card) => [card.id, c.id])));
   let next = after;
   const at = nowIso();
@@ -442,6 +456,7 @@ export function recordMoves(before: Board, after: Board, by: Actor): Board {
           at: card.movedAt ?? at,
           from,
           to: col.id,
+          rule,
         });
       }
     }
