@@ -46,6 +46,8 @@ export interface CardViewProps {
   members?: Member[];
   /** The board's custom fields: the ones marked "show on the card" with a value become chips (story 42). */
   fields?: CustomField[];
+  /** A mirror card's origin, "Marketing / In Progress" (story 41). */
+  mirrorOf?: string;
   /** Text version of the mood, for the tooltip and screen readers. */
   moodLabel?: string | null;
 }
@@ -66,6 +68,7 @@ export const CardFace = memo(function CardFace({
   mood = null,
   members,
   fields,
+  mirrorOf,
 }: Omit<CardViewProps, 'onOpen' | 'onSelect' | 'moodLabel'>) {
   const t = useT();
   const cardLabels = labels.filter((l) => card.labelIds.includes(l.id));
@@ -110,6 +113,13 @@ export const CardFace = memo(function CardFace({
       )}
     >
       <MoodDecor mood={mood} />
+      {mirrorOf && (
+        // A mirror says where its original lives (story 41); the original looks as always.
+        <span className="flex min-w-0 items-center gap-1 text-[11px] text-muted">
+          <PixelIcon name="mirror" size={12} label={t('mirror.title')} className="shrink-0" />
+          <span className="truncate">{mirrorOf}</span>
+        </span>
+      )}
       {card.github ? (
         <GithubRef github={card.github} />
       ) : (
@@ -266,6 +276,7 @@ export const CardView = memo(function CardView({
   moodLabel = null,
   members,
   fields,
+  mirrorOf,
 }: CardViewProps) {
   const selected = useIsSelected(card.id);
   const t = useT();
@@ -328,6 +339,7 @@ export const CardView = memo(function CardView({
             mood={mood}
             members={members}
             fields={fields}
+            mirrorOf={mirrorOf}
           />
         </div>
         {isDragging && <div aria-hidden className="kb-card-gap" />}

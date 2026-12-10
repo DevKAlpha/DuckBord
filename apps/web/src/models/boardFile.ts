@@ -24,7 +24,16 @@ export function serializeBoard(board: Board): string {
       exportedAt: new Date().toISOString(),
       // Never export the team invite secret: a shared file must not grant room access.
       // Nor the trash: a shared file should not carry cards that were deleted.
-      board: { ...board, shareKey: null, trash: [] },
+      // Nor mirror links (story 41): they point to boards the reader does not have.
+      board: {
+        ...board,
+        shareKey: null,
+        trash: [],
+        columns: board.columns.map((c) => ({
+          ...c,
+          cards: c.cards.map((card) => ({ ...card, mirror: null })),
+        })),
+      },
     },
     null,
     2,

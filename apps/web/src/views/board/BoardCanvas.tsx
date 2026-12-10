@@ -32,7 +32,14 @@ import {
   sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
 import { getEventCoordinates } from '@dnd-kit/utilities';
-import { PROFILE_FEATURES, findCard, moveCard, type Board, type LabelColor } from '@devbord/shared';
+import {
+  PROFILE_FEATURES,
+  canMirror,
+  findCard,
+  moveCard,
+  type Board,
+  type LabelColor,
+} from '@devbord/shared';
 import { useBoardController } from '../../controllers/boardController';
 import { useCursorController } from '../../controllers/cursorController';
 import { useCollab } from '../../controllers/collabController';
@@ -62,6 +69,7 @@ import { CardDetailModal } from './CardDetailModal';
 import { cardButtons } from './rules/describeRule';
 import { CardFace } from './CardView';
 import { ColumnView } from './ColumnView';
+import { mirrorSources } from './mirrorText';
 import { Composer } from './Composer';
 import { SelectionBar } from './SelectionBar';
 import { useT } from '../../i18n';
@@ -313,6 +321,12 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
   // lands it where it was dropped among the visible ones.
   const filter = useBoardFilter(board.id);
   const me = useIdentity((s) => s.id);
+  // Mirror cards (story 41): where each one comes from (undefined when the board has none).
+  const allBoards = useBoardController((s) => s.boards);
+  const mirrors = useMemo(() => {
+    const sources = mirrorSources(allBoards, board);
+    return sources.size ? sources : undefined;
+  }, [allBoards, board]);
   const filtering = isFilterActive(filter);
   const visible = useMemo(() => {
     if (!filtering) return null;
@@ -508,6 +522,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                 labels={board.labels}
                 members={team ? board.members : undefined}
                 fields={board.fields}
+                mirrors={mirrors}
                 features={features}
                 onRename={onRename}
                 onRemove={onRemove}
@@ -583,6 +598,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                   features={features}
                   members={team ? board.members : undefined}
                   fields={board.fields}
+                  mirrorOf={mirrors?.get(activeCard.id)}
                   overlay
                 />
               </div>
@@ -607,6 +623,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
         me={me}
         customFields={board.github ? undefined : board.fields}
         onManageFields={board.github ? undefined : () => useFieldsPanel.getState().open(board.id)}
+        mirrorBoardId={canMirror(board) ? board.id : undefined}
         onButton={(cardId, ruleId, patch) => ctrl().runButton(board.id, cardId, ruleId, patch)}
         onClose={() => setOpenCardId(null)}
         onSave={(cardId, patch) => ctrl().updateCard(board.id, cardId, patch)}

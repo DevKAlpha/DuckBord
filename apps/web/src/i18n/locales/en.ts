@@ -397,6 +397,20 @@ export const en: Messages = {
   'calendarView.newIn': 'New card due {date}, in {column}:',
   'calendarView.moveHint': 'Drag or use Alt+arrows to change the date',
 
+  // --- Mirror cards (story 41) -----------------------------------------------------------
+  'mirror.title': 'Mirror',
+  'mirror.of': 'Mirror of {source}',
+  'mirror.alsoIn': 'Also in: {boards}',
+  'mirror.trashed': 'Original in the trash',
+  'mirror.gone': 'Original deleted',
+  'mirror.action': 'Mirror to another board',
+  'mirror.hint':
+    'The same card on both boards: what you change on one shows on the other. Each board keeps it in its own column.',
+  'mirror.board': 'Board',
+  'mirror.column': 'Column',
+  'mirror.submit': 'Mirror',
+  'mirror.none': 'There is no other personal board to mirror it to.',
+
   // --- Custom fields (story 42) ----------------------------------------------------------
   'fields.title': 'Fields',
   'fields.panel': 'Custom fields',

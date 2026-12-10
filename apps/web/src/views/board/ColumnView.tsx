@@ -38,6 +38,8 @@ export interface ColumnViewProps {
   members?: Member[];
   /** The board's custom fields, for the chips on the cards (story 42). */
   fields?: CustomField[];
+  /** Where each mirror card of the column comes from, by card id (story 41). */
+  mirrors?: ReadonlyMap<string, string>;
   features: ProfileFeatures;
   onRename: (columnId: string, title: string) => void;
   onRemove: (columnId: string) => void;
@@ -125,6 +127,7 @@ export const ColumnView = memo(function ColumnView({
   labels,
   members,
   fields,
+  mirrors,
   features,
   onRename,
   onRemove,
@@ -354,6 +357,7 @@ export const ColumnView = memo(function ColumnView({
                 labels={labels}
                 members={members}
                 fields={fields}
+                mirrorOf={mirrors?.get(card.id)}
                 features={features}
                 onOpen={onOpenCard}
                 onSelect={onSelectCard}

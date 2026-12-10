@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { addCard, createBoard, createCard, type Board } from '@devbord/shared';
+import {
+  addCard,
+  createBoard,
+  createCard,
+  mirrorInto,
+  removeCard,
+  type Board,
+} from '@devbord/shared';
 import { dueReminders, reminderText } from './reminderController';
 
 const board = (): Board => {
@@ -28,6 +35,20 @@ describe('dueReminders', () => {
     const [first] = dueReminders([b], at, new Set());
     expect(dueReminders([b], at, new Set([first!.key]))).toHaveLength(0);
     expect(dueReminders([{ ...b, archivedAt: at.toISOString() }], at, new Set())).toHaveLength(0);
+  });
+
+  it('a card and its mirrors remind once (story 41)', () => {
+    const b = board();
+    const origin = b.columns[0]!.cards[0]!;
+    const other = createBoard({ name: 'C', profile: 'simple', columnTitles: ['To do', 'Done'] });
+    const third = createBoard({ name: 'D', profile: 'simple', columnTitles: ['To do', 'Done'] });
+    const c = mirrorInto(other, other.columns[0]!.id, b, origin.id);
+    const d = mirrorInto(third, third.columns[0]!.id, b, origin.id);
+    const at = new Date(2026, 11, 9, 10);
+    expect(dueReminders([c, b, d], at, new Set()).map((r) => r.boardName)).toEqual(['B']);
+    // With the original gone, the first mirror warns for the family.
+    const gone = removeCard(b, origin.id);
+    expect(dueReminders([c, gone, d], at, new Set()).map((r) => r.boardName)).toEqual(['C']);
   });
 
   it('says when the card is due', () => {

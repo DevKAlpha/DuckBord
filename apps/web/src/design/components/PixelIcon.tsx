@@ -462,6 +462,17 @@ const ICONS = {
     [9, 9, 2, 5],
     [11, 9, 3, 2],
   ],
+  /** Two overlapping cards: a mirror card (story 41), like "⧉". */
+  mirror: [
+    [1, 1, 9, 2],
+    [1, 3, 2, 6],
+    [1, 9, 4, 2],
+    [8, 3, 2, 2],
+    [5, 5, 10, 2],
+    [5, 7, 2, 8],
+    [7, 13, 8, 2],
+    [13, 7, 2, 6],
+  ],
 } satisfies Record<string, readonly Rect[]>;
 
 export type IconName = keyof typeof ICONS;

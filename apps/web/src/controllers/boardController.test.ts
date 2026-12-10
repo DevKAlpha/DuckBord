@@ -197,3 +197,32 @@ describe('boardController activity and trash', () => {
     expect(BoardSchema.parse(s().boards[0])).toBeTruthy();
   });
 });
+
+describe('boardController mirror cards (story 41)', () => {
+  it('Gherkin: a change made on either board shows on both, and is saved on both', async () => {
+    const { repo, store } = setup();
+    const s = () => store.getState();
+    const mk = await s().createBoard({ name: 'Marketing', profile: 'simple', columnTitles: ['A'] });
+    const sp = await s().createBoard({
+      name: 'Sprint',
+      profile: 'simple',
+      columnTitles: ['X', 'Y'],
+    });
+    s().addCard(mk.id, mk.columns[0]!.id, 'Lanzamiento');
+    const cardId = s().boards.find((b) => b.id === mk.id)!.columns[0]!.cards[0]!.id;
+
+    s().mirrorCard(mk.id, cardId, sp.id, sp.columns[1]!.id);
+    const sprint = () => s().boards.find((b) => b.id === sp.id)!;
+    const marketing = () => s().boards.find((b) => b.id === mk.id)!;
+    const mirrorId = sprint().columns[1]!.cards[0]!.id;
+
+    s().updateCard(sp.id, mirrorId, { title: 'Lanzamiento v2' });
+    expect(findCard(marketing(), cardId)!.card.title).toBe('Lanzamiento v2');
+    s().updateCard(mk.id, cardId, { description: 'Detalle' });
+    expect(findCard(sprint(), mirrorId)!.card.description).toBe('Detalle');
+
+    await new Promise((r) => setTimeout(r, 10)); // let the async saves flush
+    expect(findCard((await repo.get(mk.id))!, cardId)!.card.title).toBe('Lanzamiento v2');
+    expect(findCard((await repo.get(sp.id))!, mirrorId)!.card.description).toBe('Detalle');
+  });
+});

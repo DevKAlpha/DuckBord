@@ -250,6 +250,14 @@ export const CardSchema = z.object({
   assignees: z.array(z.string()).max(ASSIGNEES_SIZE).default([]),
   /** Values of the board's custom fields (CustomField.id → value), story 42. Empty: not set. */
   fieldValues: z.record(z.string(), FieldValueSchema).default({}),
+  /**
+   * A mirror (story 41): the original card it shows in this board, which may
+   * live in another. Null: a card of its own. See mirror.ts.
+   */
+  mirror: z
+    .object({ boardId: z.string().min(1), cardId: z.string().min(1) })
+    .nullable()
+    .default(null),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

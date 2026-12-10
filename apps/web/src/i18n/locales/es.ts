@@ -402,6 +402,20 @@ export const es = {
   'calendarView.newIn': 'Nueva tarjeta para el {date}, en {column}:',
   'calendarView.moveHint': 'Arrastra o usa Alt+flechas para cambiar la fecha',
 
+  // --- Mirror cards (story 41) -----------------------------------------------------------
+  'mirror.title': 'Espejo',
+  'mirror.of': 'Espejo de {source}',
+  'mirror.alsoIn': 'También en: {boards}',
+  'mirror.trashed': 'Origen en la papelera',
+  'mirror.gone': 'Origen borrado',
+  'mirror.action': 'Reflejar en otro tablero',
+  'mirror.hint':
+    'La misma tarjeta en los dos tableros: lo que cambies en una se ve en la otra. Cada tablero la pone en su columna.',
+  'mirror.board': 'Tablero',
+  'mirror.column': 'Columna',
+  'mirror.submit': 'Reflejar',
+  'mirror.none': 'No hay otro tablero individual donde reflejarla.',
+
   // --- Custom fields (story 42) ----------------------------------------------------------
   'fields.title': 'Campos',
   'fields.panel': 'Campos personalizados',
