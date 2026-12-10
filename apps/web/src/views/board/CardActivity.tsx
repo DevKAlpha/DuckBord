@@ -23,6 +23,7 @@ const FIELD_LABEL: Record<string, MessageKey> = {
   links: 'links.title',
   checklist: 'checklist.title',
   assignees: 'cardDetail.people',
+  fieldValues: 'fields.title',
 };
 
 const when = (at: string) =>

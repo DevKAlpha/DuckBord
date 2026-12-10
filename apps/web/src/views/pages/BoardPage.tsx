@@ -11,6 +11,8 @@ import { ImportCardsModal } from '../board/ImportCardsModal';
 import { JourneyModal } from '../board/JourneyModal';
 import { TrashModal } from '../board/TrashModal';
 import { RulesModal } from '../board/rules/RulesModal';
+import { FieldsModal } from '../board/fields/FieldsModal';
+import { useFieldsPanel } from '../../controllers/fieldsController';
 import { useRulesPanel, useScheduledRules } from '../../controllers/rulesController';
 import { CalendarView } from '../board/CalendarView';
 import { ConnectionsModal } from '../connections/ConnectionsModal';
@@ -80,8 +82,14 @@ export function BoardPage() {
     !board?.github && board?.rules.some((r) => r.enabled && r.trigger.type === 'schedule'),
   );
   useScheduledRules(boardId, schedules);
-  // The rules panel belongs to this page: leaving closes it.
-  useEffect(() => () => useRulesPanel.getState().close(), [boardId]);
+  // The rules and fields panels belong to this page: leaving closes them.
+  useEffect(
+    () => () => {
+      useRulesPanel.getState().close();
+      useFieldsPanel.getState().close();
+    },
+    [boardId],
+  );
 
   // The board's skin dresses the whole page while it is open; leaving restores the app look.
   const skin = board?.skin ?? 'default';
@@ -248,6 +256,7 @@ export function BoardPage() {
       <ConnectionsModal open={connections} board={board} onClose={() => setConnections(false)} />
       <TrashModal open={trash} board={board} onClose={() => setTrash(false)} />
       <RulesModal board={board} />
+      <FieldsModal board={board} />
     </AppShell>
   );
 }

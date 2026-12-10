@@ -139,6 +139,10 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   - Las programadas corren con el tablero abierto (`useScheduledRules`, cada minuto); si su hora pasó con la app cerrada, corren una vez al abrir (`lastRunAt`). En equipo, `rules` viaja por Yjs como valor del tablero (`META_KEYS`).
   - Vista en `views/board/rules/`: botón "Automatizar" de la cabecera, "Automatizar esta columna…" en el menú de columna (#37) y la fila "Botones" del detalle. El panel abierto vive en `controllers/rulesController` (`useRulesPanel`).
   - Los tableros vinculados a GitHub no tienen automatizaciones: GitHub manda y sus cambios no viajarían.
+- **Campos personalizados** (historia 42): `Board.fields` (máx. 20; casilla, fecha, lista con opciones de color, número o texto; `showOnCard`) y `Card.fieldValues` (id de campo → valor). Ops puras en `packages/shared/src/fields.ts` (`saveField`, `removeField`, `cleanFieldValues`: un valor que ya no encaja se descarta).
+  - Como el campo es del tablero, todas sus tarjetas lo tienen; en el detalle, `views/board/fields/CardFields` lo edita con el borrador.
+  - "Gestionar campos" abre `FieldsModal` (estado en `controllers/fieldsController`, montado en `BoardPage`): sugeridos con un clic (Riesgo, Esfuerzo, Estado y Prioridad solo si el perfil no la trae), creados en el idioma de quien los añade (`fieldsText.ts`, puro, con tests).
+  - La tarjeta muestra hasta 3 chips (`fieldChips`); la búsqueda (#31) mira textos y opciones. En equipo, `fields` va en `META_KEYS`. Importar de Trello trae sus demás campos personalizados. No se ofrecen en tableros vinculados a GitHub.
 
 ## Comandos
 ```

@@ -7,6 +7,7 @@ import {
   GITHUB_TITLE_MAX,
   PrioritySchema,
   STORY_POINTS,
+  cleanFieldValues,
   StoryPointsSchema,
   type Board,
   type Card,
@@ -17,6 +18,7 @@ import {
   type ProfileFeatures,
   type Rule,
   type Member,
+  type CustomField,
 } from '@devbord/shared';
 import {
   Badge,
@@ -34,6 +36,7 @@ import { CARD_TYPE_META, PRIORITY_META } from './cardMeta';
 import { CardChecklist } from './CardChecklist';
 import { CardActivity } from './CardActivity';
 import { Avatar } from '../team/TeamBar';
+import { CardFields } from './fields/CardFields';
 import { SystemNotices } from '../components/ReminderToasts';
 import { CardCalendar } from '../connections/CardCalendar';
 import { CardLinks } from '../connections/CardLinks';
@@ -68,6 +71,10 @@ export interface CardDetailModalProps {
   members?: Member[];
   /** This person (Member.id), for "Asignarme". */
   me?: string;
+  /** The board's custom fields (story 42). Absent on boards linked to GitHub. */
+  customFields?: CustomField[];
+  /** Opens the board's fields panel. */
+  onManageFields?: () => void;
 }
 
 /**
@@ -101,6 +108,8 @@ function CardForm({
   onButton,
   members,
   me,
+  customFields,
+  onManageFields,
 }: Omit<CardDetailModalProps, 'card'> & { card: Card }) {
   const t = useT();
   const link = board?.github ?? null;
@@ -120,10 +129,12 @@ function CardForm({
     startDate: card.startDate,
     reminder: card.reminder,
     assignees: card.assignees,
+    fieldValues: card.fieldValues,
   });
   const set = (patch: CardPatch) => setDraft((d) => ({ ...d, ...patch }));
   const labelIds = draft.labelIds ?? [];
   const assignees = draft.assignees ?? [];
+  const fieldValues = draft.fieldValues ?? {};
   // Dates are YYYY-MM-DD, so comparing the strings compares the days.
   const startAfterDue = Boolean(
     draft.startDate && draft.dueDate && draft.startDate > draft.dueDate,
@@ -134,6 +145,8 @@ function CardForm({
     ...draft,
     title: draft.title!.trim(),
     checklist: cleanChecklist(draft.checklist ?? []),
+    // Only values of fields that exist and fit them (a field may have changed meanwhile).
+    fieldValues: customFields ? cleanFieldValues(customFields, fieldValues) : card.fieldValues,
   });
 
   return (
@@ -400,6 +413,22 @@ function CardForm({
         <p role="alert" className="-mt-2 text-sm text-danger">
           {t('cardDetail.startAfterDue')}
         </p>
+      )}
+
+      {/* The board's own fields (story 42); none on boards linked to GitHub. */}
+      {customFields && onManageFields && (
+        <CardFields
+          cardId={card.id}
+          fields={customFields}
+          values={fieldValues}
+          onManage={onManageFields}
+          onChange={(fieldId, value) => {
+            const next = { ...fieldValues };
+            if (value === null) delete next[fieldId];
+            else next[fieldId] = value;
+            set({ fieldValues: next });
+          }}
+        />
       )}
 
       {draft.dueDate && (

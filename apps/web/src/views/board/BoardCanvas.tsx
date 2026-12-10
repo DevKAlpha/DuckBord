@@ -46,6 +46,7 @@ import { orderedSelection, useSelection } from '../../controllers/selectionContr
 import { useColumnFold, useFoldedColumns } from '../../controllers/columnFoldController';
 import { useRulesPanel } from '../../controllers/rulesController';
 import { useIdentity } from '../../controllers/identityController';
+import { useFieldsPanel } from '../../controllers/fieldsController';
 import {
   animateLand,
   animateOut,
@@ -319,10 +320,10 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
     return new Map(
       view.columns.map((c) => [
         c.id,
-        c.cards.filter((card) => cardMatches(card, filter, board.labels, today, me)),
+        c.cards.filter((card) => cardMatches(card, filter, board.labels, today, me, board.fields)),
       ]),
     );
-  }, [filtering, filter, view.columns, board.labels, now, me]);
+  }, [filtering, filter, view.columns, board.labels, now, me, board.fields]);
   const matches = visible ? [...visible.values()].reduce((n, cards) => n + cards.length, 0) : 0;
   /** Columns on screen: all of them, unless empty ones are hidden by the filter. */
   const shownColumns = useMemo(
@@ -506,6 +507,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                 column={column}
                 labels={board.labels}
                 members={team ? board.members : undefined}
+                fields={board.fields}
                 features={features}
                 onRename={onRename}
                 onRemove={onRemove}
@@ -580,6 +582,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                   labels={board.labels}
                   features={features}
                   members={team ? board.members : undefined}
+                  fields={board.fields}
                   overlay
                 />
               </div>
@@ -602,6 +605,8 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
         buttons={cardButtons(board)}
         members={team ? board.members : undefined}
         me={me}
+        customFields={board.github ? undefined : board.fields}
+        onManageFields={board.github ? undefined : () => useFieldsPanel.getState().open(board.id)}
         onButton={(cardId, ruleId, patch) => ctrl().runButton(board.id, cardId, ruleId, patch)}
         onClose={() => setOpenCardId(null)}
         onSave={(cardId, patch) => ctrl().updateCard(board.id, cardId, patch)}

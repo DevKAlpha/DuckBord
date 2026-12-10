@@ -39,6 +39,8 @@ const META_KEYS = [
   // Automations (story 36): one value too. Scheduled ones note `lastRunAt` here, so
   // the team runs each time once (and their actions are idempotent anyway).
   'rules',
+  // Custom fields (story 42): one value, like the labels.
+  'fields',
   'createdAt',
   'updatedAt',
 ] as const;

@@ -6,7 +6,7 @@
  * `cardMatches` is pure so the board and the calendar filter the same way.
  */
 import { create } from 'zustand';
-import type { Card, CardType, Label, Priority } from '@devbord/shared';
+import type { Card, CardType, CustomField, Label, Priority } from '@devbord/shared';
 
 /** Due date window: overdue, the next 7 days, or no date at all. */
 export type DueFilter = 'any' | 'overdue' | 'week' | 'none';
@@ -68,6 +68,8 @@ export function cardMatches(
   today = new Date(),
   /** This person (Member.id), for "assigned to me". */
   me?: string,
+  /** The board's custom fields: text values and list options are searched too (story 42). */
+  fields: readonly CustomField[] = [],
 ) {
   const words = fold(f.text).split(/\s+/).filter(Boolean);
   if (words.length) {
@@ -79,6 +81,11 @@ export function cardMatches(
         card.number !== null ? `#${card.number}` : '',
         ...names,
         ...card.checklist.map((i) => i.text),
+        ...fields.map((field) => {
+          const value = card.fieldValues[field.id];
+          if (field.type === 'list') return field.options.find((o) => o.id === value)?.name ?? '';
+          return field.type === 'text' && typeof value === 'string' ? value : '';
+        }),
       ].join('\n'),
     );
     if (!words.every((w) => haystack.includes(w))) return false;
