@@ -9,7 +9,7 @@ import type { CollabTransport } from './CollabTransport';
 import { P2PTransport } from './P2PTransport';
 
 export type { CollabChannel, CollabTransport, Presence } from './CollabTransport';
-export { readBoard, writeBoard } from './yBoard';
+export { membersOf, readBoard, writeBoard } from './yBoard';
 export { docStore } from './docStore';
 
 export const collabTransport: CollabTransport = new P2PTransport();

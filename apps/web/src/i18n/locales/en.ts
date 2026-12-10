@@ -397,6 +397,13 @@ export const en: Messages = {
   'calendarView.newIn': 'New card due {date}, in {column}:',
   'calendarView.moveHint': 'Drag or use Alt+arrows to change the date',
 
+  // --- People on team boards (story 39) -------------------------------------------------
+  'cardDetail.people': 'People',
+  'cardDetail.assignMe': 'Assign me',
+  'cardDetail.noMembers': 'Everyone who opens this board will show up here.',
+  'card.assignees': 'Assigned to {names}',
+  'filter.mine': 'Assigned to me',
+
   // --- Automations (story 36) ------------------------------------------------------------
   'rules.button': 'Automate',
   'rules.title': 'Automations',

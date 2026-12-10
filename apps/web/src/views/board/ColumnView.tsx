@@ -8,6 +8,7 @@ import {
   type Card,
   type Column,
   type Label,
+  type Member,
   type LabelColor,
   type ProfileFeatures,
 } from '@devbord/shared';
@@ -32,6 +33,8 @@ import { useT } from '../../i18n';
 export interface ColumnViewProps {
   column: Column;
   labels: Label[];
+  /** Team boards: the people, for the avatars of assigned cards (story 39). */
+  members?: Member[];
   features: ProfileFeatures;
   onRename: (columnId: string, title: string) => void;
   onRemove: (columnId: string) => void;
@@ -117,6 +120,7 @@ function WipChip({
 export const ColumnView = memo(function ColumnView({
   column,
   labels,
+  members,
   features,
   onRename,
   onRemove,
@@ -344,6 +348,7 @@ export const ColumnView = memo(function ColumnView({
                 key={card.id}
                 card={card}
                 labels={labels}
+                members={members}
                 features={features}
                 onOpen={onOpenCard}
                 onSelect={onSelectCard}

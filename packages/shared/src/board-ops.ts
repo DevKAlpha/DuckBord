@@ -12,10 +12,12 @@
 import {
   ACTIVITY_SIZE,
   COMMENTS_SIZE,
+  MEMBERS_SIZE,
   MOVE_LOG_SIZE,
   STORY_POINTS,
   TRAIL_SIZE,
   TRASH_SIZE,
+  MemberSchema,
   type TrailStep,
 } from './schemas';
 import type {
@@ -29,6 +31,7 @@ import type {
   Column,
   Label,
   LabelColor,
+  Member,
   Priority,
   Profile,
   StoryPoints,
@@ -90,6 +93,7 @@ export function createBoard(input: NewBoardInput): Board {
     archivedAt: null,
     trash: [],
     rules: [],
+    members: [],
     columns: (input.columnTitles ?? []).map((title, i) => ({
       id: newId(),
       title,
@@ -111,6 +115,7 @@ export function createCard(title: string, patch: CardPatch = {}): Card {
     dueDate: null,
     startDate: null,
     reminder: null,
+    assignees: [],
     type: 'task',
     priority: null,
     storyPoints: null,
@@ -659,4 +664,21 @@ export function mergeSnapshot(local: Board | undefined, remote: Board): Board {
     createdAt: local.createdAt,
     columns,
   };
+}
+
+// ─── Team members (story 39) ────────────────────────────────────────────────
+
+/**
+ * Adds a person to a team board's members, or updates their name and color.
+ * Returns the same board when nothing changes, so opening a board writes nothing.
+ */
+export function upsertMember(board: Board, member: Member): Board {
+  if (!MemberSchema.safeParse(member).success) return board; // e.g. no name yet
+  const current = board.members.find((m) => m.id === member.id);
+  if (current && current.name === member.name && current.color === member.color) return board;
+  if (!current && board.members.length >= MEMBERS_SIZE) return board;
+  const members = current
+    ? board.members.map((m) => (m.id === member.id ? member : m))
+    : [...board.members, member];
+  return { ...board, members, updatedAt: nowIso() };
 }

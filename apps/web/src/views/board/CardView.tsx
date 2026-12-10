@@ -1,7 +1,13 @@
 import { memo, useEffect, useRef } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { checklistProgress, type Card, type Label, type ProfileFeatures } from '@devbord/shared';
+import {
+  checklistProgress,
+  type Card,
+  type Label,
+  type Member,
+  type ProfileFeatures,
+} from '@devbord/shared';
 import { Badge, PixelIcon, animateFlash, cx } from '../../design';
 import { CARD_TYPE_META, PRIORITY_META, SHIFT, describeDates, previewText } from './cardMeta';
 import type { CardMood } from './cardMood';
@@ -9,6 +15,7 @@ import { MoodDecor } from './MoodDecor';
 import { ChecklistBar } from './CardChecklist';
 import './frames.css';
 import { GithubMeta, GithubRef } from '../connections/GithubCardChips';
+import { Avatar } from '../team/TeamBar';
 import { useIsSelected } from '../../controllers/selectionController';
 import { useT } from '../../i18n';
 
@@ -26,6 +33,8 @@ export interface CardViewProps {
   overlay?: boolean;
   /** Flow state shown as pixel decorations (cobwebs, flames, frost). */
   mood?: CardMood;
+  /** Team boards: the people, to show who the card is assigned to (story 39). */
+  members?: Member[];
   /** Text version of the mood, for the tooltip and screen readers. */
   moodLabel?: string | null;
 }
@@ -44,6 +53,7 @@ export const CardFace = memo(function CardFace({
   features,
   overlay,
   mood = null,
+  members,
 }: Omit<CardViewProps, 'onOpen' | 'onSelect' | 'moodLabel'>) {
   const t = useT();
   const cardLabels = labels.filter((l) => card.labelIds.includes(l.id));
@@ -56,6 +66,10 @@ export const CardFace = memo(function CardFace({
   const progress = checklistProgress(card);
   const showChecklist = progress.total > 0;
   const showComments = card.comments.length > 0;
+  // Assigned people still in the team (story 39), at most 3 avatars and "+n".
+  const assigned = members
+    ? card.assignees.flatMap((id) => members.filter((m) => m.id === id))
+    : [];
   const showMeta =
     showType ||
     showPriority ||
@@ -64,6 +78,7 @@ export const CardFace = memo(function CardFace({
     showLinks ||
     showChecklist ||
     showComments ||
+    assigned.length > 0 ||
     due;
   // GitHub-style issue reference ("#12") for technical boards.
   const showRef = features.devVocabulary && card.number !== null;
@@ -185,6 +200,23 @@ export const CardFace = memo(function CardFace({
               {due.text}
             </span>
           )}
+          {assigned.length > 0 && (
+            <span
+              className="ml-auto inline-flex items-center gap-0.5"
+              aria-label={t('card.assignees', {
+                names: new Intl.ListFormat(t.locale, { type: 'conjunction' }).format(
+                  assigned.map((m) => m.name),
+                ),
+              })}
+            >
+              {assigned.slice(0, 3).map((m) => (
+                <Avatar key={m.id} name={m.name} color={m.color} small />
+              ))}
+              {assigned.length > 3 && (
+                <span className="text-[11px] text-muted tabular-nums">+{assigned.length - 3}</span>
+              )}
+            </span>
+          )}
         </div>
       )}
     </div>
@@ -203,6 +235,7 @@ export const CardView = memo(function CardView({
   onSelect,
   mood = null,
   moodLabel = null,
+  members,
 }: CardViewProps) {
   const selected = useIsSelected(card.id);
   const t = useT();
@@ -258,7 +291,7 @@ export const CardView = memo(function CardView({
       >
         {/* While lifted, the slot shows an empty "drop here" shape of the same size. */}
         <div ref={faceRef} className={cx(isDragging && 'invisible')}>
-          <CardFace card={card} labels={labels} features={features} mood={mood} />
+          <CardFace card={card} labels={labels} features={features} mood={mood} members={members} />
         </div>
         {isDragging && <div aria-hidden className="kb-card-gap" />}
       </div>

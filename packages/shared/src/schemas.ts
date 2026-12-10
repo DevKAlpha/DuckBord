@@ -108,6 +108,22 @@ export type ChecklistItem = z.infer<typeof ChecklistItemSchema>;
 export const ActorSchema = z.string().trim().max(30).nullable().default(null);
 export type Actor = z.infer<typeof ActorSchema>;
 
+/** How many people a team board remembers, and how many a card can be assigned to (story 39). */
+export const MEMBERS_SIZE = 100;
+export const ASSIGNEES_SIZE = 10;
+
+/**
+ * A person of a team board (story 39): whoever opened it at least once. The id
+ * is the one their browser keeps (identityController); name and color follow
+ * their latest choice.
+ */
+export const MemberSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(30),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+});
+export type Member = z.infer<typeof MemberSchema>;
+
 /** How many comments a card keeps (the oldest drop off first). */
 /** Reminder choices, in days before the due date (story 38). */
 export const REMINDER_DAYS = [0, 1, 2, 7] as const;
@@ -195,6 +211,8 @@ export const CardSchema = z.object({
   number: z.number().int().positive().nullable().default(null),
   /** Iteration the card is planned for, e.g. "Sprint 1" (GitHub Projects "Iteration"). */
   sprint: z.string().trim().max(30).nullable().default(null),
+  /** People of a team board doing the card (Member.id), story 39. Always empty on other boards. */
+  assignees: z.array(z.string()).max(ASSIGNEES_SIZE).default([]),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -332,6 +350,8 @@ export const BoardSchema = z.object({
   trash: z.array(TrashEntrySchema).max(TRASH_SIZE).default([]),
   /** No-code automations (story 36). Not on boards linked to GitHub. */
   rules: z.array(RuleSchema).max(RULES_SIZE).default([]),
+  /** Team boards: the people who opened it (story 39), so cards can be assigned to them. */
+  members: z.array(MemberSchema).max(MEMBERS_SIZE).default([]),
   columns: z.array(ColumnSchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

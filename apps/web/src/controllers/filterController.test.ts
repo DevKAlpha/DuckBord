@@ -52,6 +52,15 @@ describe('cardMatches', () => {
     expect(cardMatches(due(null), week, labels, today)).toBe(false);
   });
 
+  it('keeps only the cards assigned to me (story 39)', () => {
+    const mine = createCard('x', { assignees: ['ana', 'beto'] });
+    const other = createCard('y', { assignees: ['beto'] });
+    expect(cardMatches(mine, filter({ mine: true }), labels, today, 'ana')).toBe(true);
+    expect(cardMatches(other, filter({ mine: true }), labels, today, 'ana')).toBe(false);
+    expect(cardMatches(mine, filter({ mine: true }), labels, today)).toBe(false); // no identity
+    expect(filterCount(filter({ mine: true }))).toBe(1);
+    expect(isFilterActive(filter({ mine: true }))).toBe(true);
+  });
   it('tells when a filter is on and how many options it uses', () => {
     expect(isFilterActive(EMPTY_FILTER)).toBe(false);
     expect(isFilterActive(filter({ hideEmpty: true }))).toBe(false);

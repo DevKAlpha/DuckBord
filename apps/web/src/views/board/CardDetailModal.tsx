@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  ASSIGNEES_SIZE,
   CARD_TITLE_MAX,
   REMINDER_DAYS,
   CardTypeSchema,
@@ -15,6 +16,7 @@ import {
   type Label,
   type ProfileFeatures,
   type Rule,
+  type Member,
 } from '@devbord/shared';
 import {
   Badge,
@@ -31,6 +33,7 @@ import {
 import { CARD_TYPE_META, PRIORITY_META } from './cardMeta';
 import { CardChecklist } from './CardChecklist';
 import { CardActivity } from './CardActivity';
+import { Avatar } from '../team/TeamBar';
 import { SystemNotices } from '../components/ReminderToasts';
 import { CardCalendar } from '../connections/CardCalendar';
 import { CardLinks } from '../connections/CardLinks';
@@ -61,6 +64,10 @@ export interface CardDetailModalProps {
   buttons?: Rule[];
   /** Saves the draft and runs a card button on the card. */
   onButton?: (cardId: string, ruleId: string, patch: CardPatch) => void;
+  /** Team boards: the people a card can be assigned to (story 39). Absent elsewhere. */
+  members?: Member[];
+  /** This person (Member.id), for "Asignarme". */
+  me?: string;
 }
 
 /**
@@ -92,6 +99,8 @@ function CardForm({
   onRemoveComment,
   buttons = [],
   onButton,
+  members,
+  me,
 }: Omit<CardDetailModalProps, 'card'> & { card: Card }) {
   const t = useT();
   const link = board?.github ?? null;
@@ -110,9 +119,11 @@ function CardForm({
     checklist: card.checklist,
     startDate: card.startDate,
     reminder: card.reminder,
+    assignees: card.assignees,
   });
   const set = (patch: CardPatch) => setDraft((d) => ({ ...d, ...patch }));
   const labelIds = draft.labelIds ?? [];
+  const assignees = draft.assignees ?? [];
   // Dates are YYYY-MM-DD, so comparing the strings compares the days.
   const startAfterDue = Boolean(
     draft.startDate && draft.dueDate && draft.startDate > draft.dueDate,
@@ -191,6 +202,57 @@ function CardForm({
               );
             })}
           </div>
+        </fieldset>
+      )}
+
+      {/* Team boards (story 39): who does it. Everyone who opened the board is listed. */}
+      {members && (
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1.5 flex w-full items-center justify-between text-xs font-semibold tracking-wide text-muted uppercase">
+            {t('cardDetail.people')}
+            {me && members.some((m) => m.id === me) && !assignees.includes(me) && (
+              <button
+                type="button"
+                className="text-xs font-medium tracking-normal text-accent normal-case hover:underline"
+                onClick={() => set({ assignees: [...assignees, me] })}
+              >
+                {t('cardDetail.assignMe')}
+              </button>
+            )}
+          </legend>
+          {members.length === 0 ? (
+            <p className="text-sm text-muted">{t('cardDetail.noMembers')}</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {members.map((m) => {
+                const active = assignees.includes(m.id);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={!active && assignees.length >= ASSIGNEES_SIZE}
+                    onClick={() =>
+                      set({
+                        assignees: active
+                          ? assignees.filter((id) => id !== m.id)
+                          : [...assignees, m.id],
+                      })
+                    }
+                    className={cx(
+                      'inline-flex items-center gap-1.5 rounded-lg border py-0.5 pr-2 pl-0.5 text-sm transition-opacity',
+                      active
+                        ? 'border-accent bg-accent-soft'
+                        : 'border-line-soft opacity-60 hover:opacity-100',
+                    )}
+                  >
+                    <Avatar name={m.name} color={m.color} small />
+                    {m.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </fieldset>
       )}
 
