@@ -256,6 +256,7 @@ export function mapProject(raw: RawProject): { board: Board; meta: ProjectMeta }
       reminder: null,
       assignees: [],
       fieldValues: {},
+      mirror: null,
       type: 'task',
       priority: priority
         ? (priorityById.get(values.get(priority.id)?.optionId ?? '') ?? null)

@@ -9,7 +9,7 @@
  * and moving the due date reminds again.
  */
 import { create } from 'zustand';
-import { reminderTime, type Board } from '@devbord/shared';
+import { findCard, reminderTime, type Board } from '@devbord/shared';
 import { t } from '../i18n';
 
 const KEY = 'devbord:reminded';
@@ -30,10 +30,14 @@ const endOfDay = (dueDate: string) => reminderTime(dueDate, -1).setHours(0, 0, 0
 /**
  * Reminders to show now: cards with a due date and a reminder whose time has
  * come, while the due day has not passed, not finished (last column), on
- * boards that are not archived, and not reminded yet. Pure.
+ * boards that are not archived, and not reminded yet. A family of mirror cards
+ * (story 41) warns once: from its original, or while that is gone, from its
+ * first mirror. Pure.
  */
 export function dueReminders(boards: Board[], now: Date, seen: ReadonlySet<string>): DueReminder[] {
   const out: DueReminder[] = [];
+  const live = boards.filter((b) => !b.archivedAt);
+  const families = new Set<string>();
   for (const board of boards) {
     if (board.archivedAt) continue;
     const lastId = board.columns.at(-1)?.id;
@@ -41,6 +45,13 @@ export function dueReminders(boards: Board[], now: Date, seen: ReadonlySet<strin
       if (column.id === lastId) continue;
       for (const card of column.cards) {
         if (!card.dueDate || card.reminder === null) continue;
+        if (card.mirror) {
+          const { boardId, cardId } = card.mirror;
+          const family = `${boardId}:${cardId}`;
+          const original = live.find((b) => b.id === boardId);
+          if ((original && findCard(original, cardId)) || families.has(family)) continue;
+          families.add(family);
+        }
         const key = `${card.id}:${card.dueDate}:${card.reminder}`;
         if (seen.has(key)) continue;
         const at = reminderTime(card.dueDate, card.reminder).getTime();

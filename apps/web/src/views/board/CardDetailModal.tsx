@@ -37,6 +37,7 @@ import { CardChecklist } from './CardChecklist';
 import { CardActivity } from './CardActivity';
 import { Avatar } from '../team/TeamBar';
 import { CardFields } from './fields/CardFields';
+import { MirrorSection } from './MirrorSection';
 import { SystemNotices } from '../components/ReminderToasts';
 import { CardCalendar } from '../connections/CardCalendar';
 import { CardLinks } from '../connections/CardLinks';
@@ -75,6 +76,8 @@ export interface CardDetailModalProps {
   customFields?: CustomField[];
   /** Opens the board's fields panel. */
   onManageFields?: () => void;
+  /** The board's id where cards can be mirrored (story 41): personal boards only. */
+  mirrorBoardId?: string;
 }
 
 /**
@@ -110,6 +113,7 @@ function CardForm({
   me,
   customFields,
   onManageFields,
+  mirrorBoardId,
 }: Omit<CardDetailModalProps, 'card'> & { card: Card }) {
   const t = useT();
   const link = board?.github ?? null;
@@ -445,6 +449,8 @@ function CardForm({
       {board?.github && <GithubCardPanel board={board} card={card} />}
 
       <CardLinks links={draft.links ?? []} onChange={(links) => set({ links })} />
+
+      {mirrorBoardId && <MirrorSection boardId={mirrorBoardId} card={card} />}
 
       {buttons.length > 0 && onButton && (
         <section aria-labelledby={`buttons-${card.id}`} className="flex flex-col gap-1.5">

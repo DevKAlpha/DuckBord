@@ -395,6 +395,20 @@ export const ko: Messages = {
   'calendarView.newIn': '{date} 마감 새 카드, {column}에 추가:',
   'calendarView.moveHint': '끌어 놓거나 Alt+화살표로 날짜를 바꾸세요',
 
+  // --- Mirror cards (story 41) -----------------------------------------------------------
+  'mirror.title': '미러',
+  'mirror.of': '{source}의 미러',
+  'mirror.alsoIn': '다른 보드에도 있음: {boards}',
+  'mirror.trashed': '원본이 휴지통에 있어요',
+  'mirror.gone': '원본이 삭제됐어요',
+  'mirror.action': '다른 보드에 미러하기',
+  'mirror.hint':
+    '두 보드에 같은 카드가 있어요. 한쪽에서 바꾸면 다른 쪽에도 보여요. 열은 보드마다 따로예요.',
+  'mirror.board': '보드',
+  'mirror.column': '열',
+  'mirror.submit': '미러하기',
+  'mirror.none': '미러할 다른 개인 보드가 없어요.',
+
   // --- Custom fields (story 42) ----------------------------------------------------------
   'fields.title': '필드',
   'fields.panel': '사용자 지정 필드',

@@ -118,6 +118,7 @@ export function createCard(title: string, patch: CardPatch = {}): Card {
     reminder: null,
     assignees: [],
     fieldValues: {},
+    mirror: null,
     type: 'task',
     priority: null,
     storyPoints: null,
@@ -588,6 +589,10 @@ export function copyCardsInto(
     // Copies are new items on the target board: they take its next numbers.
     number: target.nextNumber + i,
     labelIds: card.labelIds.flatMap(mapLabel),
+    // A copy is a card of its own: not a mirror (story 41), and the custom fields
+    // (story 42) are the source board's, so their values stay behind.
+    mirror: null,
+    fieldValues: {},
     // A copy starts fresh on the target board: no inherited "stale" or "hot" state.
     movedAt: null,
     moveLog: [],

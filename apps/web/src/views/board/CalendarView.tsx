@@ -26,6 +26,7 @@ import {
 import {
   CARD_TITLE_MAX,
   PROFILE_FEATURES,
+  canMirror,
   findCard,
   type Board,
   type Card,
@@ -509,6 +510,7 @@ export function CalendarView({ board, team = false }: { board: Board; team?: boo
         me={me}
         customFields={board.github ? undefined : board.fields}
         onManageFields={board.github ? undefined : () => useFieldsPanel.getState().open(board.id)}
+        mirrorBoardId={canMirror(board) ? board.id : undefined}
         onButton={(cardId, ruleId, patch) => ctrl().runButton(board.id, cardId, ruleId, patch)}
       />
     </div>

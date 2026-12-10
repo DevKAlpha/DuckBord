@@ -143,6 +143,12 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   - Como el campo es del tablero, todas sus tarjetas lo tienen; en el detalle, `views/board/fields/CardFields` lo edita con el borrador.
   - "Gestionar campos" abre `FieldsModal` (estado en `controllers/fieldsController`, montado en `BoardPage`): sugeridos con un clic (Riesgo, Esfuerzo, Estado y Prioridad solo si el perfil no la trae), creados en el idioma de quien los añade (`fieldsText.ts`, puro, con tests).
   - La tarjeta muestra hasta 3 chips (`fieldChips`); la búsqueda (#31) mira textos y opciones. En equipo, `fields` va en `META_KEYS`. Importar de Trello trae sus demás campos personalizados. No se ofrecen en tableros vinculados a GitHub.
+- **Tarjetas espejo** (historia 41): la misma tarjeta en varios tableros **individuales** (no de equipo, no vinculados, no archivados: `canMirror`). Lógica pura en `packages/shared/src/mirror.ts`.
+  - `Card.mirror` apunta al original (`{ boardId, cardId }`); un espejo de un espejo apunta al original.
+  - Se reflejan `MIRROR_FIELDS` (título, descripción, fechas, recordatorio, tipo, prioridad, puntos, sprint, enlaces, subtareas, comentarios) y las etiquetas por nombre. Cada tablero conserva su columna y orden, actividad, recorrido, personas y campos personalizados.
+  - `boardController.mutate` llama a `syncMirrors` tras cada cambio y guarda los tableros tocados; aplicarlos no dispara otra ronda. Intent `mirrorCard`.
+  - Vista: la cara del espejo dice "⧉ Marketing / In Progress" (`mirrorText.ts`, o "Origen en la papelera" / "Origen borrado"); el detalle tiene `MirrorSection` ("También en", "Reflejar en otro tablero").
+  - Los recordatorios (#38) avisan una vez por familia. La exportación JSON sale con `mirror: null`, y una copia entre tableros (`copyCardsInto`) no es espejo.
 
 ## Comandos
 ```
