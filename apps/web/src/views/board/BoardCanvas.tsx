@@ -45,6 +45,7 @@ import {
 import { orderedSelection, useSelection } from '../../controllers/selectionController';
 import { useColumnFold, useFoldedColumns } from '../../controllers/columnFoldController';
 import { useRulesPanel } from '../../controllers/rulesController';
+import { useIdentity } from '../../controllers/identityController';
 import {
   animateLand,
   animateOut,
@@ -310,6 +311,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
   // logic keeps working on the whole board, so moving a card while filtering
   // lands it where it was dropped among the visible ones.
   const filter = useBoardFilter(board.id);
+  const me = useIdentity((s) => s.id);
   const filtering = isFilterActive(filter);
   const visible = useMemo(() => {
     if (!filtering) return null;
@@ -317,10 +319,10 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
     return new Map(
       view.columns.map((c) => [
         c.id,
-        c.cards.filter((card) => cardMatches(card, filter, board.labels, today)),
+        c.cards.filter((card) => cardMatches(card, filter, board.labels, today, me)),
       ]),
     );
-  }, [filtering, filter, view.columns, board.labels, now]);
+  }, [filtering, filter, view.columns, board.labels, now, me]);
   const matches = visible ? [...visible.values()].reduce((n, cards) => n + cards.length, 0) : 0;
   /** Columns on screen: all of them, unless empty ones are hidden by the filter. */
   const shownColumns = useMemo(
@@ -503,6 +505,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                 now={now}
                 column={column}
                 labels={board.labels}
+                members={team ? board.members : undefined}
                 features={features}
                 onRename={onRename}
                 onRemove={onRemove}
@@ -572,7 +575,13 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                 </>
               )}
               <div className="kb-card-lifted relative">
-                <CardFace card={activeCard} labels={board.labels} features={features} overlay />
+                <CardFace
+                  card={activeCard}
+                  labels={board.labels}
+                  features={features}
+                  members={team ? board.members : undefined}
+                  overlay
+                />
               </div>
             </div>
           )}
@@ -591,6 +600,8 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
         onComment={(cardId, text) => ctrl().addComment(board.id, cardId, text)}
         onRemoveComment={(cardId, commentId) => ctrl().removeComment(board.id, cardId, commentId)}
         buttons={cardButtons(board)}
+        members={team ? board.members : undefined}
+        me={me}
         onButton={(cardId, ruleId, patch) => ctrl().runButton(board.id, cardId, ruleId, patch)}
         onClose={() => setOpenCardId(null)}
         onSave={(cardId, patch) => ctrl().updateCard(board.id, cardId, patch)}

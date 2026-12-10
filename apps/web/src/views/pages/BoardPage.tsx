@@ -20,6 +20,7 @@ import { InlineEdit } from '../board/InlineEdit';
 import { AppShell } from '../components/AppShell';
 import { BoardSwitcher } from '../components/BoardSwitcher';
 import { useCollab } from '../../controllers/collabController';
+import { useIdentity } from '../../controllers/identityController';
 import { useSketch } from '../../controllers/sketchController';
 import { useThemeController } from '../../controllers/themeController';
 import { usePreferences } from '../../controllers/preferencesController';
@@ -55,6 +56,16 @@ export function BoardPage() {
     if (current) void useCollab.getState().open(current);
     return () => useCollab.getState().close();
   }, [team, boardId]);
+
+  // Team boards remember who opened them (story 39), so cards can be assigned
+  // to people who are not online right now. Renaming updates the entry.
+  const me = useIdentity();
+  useEffect(() => {
+    if (!team || !boardId || !me.name.trim()) return;
+    useBoardController
+      .getState()
+      .joinTeam(boardId, { id: me.id, name: me.name.trim(), color: me.color });
+  }, [team, boardId, me.id, me.name, me.color]);
 
   // Boards linked to a GitHub Project stay in sync while they are on screen.
   const linked = Boolean(board?.github);

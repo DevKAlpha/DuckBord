@@ -85,6 +85,18 @@ export function FilterBar({ board }: { board: Board }) {
             aria-label={t('filter.button')}
             className="absolute right-0 z-30 mt-1.5 flex max-h-[70vh] w-64 animate-pixel-pop flex-col gap-3 overflow-y-auto rounded-xl border border-line-soft bg-surface p-3 shadow-lift"
           >
+            {/* Team boards (story 39): what I have to do, in one click. */}
+            {board.mode === 'team' && (
+              <label className={option}>
+                <input
+                  type="checkbox"
+                  className={check}
+                  checked={filter.mine}
+                  onChange={(e) => update({ mine: e.target.checked })}
+                />
+                {t('filter.mine')}
+              </label>
+            )}
             {board.labels.length > 0 && (
               <fieldset className={group}>
                 <legend className={legend}>{t('cardDetail.labels')}</legend>

@@ -395,6 +395,13 @@ export const ko: Messages = {
   'calendarView.newIn': '{date} 마감 새 카드, {column}에 추가:',
   'calendarView.moveHint': '끌어 놓거나 Alt+화살표로 날짜를 바꾸세요',
 
+  // --- People on team boards (story 39) -------------------------------------------------
+  'cardDetail.people': '담당자',
+  'cardDetail.assignMe': '나에게 할당',
+  'cardDetail.noMembers': '이 보드를 여는 사람은 모두 여기에 표시돼요.',
+  'card.assignees': '담당: {names}',
+  'filter.mine': '나에게 할당됨',
+
   // --- Automations (story 36) ------------------------------------------------------------
   'rules.button': '자동화',
   'rules.title': '자동화',

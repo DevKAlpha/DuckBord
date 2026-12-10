@@ -30,6 +30,7 @@ import {
   restoreCard,
   emptyTrash,
   setColumnColor,
+  upsertMember,
 } from './board-ops';
 import { BoardSchema, CardSchema } from './schemas';
 
@@ -428,5 +429,21 @@ describe('column colors', () => {
     expect(setColumnColor(red, colId, null).columns[1]!.color).toBeNull();
     expect(mergeSnapshot(red, board).columns[1]!.color).toBe('red');
     expect(BoardSchema.parse(red)).toBeTruthy();
+  });
+});
+
+describe('team members (story 39)', () => {
+  it('adds a person once, updates their name and color, and skips no-ops', () => {
+    const board = createBoard({ name: 'x', profile: 'simple', mode: 'team', columnTitles: ['A'] });
+    const ana = { id: 'ana', name: 'Ana', color: '#5e5ce6' };
+    const joined = upsertMember(board, ana);
+    expect(joined.members).toEqual([ana]);
+    expect(upsertMember(joined, ana)).toBe(joined);
+    expect(upsertMember(joined, { ...ana, name: 'Ana M.' }).members).toEqual([
+      { ...ana, name: 'Ana M.' },
+    ]);
+    // No name yet (the name prompt is still open): nothing is written.
+    expect(upsertMember(board, { ...ana, name: ' ' })).toBe(board);
+    expect(BoardSchema.parse(joined)).toBeTruthy();
   });
 });

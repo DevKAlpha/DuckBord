@@ -402,6 +402,13 @@ export const es = {
   'calendarView.newIn': 'Nueva tarjeta para el {date}, en {column}:',
   'calendarView.moveHint': 'Arrastra o usa Alt+flechas para cambiar la fecha',
 
+  // --- People on team boards (story 39) -------------------------------------------------
+  'cardDetail.people': 'Personas',
+  'cardDetail.assignMe': 'Asignarme',
+  'cardDetail.noMembers': 'Cada persona que abra este tablero aparecerá aquí.',
+  'card.assignees': 'Asignada a {names}',
+  'filter.mine': 'Asignadas a mí',
+
   // --- Automations (story 36) ------------------------------------------------------------
   'rules.button': 'Automatizar',
   'rules.title': 'Automatizaciones',
