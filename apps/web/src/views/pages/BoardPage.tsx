@@ -11,6 +11,8 @@ import { ImportCardsModal } from '../board/ImportCardsModal';
 import { JourneyModal } from '../board/JourneyModal';
 import { TrashModal } from '../board/TrashModal';
 import { RulesModal } from '../board/rules/RulesModal';
+import { FieldsModal } from '../board/fields/FieldsModal';
+import { useFieldsPanel } from '../../controllers/fieldsController';
 import { useRulesPanel, useScheduledRules } from '../../controllers/rulesController';
 import { CalendarView } from '../board/CalendarView';
 import { ConnectionsModal } from '../connections/ConnectionsModal';
@@ -20,6 +22,7 @@ import { InlineEdit } from '../board/InlineEdit';
 import { AppShell } from '../components/AppShell';
 import { BoardSwitcher } from '../components/BoardSwitcher';
 import { useCollab } from '../../controllers/collabController';
+import { useIdentity } from '../../controllers/identityController';
 import { useSketch } from '../../controllers/sketchController';
 import { useThemeController } from '../../controllers/themeController';
 import { usePreferences } from '../../controllers/preferencesController';
@@ -56,6 +59,16 @@ export function BoardPage() {
     return () => useCollab.getState().close();
   }, [team, boardId]);
 
+  // Team boards remember who opened them (story 39), so cards can be assigned
+  // to people who are not online right now. Renaming updates the entry.
+  const me = useIdentity();
+  useEffect(() => {
+    if (!team || !boardId || !me.name.trim()) return;
+    useBoardController
+      .getState()
+      .joinTeam(boardId, { id: me.id, name: me.name.trim(), color: me.color });
+  }, [team, boardId, me.id, me.name, me.color]);
+
   // Boards linked to a GitHub Project stay in sync while they are on screen.
   const linked = Boolean(board?.github);
   useEffect(() => {
@@ -69,8 +82,14 @@ export function BoardPage() {
     !board?.github && board?.rules.some((r) => r.enabled && r.trigger.type === 'schedule'),
   );
   useScheduledRules(boardId, schedules);
-  // The rules panel belongs to this page: leaving closes it.
-  useEffect(() => () => useRulesPanel.getState().close(), [boardId]);
+  // The rules and fields panels belong to this page: leaving closes them.
+  useEffect(
+    () => () => {
+      useRulesPanel.getState().close();
+      useFieldsPanel.getState().close();
+    },
+    [boardId],
+  );
 
   // The board's skin dresses the whole page while it is open; leaving restores the app look.
   const skin = board?.skin ?? 'default';
@@ -237,6 +256,7 @@ export function BoardPage() {
       <ConnectionsModal open={connections} board={board} onClose={() => setConnections(false)} />
       <TrashModal open={trash} board={board} onClose={() => setTrash(false)} />
       <RulesModal board={board} />
+      <FieldsModal board={board} />
     </AppShell>
   );
 }

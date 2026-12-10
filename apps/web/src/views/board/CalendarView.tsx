@@ -26,6 +26,7 @@ import {
 import {
   CARD_TITLE_MAX,
   PROFILE_FEATURES,
+  canMirror,
   findCard,
   type Board,
   type Card,
@@ -34,6 +35,8 @@ import {
 import { Button, IconButton, Input, PixelIcon, cx } from '../../design';
 import { useBoardController } from '../../controllers/boardController';
 import { cardMatches, isFilterActive, useBoardFilter } from '../../controllers/filterController';
+import { useIdentity } from '../../controllers/identityController';
+import { useFieldsPanel } from '../../controllers/fieldsController';
 import { dateFormat, useT } from '../../i18n';
 import { CardDetailModal } from './CardDetailModal';
 import { cardButtons } from './rules/describeRule';
@@ -271,6 +274,7 @@ export function CalendarView({ board, team = false }: { board: Board; team?: boo
   const weekStart = weekStartFor(t.locale);
   const days = mode === 'month' ? monthDays(anchor, weekStart) : weekDays(anchor, weekStart);
   const filter = useBoardFilter(board.id);
+  const me = useIdentity((s) => s.id);
   const filtering = isFilterActive(filter);
   const lastId = board.columns.at(-1)?.id;
 
@@ -280,7 +284,7 @@ export function CalendarView({ board, team = false }: { board: Board; team?: boo
     for (const col of board.columns) {
       for (const card of col.cards) {
         if (!card.dueDate) continue;
-        if (filtering && !cardMatches(card, filter, board.labels, date)) continue;
+        if (filtering && !cardMatches(card, filter, board.labels, date, me, board.fields)) continue;
         map.set(card.dueDate, [
           ...(map.get(card.dueDate) ?? []),
           { card, done: col.id === lastId },
@@ -288,7 +292,7 @@ export function CalendarView({ board, team = false }: { board: Board; team?: boo
       }
     }
     return map;
-  }, [board.columns, board.labels, filter, filtering, now, lastId]);
+  }, [board.columns, board.labels, filter, filtering, now, lastId, me, board.fields]);
 
   const moveTo = (cardId: string, day: Day) => {
     const card = findCard(board, cardId)?.card;
@@ -502,6 +506,11 @@ export function CalendarView({ board, team = false }: { board: Board; team?: boo
         onComment={(cardId, text) => ctrl().addComment(board.id, cardId, text)}
         onRemoveComment={(cardId, commentId) => ctrl().removeComment(board.id, cardId, commentId)}
         buttons={cardButtons(board)}
+        members={team ? board.members : undefined}
+        me={me}
+        customFields={board.github ? undefined : board.fields}
+        onManageFields={board.github ? undefined : () => useFieldsPanel.getState().open(board.id)}
+        mirrorBoardId={canMirror(board) ? board.id : undefined}
         onButton={(cardId, ruleId, patch) => ctrl().runButton(board.id, cardId, ruleId, patch)}
       />
     </div>

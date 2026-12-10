@@ -32,7 +32,14 @@ import {
   sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
 import { getEventCoordinates } from '@dnd-kit/utilities';
-import { PROFILE_FEATURES, findCard, moveCard, type Board, type LabelColor } from '@devbord/shared';
+import {
+  PROFILE_FEATURES,
+  canMirror,
+  findCard,
+  moveCard,
+  type Board,
+  type LabelColor,
+} from '@devbord/shared';
 import { useBoardController } from '../../controllers/boardController';
 import { useCursorController } from '../../controllers/cursorController';
 import { useCollab } from '../../controllers/collabController';
@@ -45,6 +52,8 @@ import {
 import { orderedSelection, useSelection } from '../../controllers/selectionController';
 import { useColumnFold, useFoldedColumns } from '../../controllers/columnFoldController';
 import { useRulesPanel } from '../../controllers/rulesController';
+import { useIdentity } from '../../controllers/identityController';
+import { useFieldsPanel } from '../../controllers/fieldsController';
 import {
   animateLand,
   animateOut,
@@ -60,6 +69,7 @@ import { CardDetailModal } from './CardDetailModal';
 import { cardButtons } from './rules/describeRule';
 import { CardFace } from './CardView';
 import { ColumnView } from './ColumnView';
+import { mirrorSources } from './mirrorText';
 import { Composer } from './Composer';
 import { SelectionBar } from './SelectionBar';
 import { useT } from '../../i18n';
@@ -310,6 +320,13 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
   // logic keeps working on the whole board, so moving a card while filtering
   // lands it where it was dropped among the visible ones.
   const filter = useBoardFilter(board.id);
+  const me = useIdentity((s) => s.id);
+  // Mirror cards (story 41): where each one comes from (undefined when the board has none).
+  const allBoards = useBoardController((s) => s.boards);
+  const mirrors = useMemo(() => {
+    const sources = mirrorSources(allBoards, board);
+    return sources.size ? sources : undefined;
+  }, [allBoards, board]);
   const filtering = isFilterActive(filter);
   const visible = useMemo(() => {
     if (!filtering) return null;
@@ -317,10 +334,10 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
     return new Map(
       view.columns.map((c) => [
         c.id,
-        c.cards.filter((card) => cardMatches(card, filter, board.labels, today)),
+        c.cards.filter((card) => cardMatches(card, filter, board.labels, today, me, board.fields)),
       ]),
     );
-  }, [filtering, filter, view.columns, board.labels, now]);
+  }, [filtering, filter, view.columns, board.labels, now, me, board.fields]);
   const matches = visible ? [...visible.values()].reduce((n, cards) => n + cards.length, 0) : 0;
   /** Columns on screen: all of them, unless empty ones are hidden by the filter. */
   const shownColumns = useMemo(
@@ -503,6 +520,9 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                 now={now}
                 column={column}
                 labels={board.labels}
+                members={team ? board.members : undefined}
+                fields={board.fields}
+                mirrors={mirrors}
                 features={features}
                 onRename={onRename}
                 onRemove={onRemove}
@@ -572,7 +592,15 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                 </>
               )}
               <div className="kb-card-lifted relative">
-                <CardFace card={activeCard} labels={board.labels} features={features} overlay />
+                <CardFace
+                  card={activeCard}
+                  labels={board.labels}
+                  features={features}
+                  members={team ? board.members : undefined}
+                  fields={board.fields}
+                  mirrorOf={mirrors?.get(activeCard.id)}
+                  overlay
+                />
               </div>
             </div>
           )}
@@ -591,6 +619,11 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
         onComment={(cardId, text) => ctrl().addComment(board.id, cardId, text)}
         onRemoveComment={(cardId, commentId) => ctrl().removeComment(board.id, cardId, commentId)}
         buttons={cardButtons(board)}
+        members={team ? board.members : undefined}
+        me={me}
+        customFields={board.github ? undefined : board.fields}
+        onManageFields={board.github ? undefined : () => useFieldsPanel.getState().open(board.id)}
+        mirrorBoardId={canMirror(board) ? board.id : undefined}
         onButton={(cardId, ruleId, patch) => ctrl().runButton(board.id, cardId, ruleId, patch)}
         onClose={() => setOpenCardId(null)}
         onSave={(cardId, patch) => ctrl().updateCard(board.id, cardId, patch)}

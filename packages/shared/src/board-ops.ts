@@ -12,10 +12,12 @@
 import {
   ACTIVITY_SIZE,
   COMMENTS_SIZE,
+  MEMBERS_SIZE,
   MOVE_LOG_SIZE,
   STORY_POINTS,
   TRAIL_SIZE,
   TRASH_SIZE,
+  MemberSchema,
   type TrailStep,
 } from './schemas';
 import type {
@@ -29,6 +31,7 @@ import type {
   Column,
   Label,
   LabelColor,
+  Member,
   Priority,
   Profile,
   StoryPoints,
@@ -90,6 +93,8 @@ export function createBoard(input: NewBoardInput): Board {
     archivedAt: null,
     trash: [],
     rules: [],
+    members: [],
+    fields: [],
     columns: (input.columnTitles ?? []).map((title, i) => ({
       id: newId(),
       title,
@@ -111,6 +116,9 @@ export function createCard(title: string, patch: CardPatch = {}): Card {
     dueDate: null,
     startDate: null,
     reminder: null,
+    assignees: [],
+    fieldValues: {},
+    mirror: null,
     type: 'task',
     priority: null,
     storyPoints: null,
@@ -581,6 +589,10 @@ export function copyCardsInto(
     // Copies are new items on the target board: they take its next numbers.
     number: target.nextNumber + i,
     labelIds: card.labelIds.flatMap(mapLabel),
+    // A copy is a card of its own: not a mirror (story 41), and the custom fields
+    // (story 42) are the source board's, so their values stay behind.
+    mirror: null,
+    fieldValues: {},
     // A copy starts fresh on the target board: no inherited "stale" or "hot" state.
     movedAt: null,
     moveLog: [],
@@ -659,4 +671,21 @@ export function mergeSnapshot(local: Board | undefined, remote: Board): Board {
     createdAt: local.createdAt,
     columns,
   };
+}
+
+// ─── Team members (story 39) ────────────────────────────────────────────────
+
+/**
+ * Adds a person to a team board's members, or updates their name and color.
+ * Returns the same board when nothing changes, so opening a board writes nothing.
+ */
+export function upsertMember(board: Board, member: Member): Board {
+  if (!MemberSchema.safeParse(member).success) return board; // e.g. no name yet
+  const current = board.members.find((m) => m.id === member.id);
+  if (current && current.name === member.name && current.color === member.color) return board;
+  if (!current && board.members.length >= MEMBERS_SIZE) return board;
+  const members = current
+    ? board.members.map((m) => (m.id === member.id ? member : m))
+    : [...board.members, member];
+  return { ...board, members, updatedAt: nowIso() };
 }

@@ -52,6 +52,38 @@ describe('cardMatches', () => {
     expect(cardMatches(due(null), week, labels, today)).toBe(false);
   });
 
+  it('keeps only the cards assigned to me (story 39)', () => {
+    const mine = createCard('x', { assignees: ['ana', 'beto'] });
+    const other = createCard('y', { assignees: ['beto'] });
+    expect(cardMatches(mine, filter({ mine: true }), labels, today, 'ana')).toBe(true);
+    expect(cardMatches(other, filter({ mine: true }), labels, today, 'ana')).toBe(false);
+    expect(cardMatches(mine, filter({ mine: true }), labels, today)).toBe(false); // no identity
+    expect(filterCount(filter({ mine: true }))).toBe(1);
+    expect(isFilterActive(filter({ mine: true }))).toBe(true);
+  });
+
+  it('searches custom field texts and list options (story 42)', () => {
+    const risk = {
+      id: 'risk',
+      name: 'Riesgo',
+      type: 'list' as const,
+      options: [{ id: 'hi', name: 'Alto', color: 'red' as const }],
+      showOnCard: true,
+    };
+    const client = {
+      id: 'c',
+      name: 'Cliente',
+      type: 'text' as const,
+      options: [],
+      showOnCard: true,
+    };
+    const card = createCard('x', { fieldValues: { risk: 'hi', c: 'ACME Corp' } });
+    const find = (text: string) =>
+      cardMatches(card, filter({ text }), labels, today, undefined, [risk, client]);
+    expect(find('alto')).toBe(true);
+    expect(find('acme')).toBe(true);
+    expect(find('bajo')).toBe(false);
+  });
   it('tells when a filter is on and how many options it uses', () => {
     expect(isFilterActive(EMPTY_FILTER)).toBe(false);
     expect(isFilterActive(filter({ hideEmpty: true }))).toBe(false);

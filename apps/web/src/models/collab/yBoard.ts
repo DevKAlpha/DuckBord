@@ -13,12 +13,16 @@
  *       comments: Y.Array<Y.Map>         one map per comment, so two people
  *                                        commenting at once both keep theirs
  *
+ * Root map "members" (story 39): one key per person (Member.id). A root map of
+ * its own, so two people opening the board at once both join: a map created
+ * inside "board" by both would keep only one of them. Never deleted from.
+ *
  * The app keeps using its pure board operations. `writeBoard` reconciles the
  * document to the new board with a minimal diff, so the rest of the code does
  * not know Yjs exists.
  */
 import * as Y from 'yjs';
-import { BoardSchema, type Board, type Card, type Column } from '@devbord/shared';
+import { BoardSchema, MemberSchema, type Board, type Card, type Column } from '@devbord/shared';
 
 const META_KEYS = [
   'id',
@@ -35,6 +39,8 @@ const META_KEYS = [
   // Automations (story 36): one value too. Scheduled ones note `lastRunAt` here, so
   // the team runs each time once (and their actions are idempotent anyway).
   'rules',
+  // Custom fields (story 42): one value, like the labels.
+  'fields',
   'createdAt',
   'updatedAt',
 ] as const;
@@ -120,6 +126,8 @@ const buildColumn = (column: Column) => {
 };
 
 const rootOf = (doc: Y.Doc) => doc.getMap<unknown>('board');
+/** The team's people (story 39), see the note at the top. */
+export const membersOf = (doc: Y.Doc) => doc.getMap<unknown>('members');
 
 /** Writes `board` into the document as one transaction tagged with `origin`. */
 export function writeBoard(doc: Y.Doc, board: Board, origin: unknown = 'local') {
@@ -127,6 +135,8 @@ export function writeBoard(doc: Y.Doc, board: Board, origin: unknown = 'local') 
     const root = rootOf(doc);
     patchMap(root, Object.fromEntries(META_KEYS.map((k) => [k, board[k]])));
     if (!same(root.get('labels'), board.labels)) root.set('labels', board.labels);
+    const members = membersOf(doc);
+    for (const m of board.members) if (!same(members.get(m.id), m)) members.set(m.id, m);
 
     let columns = root.get('columns') as Y.Array<Y.Map<unknown>> | undefined;
     if (!columns) {
@@ -169,6 +179,14 @@ export function readBoard(doc: Y.Doc): Board | null {
   const raw = {
     ...Object.fromEntries(META_KEYS.map((k) => [k, root.get(k)])),
     labels: root.get('labels') ?? [],
+    // By name: map keys have no shared order, and every peer must read the same board.
+    // A broken entry is left out rather than making the whole board unreadable.
+    members: (Object.values(membersOf(doc).toJSON()) as Plain[])
+      .filter((m) => MemberSchema.safeParse(m).success)
+      .sort(
+        (a, b) =>
+          String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id)),
+      ),
     columns,
   };
   const parsed = BoardSchema.safeParse(raw);

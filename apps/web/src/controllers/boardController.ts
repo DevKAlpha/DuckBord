@@ -14,9 +14,11 @@ import type {
   BoardSkin,
   Card,
   CardPatch,
+  CustomField,
   GithubOp,
   LabelColor,
   NewBoardInput,
+  Member,
   Rule,
   Profile,
 } from '@devbord/shared';
@@ -71,6 +73,8 @@ const TRACKED_FIELDS = [
   'sprint',
   'links',
   'checklist',
+  'assignees',
+  'fieldValues',
 ] as const;
 
 /** The tracked fields that `patch` really changes (the form saves every field). */
@@ -177,6 +181,21 @@ export interface BoardState {
   /** Adds or replaces an automation (story 36). Not on boards linked to GitHub. */
   saveRule: (boardId: string, rule: Rule) => void;
   removeRule: (boardId: string, ruleId: string) => void;
+  /** Team boards: adds this person to the members, or updates their name and color (story 39). */
+  joinTeam: (boardId: string, member: Member) => void;
+  /** Adds or changes a custom field (story 42). Not on boards linked to GitHub. */
+  saveField: (boardId: string, field: CustomField) => void;
+  removeField: (boardId: string, fieldId: string) => void;
+  /**
+   * Shows a card of `sourceBoardId` also in a column of `targetBoardId` (story 41):
+   * a mirror, edited from either board. Personal boards only.
+   */
+  mirrorCard: (
+    sourceBoardId: string,
+    cardId: string,
+    targetBoardId: string,
+    columnId: string,
+  ) => void;
   toggleRule: (boardId: string, ruleId: string, enabled: boolean) => void;
   /** A card button: saves the detail's edits (`patch`), then runs the rule on the card. */
   runButton: (boardId: string, cardId: string, ruleId: string, patch?: CardPatch) => void;
@@ -211,6 +230,11 @@ export function createBoardController(repo: BoardRepository) {
       if (next === current) return; // no-op operations return the same reference
       set({ boards: get().boards.map((b) => (b.id === boardId ? next : b)) });
       void persist(next);
+      // Mirror cards (story 41): the family in other boards follows the change.
+      for (const other of ops.syncMirrors(get().boards, current, next)) {
+        set({ boards: get().boards.map((b) => (b.id === other.id ? other : b)) });
+        void persist(other);
+      }
       if (next.github && toGithub && githubSink) {
         const out = toGithub(next);
         if (out.length) githubSink(next, out);
@@ -404,6 +428,14 @@ export function createBoardController(repo: BoardRepository) {
 
       saveRule: (id, rule) => !linked(id) && mutate(id, (b) => ops.saveRule(b, rule)),
       removeRule: (id, ruleId) => mutate(id, (b) => ops.removeRule(b, ruleId)),
+      saveField: (id, field) => !linked(id) && mutate(id, (b) => ops.saveField(b, field)),
+      removeField: (id, fieldId) => mutate(id, (b) => ops.removeField(b, fieldId)),
+      mirrorCard: (sourceBoardId, cardId, targetBoardId, columnId) => {
+        const source = get().boards.find((b) => b.id === sourceBoardId);
+        if (source) mutate(targetBoardId, (b) => ops.mirrorInto(b, columnId, source, cardId));
+      },
+      joinTeam: (id, member) =>
+        mutate(id, (b) => (b.mode === 'team' ? ops.upsertMember(b, member) : b)),
       toggleRule: (id, ruleId, enabled) =>
         mutate(id, (b) => ops.setRuleEnabled(b, ruleId, enabled)),
       runButton: (id, cardId, ruleId, patch) => {

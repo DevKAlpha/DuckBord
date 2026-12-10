@@ -108,6 +108,22 @@ export type ChecklistItem = z.infer<typeof ChecklistItemSchema>;
 export const ActorSchema = z.string().trim().max(30).nullable().default(null);
 export type Actor = z.infer<typeof ActorSchema>;
 
+/** How many people a team board remembers, and how many a card can be assigned to (story 39). */
+export const MEMBERS_SIZE = 100;
+export const ASSIGNEES_SIZE = 10;
+
+/**
+ * A person of a team board (story 39): whoever opened it at least once. The id
+ * is the one their browser keeps (identityController); name and color follow
+ * their latest choice.
+ */
+export const MemberSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(30),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+});
+export type Member = z.infer<typeof MemberSchema>;
+
 /** How many comments a card keeps (the oldest drop off first). */
 /** Reminder choices, in days before the due date (story 38). */
 export const REMINDER_DAYS = [0, 1, 2, 7] as const;
@@ -153,6 +169,41 @@ export const LabelSchema = z.object({
 });
 export type Label = z.infer<typeof LabelSchema>;
 
+/** How many custom fields a board has, and how many options a list field offers (story 42). */
+export const CUSTOM_FIELDS_SIZE = 20;
+export const FIELD_OPTIONS_SIZE = 20;
+
+/** The kinds of custom field: the same five Trello and GitHub Projects use. */
+export const FieldTypeSchema = z.enum(['checkbox', 'date', 'list', 'number', 'text']);
+export type FieldType = z.infer<typeof FieldTypeSchema>;
+
+/** One choice of a list field, colored with the label palette (it follows the theme). */
+export const FieldOptionSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(30),
+  color: LabelColorSchema,
+});
+export type FieldOption = z.infer<typeof FieldOptionSchema>;
+
+/** A field of the board's own (story 42): every card of the board has it. */
+export const CustomFieldSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(30),
+  type: FieldTypeSchema,
+  /** List fields only. */
+  options: z.array(FieldOptionSchema).max(FIELD_OPTIONS_SIZE).default([]),
+  /** Shown as a chip on the card when it has a value (otherwise only in the detail). */
+  showOnCard: z.boolean().default(true),
+});
+export type CustomField = z.infer<typeof CustomFieldSchema>;
+
+/**
+ * A card's value for a custom field: true/false (checkbox), a number, a
+ * YYYY-MM-DD day (date), a FieldOption.id (list) or text.
+ */
+export const FieldValueSchema = z.union([z.boolean(), z.number(), z.string().max(300)]);
+export type FieldValue = z.infer<typeof FieldValueSchema>;
+
 export const CardSchema = z.object({
   id: z.string().min(1),
   title: z.string().trim().min(1).max(CARD_TITLE_MAX),
@@ -195,6 +246,18 @@ export const CardSchema = z.object({
   number: z.number().int().positive().nullable().default(null),
   /** Iteration the card is planned for, e.g. "Sprint 1" (GitHub Projects "Iteration"). */
   sprint: z.string().trim().max(30).nullable().default(null),
+  /** People of a team board doing the card (Member.id), story 39. Always empty on other boards. */
+  assignees: z.array(z.string()).max(ASSIGNEES_SIZE).default([]),
+  /** Values of the board's custom fields (CustomField.id → value), story 42. Empty: not set. */
+  fieldValues: z.record(z.string(), FieldValueSchema).default({}),
+  /**
+   * A mirror (story 41): the original card it shows in this board, which may
+   * live in another. Null: a card of its own. See mirror.ts.
+   */
+  mirror: z
+    .object({ boardId: z.string().min(1), cardId: z.string().min(1) })
+    .nullable()
+    .default(null),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -332,6 +395,10 @@ export const BoardSchema = z.object({
   trash: z.array(TrashEntrySchema).max(TRASH_SIZE).default([]),
   /** No-code automations (story 36). Not on boards linked to GitHub. */
   rules: z.array(RuleSchema).max(RULES_SIZE).default([]),
+  /** Team boards: the people who opened it (story 39), so cards can be assigned to them. */
+  members: z.array(MemberSchema).max(MEMBERS_SIZE).default([]),
+  /** Custom fields (story 42). Not on boards linked to GitHub: their Project has its own. */
+  fields: z.array(CustomFieldSchema).max(CUSTOM_FIELDS_SIZE).default([]),
   columns: z.array(ColumnSchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

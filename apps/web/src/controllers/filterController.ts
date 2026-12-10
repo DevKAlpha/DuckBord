@@ -6,7 +6,7 @@
  * `cardMatches` is pure so the board and the calendar filter the same way.
  */
 import { create } from 'zustand';
-import type { Card, CardType, Label, Priority } from '@devbord/shared';
+import type { Card, CardType, CustomField, Label, Priority } from '@devbord/shared';
 
 /** Due date window: overdue, the next 7 days, or no date at all. */
 export type DueFilter = 'any' | 'overdue' | 'week' | 'none';
@@ -17,6 +17,8 @@ export interface CardFilter {
   types: CardType[];
   priorities: Priority[];
   due: DueFilter;
+  /** Team boards: only the cards assigned to this person (story 39). */
+  mine: boolean;
   /** Hide the columns with no matching card (otherwise they are dimmed). */
   hideEmpty: boolean;
 }
@@ -27,6 +29,7 @@ export const EMPTY_FILTER: CardFilter = {
   types: [],
   priorities: [],
   due: 'any',
+  mine: false,
   hideEmpty: false,
 };
 
@@ -36,11 +39,16 @@ export const isFilterActive = (f: CardFilter): boolean =>
   f.labelIds.length > 0 ||
   f.types.length > 0 ||
   f.priorities.length > 0 ||
-  f.due !== 'any';
+  f.due !== 'any' ||
+  f.mine;
 
 /** How many filter options are on, for the "Filtros (n)" button (text not included). */
 export const filterCount = (f: CardFilter): number =>
-  f.labelIds.length + f.types.length + f.priorities.length + (f.due === 'any' ? 0 : 1);
+  f.labelIds.length +
+  f.types.length +
+  f.priorities.length +
+  (f.due === 'any' ? 0 : 1) +
+  (f.mine ? 1 : 0);
 
 /** Lower case and without accents, so "beca" finds "Beca" and "accion" finds "acción". */
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -53,7 +61,16 @@ const ymd = (d: Date) =>
  * Whether a card passes the filter. Inside one group any option is enough
  * (label A or B); every group used must pass (label A and overdue).
  */
-export function cardMatches(card: Card, f: CardFilter, labels: Label[], today = new Date()) {
+export function cardMatches(
+  card: Card,
+  f: CardFilter,
+  labels: Label[],
+  today = new Date(),
+  /** This person (Member.id), for "assigned to me". */
+  me?: string,
+  /** The board's custom fields: text values and list options are searched too (story 42). */
+  fields: readonly CustomField[] = [],
+) {
   const words = fold(f.text).split(/\s+/).filter(Boolean);
   if (words.length) {
     const names = labels.filter((l) => card.labelIds.includes(l.id)).map((l) => l.name);
@@ -64,12 +81,18 @@ export function cardMatches(card: Card, f: CardFilter, labels: Label[], today = 
         card.number !== null ? `#${card.number}` : '',
         ...names,
         ...card.checklist.map((i) => i.text),
+        ...fields.map((field) => {
+          const value = card.fieldValues[field.id];
+          if (field.type === 'list') return field.options.find((o) => o.id === value)?.name ?? '';
+          return field.type === 'text' && typeof value === 'string' ? value : '';
+        }),
       ].join('\n'),
     );
     if (!words.every((w) => haystack.includes(w))) return false;
   }
   if (f.labelIds.length && !f.labelIds.some((id) => card.labelIds.includes(id))) return false;
   if (f.types.length && !f.types.includes(card.type)) return false;
+  if (f.mine && !(me && card.assignees.includes(me))) return false;
   if (f.priorities.length && (!card.priority || !f.priorities.includes(card.priority))) {
     return false;
   }

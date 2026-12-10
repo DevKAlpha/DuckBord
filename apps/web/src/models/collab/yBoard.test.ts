@@ -12,6 +12,7 @@ import {
   trashCard,
   createRule,
   saveRule,
+  upsertMember,
 } from '@devbord/shared';
 import { readBoard, writeBoard } from './yBoard';
 
@@ -72,6 +73,26 @@ describe('yBoard', () => {
     expect(readBoard(b)!.trash.map((e) => e.card.id)).toEqual([one]);
   });
 
+  it('keeps both people when two open the board at once, and syncs who a card is assigned to', () => {
+    const { board, a, b, sync } = twoPeers();
+    const ana = { id: 'ana', name: 'Ana', color: '#5e5ce6' };
+    const beto = { id: 'beto', name: 'Beto', color: '#ff6b3d' };
+    // Both join before hearing from each other: neither knows the other yet.
+    writeBoard(a, upsertMember(readBoard(a)!, ana));
+    writeBoard(b, upsertMember(readBoard(b)!, beto));
+    sync();
+    expect(readBoard(a)!.members.map((m) => m.name)).toEqual(['Ana', 'Beto']);
+    expect(readBoard(b)).toEqual(readBoard(a));
+    // A board without Beto (Ana's stale copy) never removes him.
+    writeBoard(a, { ...readBoard(a)!, members: [ana] });
+    sync();
+    expect(readBoard(b)!.members).toHaveLength(2);
+
+    const one = board.columns[0]!.cards[0]!.id;
+    writeBoard(a, updateCard(readBoard(a)!, one, { assignees: ['ana'] }));
+    sync();
+    expect(readBoard(b)!.columns[0]!.cards[0]!.assignees).toEqual(['ana']);
+  });
   it('syncs the automations', () => {
     const { board, a, b, sync } = twoPeers();
     const rule = createRule({ type: 'entered', columnId: board.columns[1]!.id }, [

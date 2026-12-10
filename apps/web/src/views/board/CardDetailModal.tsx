@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import {
+  ASSIGNEES_SIZE,
   CARD_TITLE_MAX,
   REMINDER_DAYS,
   CardTypeSchema,
   GITHUB_TITLE_MAX,
   PrioritySchema,
   STORY_POINTS,
+  cleanFieldValues,
   StoryPointsSchema,
   type Board,
   type Card,
@@ -15,6 +17,8 @@ import {
   type Label,
   type ProfileFeatures,
   type Rule,
+  type Member,
+  type CustomField,
 } from '@devbord/shared';
 import {
   Badge,
@@ -31,6 +35,9 @@ import {
 import { CARD_TYPE_META, PRIORITY_META } from './cardMeta';
 import { CardChecklist } from './CardChecklist';
 import { CardActivity } from './CardActivity';
+import { Avatar } from '../team/TeamBar';
+import { CardFields } from './fields/CardFields';
+import { MirrorSection } from './MirrorSection';
 import { SystemNotices } from '../components/ReminderToasts';
 import { CardCalendar } from '../connections/CardCalendar';
 import { CardLinks } from '../connections/CardLinks';
@@ -61,6 +68,16 @@ export interface CardDetailModalProps {
   buttons?: Rule[];
   /** Saves the draft and runs a card button on the card. */
   onButton?: (cardId: string, ruleId: string, patch: CardPatch) => void;
+  /** Team boards: the people a card can be assigned to (story 39). Absent elsewhere. */
+  members?: Member[];
+  /** This person (Member.id), for "Asignarme". */
+  me?: string;
+  /** The board's custom fields (story 42). Absent on boards linked to GitHub. */
+  customFields?: CustomField[];
+  /** Opens the board's fields panel. */
+  onManageFields?: () => void;
+  /** The board's id where cards can be mirrored (story 41): personal boards only. */
+  mirrorBoardId?: string;
 }
 
 /**
@@ -92,6 +109,11 @@ function CardForm({
   onRemoveComment,
   buttons = [],
   onButton,
+  members,
+  me,
+  customFields,
+  onManageFields,
+  mirrorBoardId,
 }: Omit<CardDetailModalProps, 'card'> & { card: Card }) {
   const t = useT();
   const link = board?.github ?? null;
@@ -110,9 +132,13 @@ function CardForm({
     checklist: card.checklist,
     startDate: card.startDate,
     reminder: card.reminder,
+    assignees: card.assignees,
+    fieldValues: card.fieldValues,
   });
   const set = (patch: CardPatch) => setDraft((d) => ({ ...d, ...patch }));
   const labelIds = draft.labelIds ?? [];
+  const assignees = draft.assignees ?? [];
+  const fieldValues = draft.fieldValues ?? {};
   // Dates are YYYY-MM-DD, so comparing the strings compares the days.
   const startAfterDue = Boolean(
     draft.startDate && draft.dueDate && draft.startDate > draft.dueDate,
@@ -123,6 +149,8 @@ function CardForm({
     ...draft,
     title: draft.title!.trim(),
     checklist: cleanChecklist(draft.checklist ?? []),
+    // Only values of fields that exist and fit them (a field may have changed meanwhile).
+    fieldValues: customFields ? cleanFieldValues(customFields, fieldValues) : card.fieldValues,
   });
 
   return (
@@ -191,6 +219,57 @@ function CardForm({
               );
             })}
           </div>
+        </fieldset>
+      )}
+
+      {/* Team boards (story 39): who does it. Everyone who opened the board is listed. */}
+      {members && (
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1.5 flex w-full items-center justify-between text-xs font-semibold tracking-wide text-muted uppercase">
+            {t('cardDetail.people')}
+            {me && members.some((m) => m.id === me) && !assignees.includes(me) && (
+              <button
+                type="button"
+                className="text-xs font-medium tracking-normal text-accent normal-case hover:underline"
+                onClick={() => set({ assignees: [...assignees, me] })}
+              >
+                {t('cardDetail.assignMe')}
+              </button>
+            )}
+          </legend>
+          {members.length === 0 ? (
+            <p className="text-sm text-muted">{t('cardDetail.noMembers')}</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {members.map((m) => {
+                const active = assignees.includes(m.id);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={!active && assignees.length >= ASSIGNEES_SIZE}
+                    onClick={() =>
+                      set({
+                        assignees: active
+                          ? assignees.filter((id) => id !== m.id)
+                          : [...assignees, m.id],
+                      })
+                    }
+                    className={cx(
+                      'inline-flex items-center gap-1.5 rounded-lg border py-0.5 pr-2 pl-0.5 text-sm transition-opacity',
+                      active
+                        ? 'border-accent bg-accent-soft'
+                        : 'border-line-soft opacity-60 hover:opacity-100',
+                    )}
+                  >
+                    <Avatar name={m.name} color={m.color} small />
+                    {m.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </fieldset>
       )}
 
@@ -340,6 +419,22 @@ function CardForm({
         </p>
       )}
 
+      {/* The board's own fields (story 42); none on boards linked to GitHub. */}
+      {customFields && onManageFields && (
+        <CardFields
+          cardId={card.id}
+          fields={customFields}
+          values={fieldValues}
+          onManage={onManageFields}
+          onChange={(fieldId, value) => {
+            const next = { ...fieldValues };
+            if (value === null) delete next[fieldId];
+            else next[fieldId] = value;
+            set({ fieldValues: next });
+          }}
+        />
+      )}
+
       {draft.dueDate && (
         <CardCalendar
           cardId={card.id}
@@ -354,6 +449,8 @@ function CardForm({
       {board?.github && <GithubCardPanel board={board} card={card} />}
 
       <CardLinks links={draft.links ?? []} onChange={(links) => set({ links })} />
+
+      {mirrorBoardId && <MirrorSection boardId={mirrorBoardId} card={card} />}
 
       {buttons.length > 0 && onButton && (
         <section aria-labelledby={`buttons-${card.id}`} className="flex flex-col gap-1.5">

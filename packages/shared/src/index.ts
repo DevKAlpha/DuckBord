@@ -4,4 +4,6 @@ export * from './github';
 export * from './profiles';
 export * from './board-ops';
 export * from './automation';
+export * from './fields';
+export * from './mirror';
 export type * from './desktop';

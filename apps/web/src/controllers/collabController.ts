@@ -85,7 +85,7 @@ export const useCollab = create<CollabState>((set, get) => {
     get().close();
     const mine = ++generation;
 
-    const [{ collabTransport, docStore, readBoard, writeBoard }, Y] = await loadCollab();
+    const [{ collabTransport, docStore, membersOf, readBoard, writeBoard }, Y] = await loadCollab();
     const stored = await docStore.get(boardId);
     if (mine !== generation) return; // closed or replaced while loading
     const doc = new Y.Doc();
@@ -103,6 +103,7 @@ export const useCollab = create<CollabState>((set, get) => {
     const boardRoot = doc.getMap('board') as unknown as Parameters<
       Y.Transaction['changed']['has']
     >[0];
+    const membersRoot = membersOf(doc) as unknown as typeof boardRoot;
     const onDocUpdate = (update: Uint8Array, origin: unknown, _doc: Y.Doc, tr: Y.Transaction) => {
       if (origin !== 'remote' && origin !== 'load') channel.sendUpdate(update);
       clearTimeout(saveTimer);
@@ -111,7 +112,10 @@ export const useCollab = create<CollabState>((set, get) => {
         SAVE_DEBOUNCE_MS,
       );
       // Whiteboard-only updates leave the board untouched: skip the re-read.
-      const touchesBoard = tr.changed.has(boardRoot) || tr.changedParentTypes.has(boardRoot);
+      const touchesBoard =
+        tr.changed.has(boardRoot) ||
+        tr.changedParentTypes.has(boardRoot) ||
+        tr.changed.has(membersRoot);
       if (origin === 'remote' && touchesBoard) {
         const board = readBoard(doc);
         if (board) {

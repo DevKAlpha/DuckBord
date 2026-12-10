@@ -12,12 +12,25 @@ const STATUS_TEXT = {
   alone: 'team.alone',
 } as const;
 
-/** Pixel avatar: the person's initial on their cursor color. */
-export function Avatar({ name, color, title }: { name: string; color: string; title?: string }) {
+/** Pixel avatar: the person's initial on their cursor color. `small` fits a card's meta row. */
+export function Avatar({
+  name,
+  color,
+  title,
+  small = false,
+}: {
+  name: string;
+  color: string;
+  title?: string;
+  small?: boolean;
+}) {
   return (
     <span
       title={title ?? name}
-      className="grid size-7 place-items-center rounded-md border-2 border-surface font-pixel text-xs font-bold text-white shadow-card"
+      className={cx(
+        'grid shrink-0 place-items-center rounded-md border-surface font-pixel font-bold text-white',
+        small ? 'size-5 border text-[10px]' : 'size-7 border-2 text-xs shadow-card',
+      )}
       style={{ background: color }}
     >
       {(name.trim()[0] ?? '?').toUpperCase()}
