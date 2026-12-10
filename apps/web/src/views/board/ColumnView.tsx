@@ -9,6 +9,7 @@ import {
   type Column,
   type Label,
   type Member,
+  type CustomField,
   type LabelColor,
   type ProfileFeatures,
 } from '@devbord/shared';
@@ -35,6 +36,8 @@ export interface ColumnViewProps {
   labels: Label[];
   /** Team boards: the people, for the avatars of assigned cards (story 39). */
   members?: Member[];
+  /** The board's custom fields, for the chips on the cards (story 42). */
+  fields?: CustomField[];
   features: ProfileFeatures;
   onRename: (columnId: string, title: string) => void;
   onRemove: (columnId: string) => void;
@@ -121,6 +124,7 @@ export const ColumnView = memo(function ColumnView({
   column,
   labels,
   members,
+  fields,
   features,
   onRename,
   onRemove,
@@ -349,6 +353,7 @@ export const ColumnView = memo(function ColumnView({
                 card={card}
                 labels={labels}
                 members={members}
+                fields={fields}
                 features={features}
                 onOpen={onOpenCard}
                 onSelect={onSelectCard}

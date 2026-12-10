@@ -14,6 +14,7 @@ import type {
   BoardSkin,
   Card,
   CardPatch,
+  CustomField,
   GithubOp,
   LabelColor,
   NewBoardInput,
@@ -73,6 +74,7 @@ const TRACKED_FIELDS = [
   'links',
   'checklist',
   'assignees',
+  'fieldValues',
 ] as const;
 
 /** The tracked fields that `patch` really changes (the form saves every field). */
@@ -181,6 +183,9 @@ export interface BoardState {
   removeRule: (boardId: string, ruleId: string) => void;
   /** Team boards: adds this person to the members, or updates their name and color (story 39). */
   joinTeam: (boardId: string, member: Member) => void;
+  /** Adds or changes a custom field (story 42). Not on boards linked to GitHub. */
+  saveField: (boardId: string, field: CustomField) => void;
+  removeField: (boardId: string, fieldId: string) => void;
   toggleRule: (boardId: string, ruleId: string, enabled: boolean) => void;
   /** A card button: saves the detail's edits (`patch`), then runs the rule on the card. */
   runButton: (boardId: string, cardId: string, ruleId: string, patch?: CardPatch) => void;
@@ -408,6 +413,8 @@ export function createBoardController(repo: BoardRepository) {
 
       saveRule: (id, rule) => !linked(id) && mutate(id, (b) => ops.saveRule(b, rule)),
       removeRule: (id, ruleId) => mutate(id, (b) => ops.removeRule(b, ruleId)),
+      saveField: (id, field) => !linked(id) && mutate(id, (b) => ops.saveField(b, field)),
+      removeField: (id, fieldId) => mutate(id, (b) => ops.removeField(b, fieldId)),
       joinTeam: (id, member) =>
         mutate(id, (b) => (b.mode === 'team' ? ops.upsertMember(b, member) : b)),
       toggleRule: (id, ruleId, enabled) =>

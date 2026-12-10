@@ -6,10 +6,19 @@ import {
   type Card,
   type Label,
   type Member,
+  type CustomField,
   type ProfileFeatures,
 } from '@devbord/shared';
 import { Badge, PixelIcon, animateFlash, cx } from '../../design';
-import { CARD_TYPE_META, PRIORITY_META, SHIFT, describeDates, previewText } from './cardMeta';
+import {
+  CARD_TYPE_META,
+  PRIORITY_META,
+  SHIFT,
+  describeDates,
+  previewText,
+  shortDay,
+} from './cardMeta';
+import { fieldChips } from './fields/fieldsText';
 import type { CardMood } from './cardMood';
 import { MoodDecor } from './MoodDecor';
 import { ChecklistBar } from './CardChecklist';
@@ -35,6 +44,8 @@ export interface CardViewProps {
   mood?: CardMood;
   /** Team boards: the people, to show who the card is assigned to (story 39). */
   members?: Member[];
+  /** The board's custom fields: the ones marked "show on the card" with a value become chips (story 42). */
+  fields?: CustomField[];
   /** Text version of the mood, for the tooltip and screen readers. */
   moodLabel?: string | null;
 }
@@ -54,6 +65,7 @@ export const CardFace = memo(function CardFace({
   overlay,
   mood = null,
   members,
+  fields,
 }: Omit<CardViewProps, 'onOpen' | 'onSelect' | 'moodLabel'>) {
   const t = useT();
   const cardLabels = labels.filter((l) => card.labelIds.includes(l.id));
@@ -70,6 +82,7 @@ export const CardFace = memo(function CardFace({
   const assigned = members
     ? card.assignees.flatMap((id) => members.filter((m) => m.id === id))
     : [];
+  const chips = fields?.length ? fieldChips(card, fields, t, shortDay) : [];
   const showMeta =
     showType ||
     showPriority ||
@@ -79,6 +92,7 @@ export const CardFace = memo(function CardFace({
     showChecklist ||
     showComments ||
     assigned.length > 0 ||
+    chips.length > 0 ||
     due;
   // GitHub-style issue reference ("#12") for technical boards.
   const showRef = features.devVocabulary && card.number !== null;
@@ -152,6 +166,21 @@ export const CardFace = memo(function CardFace({
               <PixelIcon name="iteration" size={10} />
               {card.sprint}
             </span>
+          )}
+          {/* Custom fields (story 42): list options keep their color, the rest are quiet. */}
+          {chips.map((chip) =>
+            chip.color ? (
+              <Badge key={chip.id} color={chip.color}>
+                {chip.text}
+              </Badge>
+            ) : (
+              <span
+                key={chip.id}
+                className="inline-flex h-5 max-w-40 items-center truncate rounded-full border border-line px-1.5 text-[11px] text-muted"
+              >
+                {chip.text}
+              </span>
+            ),
           )}
           {showLinks && (
             <span
@@ -236,6 +265,7 @@ export const CardView = memo(function CardView({
   mood = null,
   moodLabel = null,
   members,
+  fields,
 }: CardViewProps) {
   const selected = useIsSelected(card.id);
   const t = useT();
@@ -291,7 +321,14 @@ export const CardView = memo(function CardView({
       >
         {/* While lifted, the slot shows an empty "drop here" shape of the same size. */}
         <div ref={faceRef} className={cx(isDragging && 'invisible')}>
-          <CardFace card={card} labels={labels} features={features} mood={mood} members={members} />
+          <CardFace
+            card={card}
+            labels={labels}
+            features={features}
+            mood={mood}
+            members={members}
+            fields={fields}
+          />
         </div>
         {isDragging && <div aria-hidden className="kb-card-gap" />}
       </div>

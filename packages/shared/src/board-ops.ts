@@ -94,6 +94,7 @@ export function createBoard(input: NewBoardInput): Board {
     trash: [],
     rules: [],
     members: [],
+    fields: [],
     columns: (input.columnTitles ?? []).map((title, i) => ({
       id: newId(),
       title,
@@ -116,6 +117,7 @@ export function createCard(title: string, patch: CardPatch = {}): Card {
     startDate: null,
     reminder: null,
     assignees: [],
+    fieldValues: {},
     type: 'task',
     priority: null,
     storyPoints: null,

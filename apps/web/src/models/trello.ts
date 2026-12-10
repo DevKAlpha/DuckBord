@@ -12,8 +12,12 @@ import {
   CARD_LINKS_SIZE,
   CARD_TITLE_MAX,
   CHECKLIST_SIZE,
+  CUSTOM_FIELDS_SIZE,
+  FIELD_OPTIONS_SIZE,
+  FieldTypeSchema,
   REMINDER_DAYS,
   addCard,
+  cleanFieldValues,
   createBoard,
   createCard,
   newId,
@@ -22,6 +26,8 @@ import {
   type Board,
   type CardLink,
   type ChecklistItem,
+  type CustomField,
+  type FieldType,
   type Label,
   type LabelColor,
   type Priority,
@@ -123,6 +129,49 @@ export function fromTrello(data: Obj, profile: Profile): Board {
     ]),
   );
 
+  // Trello's other custom fields become the board's own (story 42): the same
+  // five types. Lists keep their options and colors; a list with none is left out.
+  const optionIds = new Map<string, string>();
+  const extraFields = fields
+    .filter(
+      (f) =>
+        f !== pointsField &&
+        f !== priorityField &&
+        str(f.name) &&
+        FieldTypeSchema.safeParse(f.type).success,
+    )
+    .map((raw) => {
+      const type = raw.type as FieldType;
+      const options =
+        type === 'list'
+          ? objects(raw.options)
+              .sort(byPos)
+              .slice(0, FIELD_OPTIONS_SIZE)
+              .flatMap((o) => {
+                const name = clip(str(isObj(o.value) ? o.value.text : ''), 30).trim();
+                if (!name) return [];
+                const id = newId();
+                optionIds.set(str(o.id), id);
+                return [{ id, name, color: colorOf(o.color) }];
+              })
+          : [];
+      const field: CustomField = {
+        id: newId(),
+        name: clip(str(raw.name), 30).trim(),
+        type,
+        options,
+        // Trello's "show on the front of the card".
+        showOnCard:
+          isObj(raw.display) && typeof raw.display.cardFront === 'boolean'
+            ? raw.display.cardFront
+            : true,
+      };
+      return { raw, field };
+    })
+    .filter(({ field }) => field.type !== 'list' || field.options.length > 0)
+    .slice(0, CUSTOM_FIELDS_SIZE);
+  const customFields = extraFields.map((e) => e.field);
+
   // Labels: one per name (Trello allows repeats), unnamed ones take their color's name.
   const labels: Label[] = [];
   const labelIds = new Map<string, string>();
@@ -148,7 +197,7 @@ export function fromTrello(data: Obj, profile: Profile): Board {
     columnTitles: lists.map((l) => clip(str(l.name), 60).trim() || t('file.untitled')),
     wipLimits: lists.map(softLimit),
   });
-  board = { ...board, labels };
+  board = { ...board, labels, fields: customFields };
   const columnOf = new Map(lists.map((l, i) => [str(l.id), board.columns[i]!.id]));
 
   // Checklists by card, in order.
@@ -168,6 +217,27 @@ export function fromTrello(data: Obj, profile: Profile): Board {
       field && fieldItems.find((i) => i.idCustomField === field.id);
     const points = fieldItem(pointsField);
     const priority = fieldItem(priorityField);
+    // Trello keeps a value as text ("true", "3", an ISO time) or as a list option id.
+    const fieldValues = cleanFieldValues(
+      customFields,
+      Object.fromEntries(
+        extraFields.map(({ raw: f, field }) => {
+          const item = fieldItem(f);
+          const v = item && isObj(item.value) ? item.value : {};
+          const value =
+            field.type === 'checkbox'
+              ? v.checked === 'true' || v.checked === true
+              : field.type === 'number'
+                ? num(v.number)
+                : field.type === 'date'
+                  ? localDate(v.date)
+                  : field.type === 'text'
+                    ? clip(str(v.text), 300)
+                    : optionIds.get(str(item?.idValue));
+          return [field.id, value];
+        }),
+      ),
+    );
 
     // Several Trello checklists become one list: each item says which one it came from.
     const groups = checklists.get(str(raw.id)) ?? [];
@@ -218,6 +288,7 @@ export function fromTrello(data: Obj, profile: Profile): Board {
       priority: priority ? (priorityByOption.get(str(priority.idValue)) ?? null) : null,
       checklist: items.slice(0, CHECKLIST_SIZE),
       links,
+      fieldValues,
       // Trello's own card number ("#12" in its URLs), so references keep working.
       number: idShort !== null && Number.isInteger(idShort) && idShort > 0 ? idShort : null,
     });

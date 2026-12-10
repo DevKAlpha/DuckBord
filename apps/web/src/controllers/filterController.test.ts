@@ -61,6 +61,29 @@ describe('cardMatches', () => {
     expect(filterCount(filter({ mine: true }))).toBe(1);
     expect(isFilterActive(filter({ mine: true }))).toBe(true);
   });
+
+  it('searches custom field texts and list options (story 42)', () => {
+    const risk = {
+      id: 'risk',
+      name: 'Riesgo',
+      type: 'list' as const,
+      options: [{ id: 'hi', name: 'Alto', color: 'red' as const }],
+      showOnCard: true,
+    };
+    const client = {
+      id: 'c',
+      name: 'Cliente',
+      type: 'text' as const,
+      options: [],
+      showOnCard: true,
+    };
+    const card = createCard('x', { fieldValues: { risk: 'hi', c: 'ACME Corp' } });
+    const find = (text: string) =>
+      cardMatches(card, filter({ text }), labels, today, undefined, [risk, client]);
+    expect(find('alto')).toBe(true);
+    expect(find('acme')).toBe(true);
+    expect(find('bajo')).toBe(false);
+  });
   it('tells when a filter is on and how many options it uses', () => {
     expect(isFilterActive(EMPTY_FILTER)).toBe(false);
     expect(isFilterActive(filter({ hideEmpty: true }))).toBe(false);

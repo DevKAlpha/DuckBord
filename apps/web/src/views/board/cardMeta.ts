@@ -26,6 +26,10 @@ const dayOf = (iso: string) => {
  * "Desde 8 dic" with only a start, or the due date alone. Only the due date
  * makes a card overdue. Null when the card has no dates.
  */
+/** A YYYY-MM-DD day as "9 dic", in the current language. */
+export const shortDay = (iso: string) =>
+  dateFormat({ day: 'numeric', month: 'short' }).format(dayOf(iso));
+
 export function describeDates(
   card: Pick<Card, 'startDate' | 'dueDate'>,
   today = new Date(),

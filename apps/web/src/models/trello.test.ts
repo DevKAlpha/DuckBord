@@ -32,6 +32,19 @@ const sample = () => ({
         { id: 'o2', value: { text: 'Baja' } },
       ],
     },
+    {
+      id: 'cf3',
+      name: 'Riesgo',
+      type: 'list',
+      display: { cardFront: true },
+      options: [
+        { id: 'r1', value: { text: 'Alto' }, color: 'red', pos: 1 },
+        { id: 'r2', value: { text: 'Bajo' }, color: 'lime', pos: 2 },
+      ],
+    },
+    { id: 'cf4', name: 'Revisado', type: 'checkbox', display: { cardFront: false } },
+    { id: 'cf5', name: 'Cliente', type: 'text' },
+    { id: 'cf6', name: 'Entrega', type: 'date' },
   ],
   cards: [
     {
@@ -49,6 +62,10 @@ const sample = () => ({
       customFieldItems: [
         { idCustomField: 'cf1', value: { number: '4' } },
         { idCustomField: 'cf2', idValue: 'o1' },
+        { idCustomField: 'cf3', idValue: 'r1' },
+        { idCustomField: 'cf4', value: { checked: 'true' } },
+        { idCustomField: 'cf5', value: { text: 'ACME' } },
+        { idCustomField: 'cf6', value: { date: '2026-12-20T12:00:00.000Z' } },
       ],
       attachments: [
         { name: 'Spec', url: 'https://docs.google.com/document/d/1' },
@@ -136,6 +153,28 @@ describe('Trello import', () => {
     const plain = sample();
     plain.customFields = [];
     expect(parseBoardFile(JSON.stringify(plain), 'simple').profile).toBe('simple');
+  });
+
+  it('brings the other custom fields as the board fields, with their values (story 42)', () => {
+    const board = importSample();
+    expect(board.fields.map((f) => [f.name, f.type, f.showOnCard])).toEqual([
+      ['Riesgo', 'list', true],
+      ['Revisado', 'checkbox', false],
+      ['Cliente', 'text', true],
+      ['Entrega', 'date', true],
+    ]);
+    const [risk, checked, client, delivery] = board.fields;
+    expect(risk!.options.map((o) => [o.name, o.color])).toEqual([
+      ['Alto', 'red'],
+      ['Bajo', 'green'],
+    ]);
+    const login = board.columns[1]!.cards[1]!;
+    expect(login.fieldValues).toEqual({
+      [risk!.id]: risk!.options[0]!.id,
+      [checked!.id]: true,
+      [client!.id]: 'ACME',
+      [delivery!.id]: '2026-12-20',
+    });
   });
 
   it('keeps a long title whole in the description', () => {
