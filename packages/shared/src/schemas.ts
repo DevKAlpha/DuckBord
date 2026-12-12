@@ -370,10 +370,18 @@ export const BoardSchema = z.object({
   mode: BoardModeSchema.default('personal'),
   skin: BoardSkinSchema.default('default'),
   /**
-   * Team boards only: secret shared through the invite link. It names and
-   * encrypts the real-time room, so only people with the link can join.
+   * Team boards only: the editors' secret, shared through the invite link.
+   * The room key and the signing key derive from it (models/collab/teamKeys),
+   * so only people with a link can join and only editors can change the
+   * board. Kept on this device, never inside the shared document.
    */
   shareKey: z.string().min(16).nullable().default(null),
+  /**
+   * Observer copy of a team board (story 43): the read-only key from a "watch"
+   * link, kept only on this device. Editors leave it null (they derive it from
+   * `shareKey`). See `isObserver`.
+   */
+  viewKey: z.string().min(16).nullable().default(null),
   /** Template the board was created from, kept for analytics / "reset to template". */
   templateId: z.string().nullable().default(null),
   labels: z.array(LabelSchema).default([]),

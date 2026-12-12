@@ -485,6 +485,19 @@ const ICONS = {
     [10, 9, 3, 2],
     [6, 11, 4, 2],
   ],
+  /** Watching without editing: read-only team boards (story 43). */
+  eye: [
+    [5, 3, 6, 2],
+    [3, 5, 2, 2],
+    [11, 5, 2, 2],
+    [1, 7, 2, 2],
+    [13, 7, 2, 2],
+    [3, 9, 2, 2],
+    [11, 9, 2, 2],
+    [5, 11, 6, 2],
+    [7, 6, 2, 4],
+    [6, 7, 4, 2],
+  ],
 } satisfies Record<string, readonly Rect[]>;
 
 export type IconName = keyof typeof ICONS;

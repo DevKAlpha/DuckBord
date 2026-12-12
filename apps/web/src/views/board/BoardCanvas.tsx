@@ -148,6 +148,8 @@ const flipNode = (id: string) => document.querySelector(`[data-flip-id="${CSS.es
 /** The pixel cursor shows the grabbing hand and the destination column during drags. */
 const cursor = () => useCursorController.getState();
 const selection = () => useSelection.getState();
+/** Stable "do nothing" for memoized columns of a watched board. */
+const NOOP = () => {};
 
 /** Where a lasso can start: empty board or column background, never on a card or control. */
 const NOT_LASSO =
@@ -158,7 +160,16 @@ const LASSO_SLOP = 4;
 const intersects = (a: DOMRect, b: { left: number; top: number; right: number; bottom: number }) =>
   a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
-export function BoardCanvas({ board, team = false }: { board: Board; team?: boolean }) {
+/** `readOnly`: a watched team board (story 43), shown without anything that edits it. */
+export function BoardCanvas({
+  board,
+  team = false,
+  readOnly = false,
+}: {
+  board: Board;
+  team?: boolean;
+  readOnly?: boolean;
+}) {
   const t = useT();
   const [draft, setDraft] = useState<Board | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -212,6 +223,8 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
   const view = draft ?? board;
   const features = PROFILE_FEATURES[board.profile];
 
+  // A watched board (story 43) has no sensors: nothing can be picked up.
+  const noSensors = useSensors();
   const sensors = useSensors(
     // Small distance so a click still opens the card.
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -489,7 +502,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
   return (
     <>
       <DndContext
-        sensors={sensors}
+        sensors={readOnly ? noSensors : sensors}
         collisionDetection={collisionDetection}
         onDragStart={onDragStart}
         onDragOver={onDragOver}
@@ -505,7 +518,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
           ref={scrollRef}
           className="relative flex h-full snap-x snap-mandatory items-start gap-4 overflow-x-auto px-4 pt-2 pb-6 sm:snap-none"
           // Team boards share the pointer position (content coordinates, scroll included).
-          onPointerDown={onLassoDown}
+          onPointerDown={readOnly ? undefined : onLassoDown}
           onPointerUp={onLassoUp}
           onPointerCancel={onLassoUp}
           onPointerMove={(e) => {
@@ -559,7 +572,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                 onRemove={onRemove}
                 onAddCard={onAddCard}
                 onOpenCard={setOpenCardId}
-                onSelectCard={onSelectCard}
+                onSelectCard={readOnly ? NOOP : onSelectCard}
                 onWipLimit={onWipLimit}
                 onColor={onColor}
                 onFold={onFold}
@@ -569,32 +582,35 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                 anyFolded={anyFolded}
                 onDescribe={onDescribe}
                 locked={Boolean(board.github)}
+                readOnly={readOnly}
               />
             ))}
           </SortableContext>
 
-          <div className="w-[min(300px,85vw)] shrink-0 snap-start">
-            {board.github ? (
-              // Columns are the Project's Status options, edited on GitHub.
-              <a
-                href={board.github.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block rounded-xl border border-dashed border-line p-3 text-sm text-muted hover:text-ink"
-              >
-                {t('canvas.githubColumns')}
-              </a>
-            ) : (
-              <Composer
-                triggerLabel={t('canvas.addColumn')}
-                placeholder={t('column.name')}
-                submitLabel={t('canvas.createColumn')}
-                // Same limit as renaming a column (ColumnSchema.title).
-                maxLength={60}
-                onSubmit={(title) => ctrl().addColumn(board.id, title)}
-              />
-            )}
-          </div>
+          {!readOnly && (
+            <div className="w-[min(300px,85vw)] shrink-0 snap-start">
+              {board.github ? (
+                // Columns are the Project's Status options, edited on GitHub.
+                <a
+                  href={board.github.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block rounded-xl border border-dashed border-line p-3 text-sm text-muted hover:text-ink"
+                >
+                  {t('canvas.githubColumns')}
+                </a>
+              ) : (
+                <Composer
+                  triggerLabel={t('canvas.addColumn')}
+                  placeholder={t('column.name')}
+                  submitLabel={t('canvas.createColumn')}
+                  // Same limit as renaming a column (ColumnSchema.title).
+                  maxLength={60}
+                  onSubmit={(title) => ctrl().addColumn(board.id, title)}
+                />
+              )}
+            </div>
+          )}
         </div>
 
         <DragOverlay modifiers={[holdByCorner]} dropAnimation={isMotionLite() ? null : DROP}>
@@ -654,7 +670,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
         {inboxOpen && createPortal(<InboxPanel draggable />, document.body)}
       </DndContext>
 
-      <SelectionBar board={board} />
+      {!readOnly && <SelectionBar board={board} />}
       <CardDetailModal
         card={openCard?.card ?? null}
         columnTitle={openCard?.column.title}
@@ -672,6 +688,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
         onManageFields={board.github ? undefined : () => useFieldsPanel.getState().open(board.id)}
         mirrorBoardId={canMirror(board) ? board.id : undefined}
         onButton={(cardId, ruleId, patch) => ctrl().runButton(board.id, cardId, ruleId, patch)}
+        readOnly={readOnly}
         onClose={() => setOpenCardId(null)}
         onSave={(cardId, patch) => ctrl().updateCard(board.id, cardId, patch)}
         onDelete={(cardId) =>

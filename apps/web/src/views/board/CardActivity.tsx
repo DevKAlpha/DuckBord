@@ -36,8 +36,9 @@ export interface CardActivityProps {
   /** The board's columns: the card's own one, and names for the moves. */
   columns: Column[];
   team: boolean;
-  onComment: (text: string) => void;
-  onRemoveComment: (commentId: string) => void;
+  /** Missing on a watched board (story 43): no comment box, no removing. */
+  onComment?: (text: string) => void;
+  onRemoveComment?: (commentId: string) => void;
 }
 
 export function CardActivity({
@@ -74,7 +75,7 @@ export function CardActivity({
   };
 
   const send = () => {
-    if (!text.trim()) return;
+    if (!text.trim() || !onComment) return;
     onComment(text);
     setText('');
   };
@@ -96,29 +97,31 @@ export function CardActivity({
         </Button>
       </header>
 
-      <div className="flex flex-col gap-2">
-        <Textarea
-          aria-label={t('comments.placeholder')}
-          placeholder={t('comments.placeholder')}
-          rows={2}
-          maxLength={2_000}
-          className="min-h-16"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-              e.preventDefault();
-              send();
-            }
-          }}
-        />
-        <div className="flex items-center gap-2">
-          <Button size="sm" variant="primary" disabled={!text.trim()} onClick={send}>
-            {t('comments.send')}
-          </Button>
-          <span className="text-xs text-faint">{t('comments.hint')}</span>
+      {onComment && (
+        <div className="flex flex-col gap-2">
+          <Textarea
+            aria-label={t('comments.placeholder')}
+            placeholder={t('comments.placeholder')}
+            rows={2}
+            maxLength={2_000}
+            className="min-h-16"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                send();
+              }
+            }}
+          />
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="primary" disabled={!text.trim()} onClick={send}>
+              {t('comments.send')}
+            </Button>
+            <span className="text-xs text-faint">{t('comments.hint')}</span>
+          </div>
         </div>
-      </div>
+      )}
 
       {shown.length === 0 ? (
         <p className="text-sm text-muted">{t('activity.empty')}</p>
@@ -135,16 +138,18 @@ export function CardActivity({
                   <strong className="text-ink">{who(item.comment.by) ?? t('activity.you')}</strong>
                   <span className="text-faint">{when(item.comment.at)}</span>
                   <span className="flex-1" />
-                  <IconButton
-                    icon="trash"
-                    label={t('comments.remove')}
-                    onClick={() =>
-                      void confirm(t('comments.removeConfirm'), {
-                        confirmLabel: t('common.delete'),
-                        danger: true,
-                      }).then((ok) => ok && onRemoveComment(item.comment.id))
-                    }
-                  />
+                  {onRemoveComment && (
+                    <IconButton
+                      icon="trash"
+                      label={t('comments.remove')}
+                      onClick={() =>
+                        void confirm(t('comments.removeConfirm'), {
+                          confirmLabel: t('common.delete'),
+                          danger: true,
+                        }).then((ok) => ok && onRemoveComment(item.comment.id))
+                      }
+                    />
+                  )}
                 </div>
                 <p className="text-sm break-words whitespace-pre-wrap">{item.comment.text}</p>
               </li>

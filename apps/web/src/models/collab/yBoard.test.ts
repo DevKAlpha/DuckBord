@@ -14,7 +14,7 @@ import {
   saveRule,
   upsertMember,
 } from '@devbord/shared';
-import { readBoard, writeBoard } from './yBoard';
+import { forgetSecrets, readBoard, writeBoard } from './yBoard';
 
 const seedBoard = () => {
   let board = createBoard({
@@ -47,7 +47,8 @@ describe('yBoard', () => {
     const board = seedBoard();
     const doc = new Y.Doc();
     writeBoard(doc, board);
-    expect(readBoard(doc)).toEqual(board);
+    // All but the editors' secret, which stays on each device (story 43).
+    expect(readBoard(doc)).toEqual({ ...board, shareKey: null });
   });
 
   it('returns null for an empty document (teammate not synced yet)', () => {
@@ -142,5 +143,21 @@ describe('yBoard', () => {
     const card = board.columns[0]!.cards[0]!;
     writeBoard(a, removeCard(readBoard(a)!, card.id));
     expect(readBoard(a)!.columns[0]!.cards).toHaveLength(1);
+  });
+
+  it('never puts the editors secret in the document (story 43)', () => {
+    const doc = new Y.Doc();
+    const board = seedBoard();
+    writeBoard(doc, board);
+    expect(doc.getMap('board').has('shareKey')).toBe(false);
+    expect(readBoard(doc)!.shareKey).toBeNull();
+
+    // A document written by an older version still holds it: it is removed,
+    // and what goes to the room no longer carries it.
+    doc.getMap('board').set('shareKey', board.shareKey);
+    forgetSecrets(doc);
+    expect(doc.getMap('board').has('shareKey')).toBe(false);
+    const sent = new TextDecoder().decode(Y.encodeStateAsUpdate(doc));
+    expect(sent).not.toContain(board.shareKey!);
   });
 });

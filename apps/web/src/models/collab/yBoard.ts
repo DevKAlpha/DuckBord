@@ -17,6 +17,10 @@
  * its own, so two people opening the board at once both join: a map created
  * inside "board" by both would keep only one of them. Never deleted from.
  *
+ * Never in the document: the editors' secret (`shareKey`, story 43). Everyone
+ * in the room gets the document, observers too, so the secret stays on each
+ * device; `forgetSecrets` removes it from documents written before.
+ *
  * The app keeps using its pure board operations. `writeBoard` reconciles the
  * document to the new board with a minimal diff, so the rest of the code does
  * not know Yjs exists.
@@ -30,7 +34,6 @@ const META_KEYS = [
   'profile',
   'mode',
   'skin',
-  'shareKey',
   'templateId',
   'cardTemplate',
   'nextNumber',
@@ -191,4 +194,14 @@ export function readBoard(doc: Y.Doc): Board | null {
   };
   const parsed = BoardSchema.safeParse(raw);
   return parsed.success ? parsed.data : null;
+}
+
+/**
+ * Removes what must never travel to the room (story 43): the editors' secret,
+ * which older versions kept among the board's values. Deleted map values are
+ * garbage collected, so the state sent to peers no longer holds it.
+ */
+export function forgetSecrets(doc: Y.Doc, origin: unknown = 'load') {
+  const root = rootOf(doc);
+  if (root.has('shareKey')) doc.transact(() => root.delete('shareKey'), origin);
 }

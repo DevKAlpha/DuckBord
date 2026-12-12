@@ -123,6 +123,12 @@ export interface BoardState {
    * layer): inserts or replaces it and persists it locally.
    */
   receiveBoard: (board: Board) => void;
+  /**
+   * This device's access to a team board (story 43): a new secret after the
+   * links are regenerated, an edit link opened by an observer, or a new watch
+   * link. Outside the edit path on purpose: an observer may become an editor.
+   */
+  setTeamKeys: (boardId: string, keys: { shareKey: string | null; viewKey: string | null }) => void;
   /** Adds an already-built board (e.g. one created from a template). */
   addBoard: (board: Board) => Promise<Board>;
   deleteBoard: (boardId: string) => Promise<void>;
@@ -227,8 +233,9 @@ export function createBoardController(repo: BoardRepository) {
       toGithub?: (next: Board) => GithubOp[],
     ) => {
       const current = get().boards.find((b) => b.id === boardId);
-      // Archived boards are read-only: every edit stops here.
-      if (!current || current.archivedAt) return;
+      // Archived boards are read-only, and so are watched team boards (story 43):
+      // every edit stops here.
+      if (!current || current.archivedAt || ops.isObserver(current)) return;
       const next = op(current);
       if (next === current) return; // no-op operations return the same reference
       set({ boards: get().boards.map((b) => (b.id === boardId ? next : b)) });
@@ -294,6 +301,15 @@ export function createBoardController(repo: BoardRepository) {
             : [board, ...get().boards],
         });
         void persist(board);
+      },
+
+      setTeamKeys: (boardId, keys) => {
+        const local = get().boards.find((b) => b.id === boardId);
+        if (!local || local.mode !== 'team' || local.archivedAt) return;
+        if (local.shareKey === keys.shareKey && local.viewKey === keys.viewKey) return;
+        const next = { ...local, ...keys };
+        set({ boards: get().boards.map((b) => (b.id === boardId ? next : b)) });
+        void persist(next);
       },
 
       deleteBoard: async (boardId) => {

@@ -167,6 +167,13 @@ export const en: Messages = {
   'team.copied': 'Link copied!',
   'team.invite': 'Invite',
   'team.inviteLink': 'Invite link',
+  'team.inviteEdit': 'Copy link to edit',
+  'team.inviteWatch': 'Copy link to watch',
+  'team.rotate': 'Regenerate links…',
+  'team.rotateConfirm':
+    'Whoever has the current links, to edit or to watch, will no longer connect. Then send the new ones to whoever stays on the team.',
+  'team.viewer': '{name} (watching)',
+  'board.readOnly': 'Read only',
 
   // --- errors ------------------------------------------------------------------------------
   'errors.boardLimit':

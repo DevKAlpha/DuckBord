@@ -38,6 +38,12 @@ describe('boardFile', () => {
 
 describe('boardFile with team boards', () => {
   it('never exports the invite secret and gives imports a new room', () => {
+    const watched = {
+      ...createBoard({ name: 'W', profile: 'simple', mode: 'team' }),
+      shareKey: null,
+      viewKey: 'v'.repeat(43),
+    };
+    expect(serializeBoard(watched)).not.toContain(watched.viewKey);
     const team = createBoard({ name: 'Equipo', profile: 'simple', mode: 'team' });
     const text = serializeBoard(team);
     expect(text).not.toContain(team.shareKey!);
