@@ -395,6 +395,26 @@ export const ko: Messages = {
   'calendarView.newIn': '{date} 마감 새 카드, {column}에 추가:',
   'calendarView.moveHint': '끌어 놓거나 Alt+화살표로 날짜를 바꾸세요',
 
+  // --- Saved templates (story 45) --------------------------------------------------------
+  'templates.save': '템플릿으로 저장…',
+  'templates.saveTitle': '템플릿으로 저장',
+  'templates.intro':
+    '열, 라벨, 필드, 카드가 모델로 저장돼요. 날짜는 보드를 만드는 날을 기준으로 바뀌고, 하위 작업은 체크가 해제된 채로 시작해요.',
+  'templates.name': '이름',
+  'templates.description': '설명 (선택)',
+  'templates.summary': '열 {columns}개 · 카드 {cards}개',
+  'templates.tooMany': '처음 {n}개 카드만 저장돼요.',
+  'templates.saveButton': '템플릿 저장',
+  'templates.saved': '저장했어요. 보드를 만들 때 «내 템플릿»에 보여요.',
+  'templates.undo': '실행 취소',
+  'templates.done': '완료',
+  'templates.full': '템플릿이 이미 {n}개 있어요. 보드를 만들 때 하나를 삭제하세요.',
+  'templates.noSpace': '이 기기에 템플릿을 저장할 공간이 없어요.',
+  'newBoard.mine': '내 템플릿',
+  'newBoard.removeTemplate': '템플릿 삭제',
+  'newBoard.removeTemplateConfirm':
+    '«{name}» 템플릿을 삭제할까요? 이 템플릿으로 만든 보드는 바뀌지 않아요.',
+
   // --- Mirror cards (story 41) -----------------------------------------------------------
   'mirror.title': '미러',
   'mirror.of': '{source}의 미러',

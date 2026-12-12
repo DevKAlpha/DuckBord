@@ -56,16 +56,30 @@ export function buildBoardFromTemplate(
     cardTemplate: template.cardTemplate ?? null,
   });
 
+  // Saved templates (story 45) also bring column colors and custom fields.
+  board = {
+    ...board,
+    fields: template.fields ?? [],
+    columns: board.columns.map((c, i) => ({ ...c, color: template.columnColors?.[i] ?? null })),
+  };
+
   const labelId = new Map(board.labels.map((l) => [l.name, l.id]));
   for (const seed of template.cards) {
     const column = board.columns[seed.column];
     if (!column) continue;
     const labelIds = (seed.labels ?? []).flatMap((name) => labelId.get(name) ?? []);
     const dueDate = seed.dueInDays === undefined ? seed.patch?.dueDate : inDays(seed.dueInDays);
+    const startDate =
+      seed.startInDays === undefined ? seed.patch?.startDate : inDays(seed.startInDays);
     board = addNewCard(
       board,
       column.id,
-      createCard(seed.title, { ...seed.patch, labelIds, ...(dueDate ? { dueDate } : {}) }),
+      createCard(seed.title, {
+        ...seed.patch,
+        labelIds,
+        ...(dueDate ? { dueDate } : {}),
+        ...(startDate ? { startDate } : {}),
+      }),
     );
   }
   return board;
