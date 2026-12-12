@@ -53,6 +53,7 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   - campos "Story points" y "Priority" (con `snapPoints`/`priorityOf` de shared).
 
   La fecha de inicio y el recordatorio (`dueReminder`, al valor de `REMINDER_DAYS` más cercano) también se importan. Lo archivado, los miembros y los comentarios no. El tablero toma el perfil preferido, o técnico si trae puntos o prioridad.
+- **Guardar como plantilla** (historia 45): "Exportar → Guardar como plantilla…" (`views/board/SaveTemplateModal`, con "Deshacer" al guardar). `templates/fromBoard.ts` (puro, con tests) convierte el tablero en un `BoardTemplate`: columnas (WIP, descripción y color), etiquetas, campos, `cardTemplate` y hasta 100 tarjetas modelo, con las fechas relativas (`dueInDays`, `startInDays`) y las subtareas sin marcar. No guarda comentarios, actividad, personas, espejos ni automatizaciones. Se guardan en este dispositivo (`models/userTemplates`, `devbord:templates`, máx. 10) y salen en "Mis plantillas" de `NewBoardModal` (`controllers/templatesController`), con su perfil bloqueado y botón para eliminarlas.
 
 ### MVC en `apps/api/src`
 `routes → controllers → services → models`. La validación usa los schemas de `@devbord/shared`.

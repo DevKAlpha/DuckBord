@@ -12,7 +12,7 @@ import {
   type BoardSkin,
   type Profile,
 } from '@devbord/shared';
-import { cx } from '../../design';
+import { IconButton, cx } from '../../design';
 import { SKINS } from '../../controllers/themeController';
 import { useT } from '../../i18n';
 import type { BoardTemplate } from '../../templates';
@@ -162,25 +162,38 @@ export function TemplatePicker({
   templates,
   value,
   onChange,
+  onRemove,
 }: {
   templates: readonly BoardTemplate[];
   value: string;
   onChange: (id: string) => void;
+  /** Saved templates (story 45) can be deleted from here. */
+  onRemove?: (template: BoardTemplate) => void;
 }) {
   const t = useT();
   return (
     <div role="radiogroup" aria-label={t('pickers.template')} className="grid gap-3 sm:grid-cols-2">
       {templates.map((tpl) => (
-        <OptionCard
-          key={tpl.id}
-          name="template"
-          value={tpl.id}
-          checked={value === tpl.id}
-          onSelect={() => onChange(tpl.id)}
-          title={tpl.name}
-          description={tpl.description}
-          preview={<ColumnsPreview count={tpl.columns.length} />}
-        />
+        <div key={tpl.id} className="relative">
+          <OptionCard
+            name="template"
+            value={tpl.id}
+            checked={value === tpl.id}
+            onSelect={() => onChange(tpl.id)}
+            title={tpl.name}
+            description={tpl.description}
+            preview={<ColumnsPreview count={tpl.columns.length} />}
+          />
+          {onRemove && (
+            // Beside the card, not inside its label: a click here must not pick it.
+            <IconButton
+              icon="trash"
+              label={t('newBoard.removeTemplate')}
+              className="absolute top-2 right-2"
+              onClick={() => onRemove(tpl)}
+            />
+          )}
+        </div>
       ))}
     </div>
   );

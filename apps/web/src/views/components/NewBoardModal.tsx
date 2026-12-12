@@ -1,9 +1,15 @@
 import { useState } from 'react';
 import type { BoardMode, BoardSkin, Profile } from '@devbord/shared';
-import { Button, Field, Input, Modal } from '../../design';
+import { Button, Field, Input, Modal, confirm } from '../../design';
 import { useBoardController } from '../../controllers/boardController';
 import { usePreferences } from '../../controllers/preferencesController';
-import { buildBoardFromTemplate, getTemplate, templatesFor } from '../../templates';
+import { useTemplates } from '../../controllers/templatesController';
+import {
+  buildBoardFromTemplate,
+  getTemplate,
+  templatesFor,
+  type BoardTemplate,
+} from '../../templates';
 import { useT } from '../../i18n';
 import { ModePicker, ProfilePicker, SkinPicker, TemplatePicker } from './Pickers';
 
@@ -31,6 +37,8 @@ function NewBoardForm({ onClose, onCreated }: Omit<NewBoardModalProps, 'open'>) 
   const addBoard = useBoardController((s) => s.addBoard);
   const t = useT();
   const preferred = usePreferences((s) => s.profile);
+  // Saved templates (story 45): the person's own, shown first.
+  const mine = useTemplates((s) => s.templates);
   const [profile, setProfile] = useState<Profile>(preferred);
   const [templateId, setTemplateId] = useState(templatesFor(preferred)[0]!.id);
   const [name, setName] = useState('');
@@ -41,7 +49,7 @@ function NewBoardForm({ onClose, onCreated }: Omit<NewBoardModalProps, 'open'>) 
   // style picker too, so the form shows the board that will be created.
   const pickTemplate = (id: string) => {
     setTemplateId(id);
-    const picked = getTemplate(id);
+    const picked = mine.find((tpl) => tpl.id === id) ?? getTemplate(id);
     if (picked?.lockedProfile) setProfile(picked.profile);
   };
 
@@ -49,7 +57,16 @@ function NewBoardForm({ onClose, onCreated }: Omit<NewBoardModalProps, 'open'>) 
     setProfile(p);
     pickTemplate(templatesFor(p)[0]!.id);
   };
-  const template = getTemplate(templateId);
+  const template = mine.find((tpl) => tpl.id === templateId) ?? getTemplate(templateId);
+  const removeMine = (tpl: BoardTemplate) =>
+    void confirm(t('newBoard.removeTemplateConfirm', { name: tpl.name }), {
+      confirmLabel: t('common.delete'),
+      danger: true,
+    }).then((ok) => {
+      if (!ok) return;
+      useTemplates.getState().remove(tpl.id);
+      if (templateId === tpl.id) pickTemplate(templatesFor(profile)[0]!.id);
+    });
 
   return (
     <form
@@ -77,6 +94,19 @@ function NewBoardForm({ onClose, onCreated }: Omit<NewBoardModalProps, 'open'>) 
         {t('newBoard.style')}
       </h3>
       <ProfilePicker value={profile} onChange={changeProfile} />
+      {mine.length > 0 && (
+        <>
+          <h3 className="-mb-3 text-xs font-semibold tracking-wide text-muted uppercase">
+            {t('newBoard.mine')}
+          </h3>
+          <TemplatePicker
+            templates={mine}
+            value={templateId}
+            onChange={pickTemplate}
+            onRemove={removeMine}
+          />
+        </>
+      )}
       <h3 className="-mb-3 text-xs font-semibold tracking-wide text-muted uppercase">
         {t('newBoard.template')}
       </h3>

@@ -397,6 +397,26 @@ export const en: Messages = {
   'calendarView.newIn': 'New card due {date}, in {column}:',
   'calendarView.moveHint': 'Drag or use Alt+arrows to change the date',
 
+  // --- Saved templates (story 45) --------------------------------------------------------
+  'templates.save': 'Save as template…',
+  'templates.saveTitle': 'Save as template',
+  'templates.intro':
+    'Columns, labels, fields and cards are saved as a model. Dates stay relative to the day you create the board, and subtasks start unchecked.',
+  'templates.name': 'Name',
+  'templates.description': 'Description (optional)',
+  'templates.summary': '{columns} columns · {cards} cards',
+  'templates.tooMany': 'The first {n} cards are saved.',
+  'templates.saveButton': 'Save template',
+  'templates.saved': 'Saved. It shows under “My templates” when you create a board.',
+  'templates.undo': 'Undo',
+  'templates.done': 'Done',
+  'templates.full': 'You already have {n} templates. Delete one when creating a board.',
+  'templates.noSpace': 'There is no room left on this device to save the template.',
+  'newBoard.mine': 'My templates',
+  'newBoard.removeTemplate': 'Delete template',
+  'newBoard.removeTemplateConfirm':
+    'Delete the template “{name}”? Boards created from it do not change.',
+
   // --- Mirror cards (story 41) -----------------------------------------------------------
   'mirror.title': 'Mirror',
   'mirror.of': 'Mirror of {source}',

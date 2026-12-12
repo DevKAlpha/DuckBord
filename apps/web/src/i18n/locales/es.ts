@@ -402,6 +402,26 @@ export const es = {
   'calendarView.newIn': 'Nueva tarjeta para el {date}, en {column}:',
   'calendarView.moveHint': 'Arrastra o usa Alt+flechas para cambiar la fecha',
 
+  // --- Saved templates (story 45) --------------------------------------------------------
+  'templates.save': 'Guardar como plantilla…',
+  'templates.saveTitle': 'Guardar como plantilla',
+  'templates.intro':
+    'Se guardan las columnas, las etiquetas, los campos y las tarjetas como modelo. Las fechas quedan relativas al día en que crees el tablero, y las subtareas empiezan sin marcar.',
+  'templates.name': 'Nombre',
+  'templates.description': 'Descripción (opcional)',
+  'templates.summary': '{columns} columnas · {cards} tarjetas',
+  'templates.tooMany': 'Se guardan las primeras {n} tarjetas.',
+  'templates.saveButton': 'Guardar plantilla',
+  'templates.saved': 'Guardada. Aparece en «Mis plantillas» al crear un tablero.',
+  'templates.undo': 'Deshacer',
+  'templates.done': 'Listo',
+  'templates.full': 'Ya tienes {n} plantillas. Elimina una al crear un tablero.',
+  'templates.noSpace': 'No queda espacio en este dispositivo para guardar la plantilla.',
+  'newBoard.mine': 'Mis plantillas',
+  'newBoard.removeTemplate': 'Eliminar plantilla',
+  'newBoard.removeTemplateConfirm':
+    '¿Eliminar la plantilla «{name}»? Los tableros creados con ella no cambian.',
+
   // --- Mirror cards (story 41) -----------------------------------------------------------
   'mirror.title': 'Espejo',
   'mirror.of': 'Espejo de {source}',
