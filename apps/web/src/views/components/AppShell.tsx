@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
-import { IconButton } from '../../design';
+import { Button, IconButton, PixelIcon } from '../../design';
+import { useInbox } from '../../controllers/inboxController';
 import { useMotion } from '../../controllers/motionController';
 import { useSpelling } from '../../controllers/spellingController';
 import { useThemeController } from '../../controllers/themeController';
 import { useT } from '../../i18n';
+import { InboxPanel } from './InboxPanel';
 import { LanguageMenu } from './LanguageMenu';
 import { Logo } from './Logo';
 import { ReminderToasts } from './ReminderToasts';
@@ -67,11 +69,35 @@ function ThemeToggle() {
 }
 
 /**
+ * The inbox of loose ideas (story 44), on every page: the count says how many
+ * wait to be sorted into a board.
+ */
+function InboxButton() {
+  const count = useInbox((s) => s.ideas.length);
+  const open = useInbox((s) => s.open);
+  const t = useT();
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      aria-pressed={open}
+      aria-label={`${t('inbox.title')}: ${t.n('inbox.count', count)}`}
+      onClick={() => useInbox.getState().toggle()}
+    >
+      <PixelIcon name="inbox" />
+      <span className="tabular-nums">{count}</span>
+    </Button>
+  );
+}
+
+/**
  * Application frame: a slim translucent top bar (logo + appearance toggles)
  * above the page content. No sidebar on purpose: the board gets the full
  * width and nothing competes with it for attention.
  */
 export function AppShell({ children }: { children: ReactNode }) {
+  // A board canvas draws the inbox itself, inside its drag context (ideas drop on columns).
+  const inbox = useInbox((s) => s.open && !s.hosted);
   const t = useT();
   return (
     <div className="app-shell flex h-full flex-col bg-surface">
@@ -82,6 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Logo />
           </NavLink>
           <span className="flex-1" />
+          <InboxButton />
           <LanguageMenu />
           <SpellToggle />
           <MotionToggle />
@@ -90,6 +117,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
       <ReminderToasts />
+      {inbox && <InboxPanel />}
     </div>
   );
 }

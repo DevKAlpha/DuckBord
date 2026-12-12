@@ -397,6 +397,20 @@ export const en: Messages = {
   'calendarView.newIn': 'New card due {date}, in {column}:',
   'calendarView.moveHint': 'Drag or use Alt+arrows to change the date',
 
+  // --- Inbox (story 44) ------------------------------------------------------------------
+  'inbox.title': 'Inbox',
+  'inbox.count_one': '{n} idea',
+  'inbox.count_other': '{n} ideas',
+  'inbox.private': 'Only you see it, on this device.',
+  'inbox.placeholder': 'Jot down an idea and press Enter',
+  'inbox.empty': 'No loose ideas. Jot down whatever comes to mind and sort it later.',
+  'inbox.full': 'The inbox is full ({n} ideas). Move or delete some.',
+  'inbox.sendTo': 'Move to {board}…',
+  'inbox.remove': 'Delete idea',
+  'inbox.dragHint': 'Drag an idea onto a column of “{board}”, or pick the column.',
+  'inbox.pickHint': 'Pick the column of “{board}” for each idea.',
+  'inbox.noBoard': 'Open a board to move ideas into its columns.',
+
   // --- Saved templates (story 45) --------------------------------------------------------
   'templates.save': 'Save as template…',
   'templates.saveTitle': 'Save as template',
