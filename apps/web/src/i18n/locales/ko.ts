@@ -395,6 +395,20 @@ export const ko: Messages = {
   'calendarView.newIn': '{date} 마감 새 카드, {column}에 추가:',
   'calendarView.moveHint': '끌어 놓거나 Alt+화살표로 날짜를 바꾸세요',
 
+  // --- Inbox (story 44) ------------------------------------------------------------------
+  'inbox.title': '받은 아이디어함',
+  'inbox.count_one': '아이디어 {n}개',
+  'inbox.count_other': '아이디어 {n}개',
+  'inbox.private': '이 기기에서 나만 볼 수 있어요.',
+  'inbox.placeholder': '아이디어를 적고 Enter를 누르세요',
+  'inbox.empty': '정리할 아이디어가 없어요. 떠오르는 걸 적어 두고 나중에 정리하세요.',
+  'inbox.full': '아이디어함이 가득 찼어요 ({n}개). 몇 개를 옮기거나 지우세요.',
+  'inbox.sendTo': '{board}(으)로 옮기기…',
+  'inbox.remove': '아이디어 삭제',
+  'inbox.dragHint': '아이디어를 «{board}»의 열로 끌어다 놓거나 열을 고르세요.',
+  'inbox.pickHint': '아이디어마다 «{board}»의 열을 고르세요.',
+  'inbox.noBoard': '보드를 열면 아이디어를 열로 옮길 수 있어요.',
+
   // --- Saved templates (story 45) --------------------------------------------------------
   'templates.save': '템플릿으로 저장…',
   'templates.saveTitle': '템플릿으로 저장',

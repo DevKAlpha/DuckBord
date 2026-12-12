@@ -402,6 +402,20 @@ export const es = {
   'calendarView.newIn': 'Nueva tarjeta para el {date}, en {column}:',
   'calendarView.moveHint': 'Arrastra o usa Alt+flechas para cambiar la fecha',
 
+  // --- Inbox (story 44) ------------------------------------------------------------------
+  'inbox.title': 'Bandeja de entrada',
+  'inbox.count_one': '{n} idea',
+  'inbox.count_other': '{n} ideas',
+  'inbox.private': 'Solo la ves tú, en este dispositivo.',
+  'inbox.placeholder': 'Apunta una idea y pulsa Enter',
+  'inbox.empty': 'Sin ideas sueltas. Apunta lo que se te ocurra y ordénalo luego.',
+  'inbox.full': 'La bandeja está llena ({n} ideas). Lleva o borra alguna.',
+  'inbox.sendTo': 'Llevar a {board}…',
+  'inbox.remove': 'Borrar idea',
+  'inbox.dragHint': 'Arrastra una idea a una columna de «{board}», o elige la columna.',
+  'inbox.pickHint': 'Elige la columna de «{board}» a la que llevar cada idea.',
+  'inbox.noBoard': 'Abre un tablero para llevar las ideas a sus columnas.',
+
   // --- Saved templates (story 45) --------------------------------------------------------
   'templates.save': 'Guardar como plantilla…',
   'templates.saveTitle': 'Guardar como plantilla',

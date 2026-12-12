@@ -7,6 +7,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
   DndContext,
   DragOverlay,
@@ -35,6 +36,7 @@ import { getEventCoordinates } from '@dnd-kit/utilities';
 import {
   PROFILE_FEATURES,
   canMirror,
+  createCard,
   findCard,
   moveCard,
   type Board,
@@ -70,11 +72,14 @@ import { cardButtons } from './rules/describeRule';
 import { CardFace } from './CardView';
 import { ColumnView } from './ColumnView';
 import { mirrorSources } from './mirrorText';
+import { InboxPanel } from '../components/InboxPanel';
+import { useInbox, type Idea } from '../../controllers/inboxController';
 import { Composer } from './Composer';
 import { SelectionBar } from './SelectionBar';
 import { useT } from '../../i18n';
 
-type DragKind = 'card' | 'column';
+/** `idea`: a loose idea lifted from the inbox (story 44) onto a column. */
+type DragKind = 'card' | 'column' | 'idea';
 const kindOf = (data: { current?: Record<string, unknown> } | undefined): DragKind | undefined =>
   data?.current?.type as DragKind | undefined;
 
@@ -159,6 +164,14 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
   const [activeId, setActiveId] = useState<string | null>(null);
   /** Cards moved together with the dragged one (multi-select), in board order. */
   const [group, setGroup] = useState<string[] | null>(null);
+  /** The inbox idea being dragged onto a column (story 44). */
+  const [idea, setIdea] = useState<Idea | null>(null);
+  const inboxOpen = useInbox((s) => s.open);
+  // This canvas draws the inbox, inside its drag context, while it is on screen.
+  useEffect(() => {
+    useInbox.getState().setHosted(true);
+    return () => useInbox.getState().setHosted(false);
+  }, []);
   /** Lasso rectangle in board-content coordinates (scroll included). */
   const [lasso, setLasso] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const lassoStart = useRef<{ x: number; y: number; base: string[] } | null>(null);
@@ -220,6 +233,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
   const onDragStart = ({ active }: DragStartEvent) => {
     const id = String(active.id);
     setActiveId(id);
+    if (kindOf(active.data) === 'idea') setIdea(active.data.current?.idea as Idea);
     if (kindOf(active.data) === 'card') {
       const ids = selection().ids;
       if (ids.has(id) && ids.size > 1) {
@@ -245,6 +259,10 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
   };
 
   const onDragOver = ({ active, over }: DragOverEvent) => {
+    if (over && kindOf(active.data) === 'idea') {
+      cursor().drag(columnOf(board, String(over.id))?.title ?? null);
+      return;
+    }
     if (!over || kindOf(active.data) !== 'card') return;
     cursor().drag(columnOf(draft ?? board, String(over.id))?.title ?? null);
     setDraft((current) => {
@@ -263,6 +281,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
     setDraft(null);
     setActiveId(null);
     setGroup(null);
+    setIdea(null);
     cursor().endDrag();
   };
 
@@ -270,6 +289,17 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
     measure();
     const id = String(active.id);
     if (!over) return reset();
+
+    // An inbox idea becomes a card where it is dropped: before the card under
+    // it, or last in the column.
+    if (kindOf(active.data) === 'idea') {
+      const to = columnOf(board, String(over.id));
+      if (to && idea) {
+        const at = to.cards.findIndex((c) => c.id === over.id);
+        useInbox.getState().send(idea.id, board.id, to.id, at === -1 ? undefined : at);
+      }
+      return reset();
+    }
 
     if (kindOf(active.data) === 'column') {
       const toIndex = board.columns.findIndex((c) => c.id === over.id);
@@ -315,6 +345,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
   };
 
   const activeCard = activeId ? findCard(view, activeId)?.card : undefined;
+  const ideaCard = useMemo(() => (idea ? createCard(idea.text) : null), [idea]);
   const openCard = openCardId ? findCard(board, openCardId) : null;
   // Search and filters (story 31): which cards of each column show. The drag
   // logic keeps working on the whole board, so moving a card while filtering
@@ -604,7 +635,23 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
               </div>
             </div>
           )}
+          {ideaCard && (
+            // An inbox idea travels as the card it is about to become.
+            <div
+              className="drag-jitter relative"
+              style={{
+                ['--grip-x' as string]: `${GRIP.x}px`,
+                ['--grip-y' as string]: `${GRIP.y}px`,
+              }}
+            >
+              <div className="kb-card-lifted relative w-72">
+                <CardFace card={ideaCard} labels={[]} features={features} overlay />
+              </div>
+            </div>
+          )}
         </DragOverlay>
+        {/* The inbox (story 44): in this drag context, so ideas drop onto columns. */}
+        {inboxOpen && createPortal(<InboxPanel draggable />, document.body)}
       </DndContext>
 
       <SelectionBar board={board} />

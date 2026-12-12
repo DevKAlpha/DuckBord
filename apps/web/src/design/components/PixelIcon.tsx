@@ -473,6 +473,18 @@ const ICONS = {
     [7, 13, 8, 2],
     [13, 7, 2, 6],
   ],
+  /** A tray with an arrow dropping in: the inbox of loose ideas (story 44). */
+  inbox: [
+    [7, 1, 2, 5],
+    [5, 4, 2, 2],
+    [9, 4, 2, 2],
+    [1, 7, 2, 6],
+    [13, 7, 2, 6],
+    [1, 13, 14, 2],
+    [3, 9, 3, 2],
+    [10, 9, 3, 2],
+    [6, 11, 4, 2],
+  ],
 } satisfies Record<string, readonly Rect[]>;
 
 export type IconName = keyof typeof ICONS;

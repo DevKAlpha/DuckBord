@@ -22,6 +22,7 @@ import { InlineEdit } from '../board/InlineEdit';
 import { AppShell } from '../components/AppShell';
 import { BoardSwitcher } from '../components/BoardSwitcher';
 import { useCollab } from '../../controllers/collabController';
+import { useInbox } from '../../controllers/inboxController';
 import { useIdentity } from '../../controllers/identityController';
 import { useSketch } from '../../controllers/sketchController';
 import { useThemeController } from '../../controllers/themeController';
@@ -105,6 +106,12 @@ export function BoardPage() {
   useEffect(() => () => useThemeController.getState().setSkin('default'), []);
 
   const t = useT();
+
+  // The inbox (story 44) offers this board's columns while it is on screen.
+  useEffect(() => {
+    useInbox.getState().setBoard(boardId ?? null);
+    return () => useInbox.getState().setBoard(null);
+  }, [boardId]);
 
   // Leaving the board (or switching to another) closes its whiteboard.
   useEffect(() => () => useSketch.getState().hide(), [boardId]);

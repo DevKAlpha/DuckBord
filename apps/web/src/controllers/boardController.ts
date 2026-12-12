@@ -146,12 +146,15 @@ export interface BoardState {
   /** Tints a column with a label color (null: plain). */
   setColumnColor: (boardId: string, columnId: string, color: LabelColor | null) => void;
 
-  /** `extra.dueDate`: the calendar creates cards on a day (not offered on linked boards). */
+  /**
+   * `extra.dueDate`: the calendar creates cards on a day (not offered on linked boards).
+   * `extra.index`: where in the column (the inbox drops ideas there, story 44); default last.
+   */
   addCard: (
     boardId: string,
     columnId: string,
     title: string,
-    extra?: Pick<CardPatch, 'dueDate' | 'reminder'>,
+    extra?: Pick<CardPatch, 'dueDate' | 'reminder'> & { index?: number },
   ) => void;
   updateCard: (boardId: string, cardId: string, patch: CardPatch) => void;
   /** Sends the card to the board's trash (deletes it for good on linked boards). */
@@ -329,14 +332,16 @@ export function createBoardController(repo: BoardRepository) {
       setColumnColor: (id, columnId, color) =>
         mutate(id, (b) => ops.setColumnColor(b, columnId, color)),
 
-      addCard: (id, columnId, title, extra = {}) =>
+      addCard: (id, columnId, title, { index, ...extra } = {}) =>
         title.trim() &&
         mutate(
           id,
           (b) => {
             // New cards start from the board template (e.g. the Scrum user story).
             const card = ops.createCard(title, { description: b.cardTemplate ?? '', ...extra });
-            const created = ops.recordActivity(ops.addNewCard(b, columnId, card), [card.id], {
+            // GitHub places new items last, so a linked board does too.
+            const placed = ops.addNewCard(b, columnId, card, b.github ? undefined : index);
+            const created = ops.recordActivity(placed, [card.id], {
               kind: 'created',
               at: card.createdAt,
               by: actor(b),
