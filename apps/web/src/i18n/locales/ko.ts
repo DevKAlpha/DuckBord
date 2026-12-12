@@ -168,6 +168,13 @@ export const ko: Messages = {
   'team.copied': '링크를 복사했어요!',
   'team.invite': '초대',
   'team.inviteLink': '초대 링크',
+  'team.inviteEdit': '편집 링크 복사',
+  'team.inviteWatch': '보기 전용 링크 복사',
+  'team.rotate': '링크 새로 만들기…',
+  'team.rotateConfirm':
+    '지금 링크(편집·보기)를 가진 사람은 더 이상 연결되지 않아요. 그다음 팀에 남을 사람에게 새 링크를 보내세요.',
+  'team.viewer': '{name} (보는 중)',
+  'board.readOnly': '읽기 전용',
 
   // --- errors ------------------------------------------------------------------------------
   'errors.boardLimit':

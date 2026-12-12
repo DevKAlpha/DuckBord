@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
+import { isObserver } from '@devbord/shared';
 import { Button, IconButton, PixelIcon, confirm, cx } from '../../design';
 import { useBoard, useBoardController } from '../../controllers/boardController';
 import { removeBoard } from '../../controllers/boardLifecycle';
@@ -50,6 +51,8 @@ export function BoardPage() {
   // Kanban or calendar (story 34): a way of looking, not saved with the board.
   const [view, setView] = useState<'board' | 'calendar'>('board');
   const team = board?.mode === 'team';
+  // Opened with a read-only link (story 43): the board is shown, nothing is edited.
+  const watching = Boolean(board && isObserver(board));
   const sketchOpen = useSketch((s) => s.open && s.boardId === boardId);
 
   // Team boards go live while they are on screen; leaving the page disconnects.
@@ -61,14 +64,15 @@ export function BoardPage() {
   }, [team, boardId]);
 
   // Team boards remember who opened them (story 39), so cards can be assigned
-  // to people who are not online right now. Renaming updates the entry.
+  // to people who are not online right now. Renaming updates the entry. Observers
+  // only watch: they are not people of the board.
   const me = useIdentity();
   useEffect(() => {
-    if (!team || !boardId || !me.name.trim()) return;
+    if (!team || watching || !boardId || !me.name.trim()) return;
     useBoardController
       .getState()
       .joinTeam(boardId, { id: me.id, name: me.name.trim(), color: me.color });
-  }, [team, boardId, me.id, me.name, me.color]);
+  }, [team, watching, boardId, me.id, me.name, me.color]);
 
   // Boards linked to a GitHub Project stay in sync while they are on screen.
   const linked = Boolean(board?.github);
@@ -150,36 +154,51 @@ export function BoardPage() {
             </div>
           </div>
           <div className="flex min-w-0 items-center gap-2">
-            <InlineEdit
-              value={board.name}
-              label={t('board.name')}
-              onSave={(name) => renameBoard(board.id, name)}
-              className="min-w-0 truncate font-pixel text-2xl"
-            />
+            {watching ? (
+              <h1 className="min-w-0 truncate font-pixel text-2xl">{board.name}</h1>
+            ) : (
+              <InlineEdit
+                value={board.name}
+                label={t('board.name')}
+                onSave={(name) => renameBoard(board.id, name)}
+                className="min-w-0 truncate font-pixel text-2xl"
+              />
+            )}
             <span className="shrink-0 rounded-full bg-surface-3 px-2 py-0.5 text-xs text-muted tabular-nums">
               {cardCount}
             </span>
             {board.github && <GithubBadge link={board.github} />}
+            {watching && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-3 px-2 py-0.5 text-xs text-muted">
+                <PixelIcon name="eye" size={12} />
+                {t('board.readOnly')}
+              </span>
+            )}
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <FilterBar board={board} />
           {team && <TeamBar board={board} />}
-          <Button size="sm" onClick={() => useSketch.getState().show(board.id, team)}>
-            <PixelIcon name="sketch" />
-            {t('board.sketch')}
-          </Button>
+          {/* An observer only looks (story 43): what would change the board is left out. */}
+          {!watching && (
+            <Button size="sm" onClick={() => useSketch.getState().show(board.id, team)}>
+              <PixelIcon name="sketch" />
+              {t('board.sketch')}
+            </Button>
+          )}
           <Button size="sm" onClick={() => setJourney(true)}>
             <PixelIcon name="route" />
             {t('board.journey')}
           </Button>
-          <Button size="sm" onClick={() => setConnections(true)}>
-            <PixelIcon name="plug" />
-            {t('board.connections')}
-          </Button>
+          {!watching && (
+            <Button size="sm" onClick={() => setConnections(true)}>
+              <PixelIcon name="plug" />
+              {t('board.connections')}
+            </Button>
+          )}
           {/* Linked boards follow GitHub's own workflows, not DuckBord automations. */}
-          {!board.github && (
+          {!board.github && !watching && (
             <Button size="sm" onClick={() => useRulesPanel.getState().open(board.id)}>
               <PixelIcon name="robot" />
               {t('rules.button')}
@@ -187,33 +206,35 @@ export function BoardPage() {
           )}
           <ExportMenu board={board} />
           {/* Linked boards get their cards from GitHub, not from other boards. */}
-          {!board.github && (
+          {!board.github && !watching && (
             <Button size="sm" onClick={() => setImporting(true)}>
               <PixelIcon name="import" />
               {t('board.importCards')}
             </Button>
           )}
           {/* Deleted cards wait here (linked boards delete on GitHub, with no trash). */}
-          {!board.github && board.trash.length > 0 && (
+          {!board.github && !watching && board.trash.length > 0 && (
             <Button size="sm" onClick={() => setTrash(true)}>
               <PixelIcon name="trash" />
               {t('trash.button', { n: board.trash.length })}
             </Button>
           )}
-          <IconButton
-            icon="archive"
-            label={t('board.archive')}
-            onClick={async () => {
-              const ok = await confirm(
-                t('board.archiveConfirm', { name: board.name }) +
-                  (team ? t('board.archiveTeam') : board.github ? t('board.archiveGithub') : ''),
-                { confirmLabel: t('common.archive') },
-              );
-              if (!ok) return;
-              if (archiveBoard(board.id)) navigate('/', { replace: true });
-              else setArchiveFull(true);
-            }}
-          />
+          {!watching && (
+            <IconButton
+              icon="archive"
+              label={t('board.archive')}
+              onClick={async () => {
+                const ok = await confirm(
+                  t('board.archiveConfirm', { name: board.name }) +
+                    (team ? t('board.archiveTeam') : board.github ? t('board.archiveGithub') : ''),
+                  { confirmLabel: t('common.archive') },
+                );
+                if (!ok) return;
+                if (archiveBoard(board.id)) navigate('/', { replace: true });
+                else setArchiveFull(true);
+              }}
+            />
+          )}
           <IconButton
             icon="trash"
             label={t('board.delete')}
@@ -237,9 +258,9 @@ export function BoardPage() {
       <main key={board.id} className="mx-auto min-h-0 w-full max-w-[1600px] flex-1 animate-page-in">
         {/* key: switching boards starts with a clean canvas (no open card or drag state). */}
         {view === 'calendar' ? (
-          <CalendarView key={board.id} board={board} team={team} />
+          <CalendarView key={board.id} board={board} team={team} readOnly={watching} />
         ) : (
-          <BoardCanvas key={board.id} board={board} team={team} />
+          <BoardCanvas key={board.id} board={board} team={team} readOnly={watching} />
         )}
       </main>
       {team && <NamePrompt />}

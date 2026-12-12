@@ -251,7 +251,16 @@ function DayCell({
   );
 }
 
-export function CalendarView({ board, team = false }: { board: Board; team?: boolean }) {
+/** `readOnly`: a watched team board (story 43): no moving, no creating, no editing. */
+export function CalendarView({
+  board,
+  team = false,
+  readOnly = false,
+}: {
+  board: Board;
+  team?: boolean;
+  readOnly?: boolean;
+}) {
   const t = useT();
   const now = useNow();
   const today = toDay(new Date(now));
@@ -268,9 +277,9 @@ export function CalendarView({ board, team = false }: { board: Board; team?: boo
   const link = board.github;
   // Linked boards keep dates only if the Project has a date field, and their
   // new cards are GitHub issues (created from the board view).
-  const canDate = !link || link.fields.dueDate;
+  const canDate = !readOnly && (!link || link.fields.dueDate);
   const firstColumn = board.columns[0];
-  const canCreate = !link && Boolean(firstColumn);
+  const canCreate = !readOnly && !link && Boolean(firstColumn);
   const weekStart = weekStartFor(t.locale);
   const days = mode === 'month' ? monthDays(anchor, weekStart) : weekDays(anchor, weekStart);
   const filter = useBoardFilter(board.id);
@@ -500,6 +509,7 @@ export function CalendarView({ board, team = false }: { board: Board; team?: boo
         board={board.github ? board : undefined}
         columns={board.columns}
         team={team}
+        readOnly={readOnly}
         onClose={() => setOpenCardId(null)}
         onSave={(cardId, patch) => ctrl().updateCard(board.id, cardId, patch)}
         onDelete={(cardId) => ctrl().removeCard(board.id, cardId)}

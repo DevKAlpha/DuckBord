@@ -15,7 +15,7 @@
  */
 import type * as Y from 'yjs';
 import { create } from 'zustand';
-import type { Board } from '@devbord/shared';
+import { newShareKey, type Board } from '@devbord/shared';
 import type { CollabChannel, Presence } from '../models/collab';
 import { useBoardController } from './boardController';
 import { useIdentity } from './identityController';
@@ -25,6 +25,8 @@ import { t } from '../i18n';
 const loadCollab = () => Promise.all([import('../models/collab'), import('yjs')]);
 
 export type CollabStatus = 'idle' | 'connecting' | 'online' | 'alone';
+/** How this device enters a team board's room (story 43): editor or observer. */
+export type TeamAccess = { shareKey: string } | { viewKey: string };
 
 interface CollabState {
   boardId: string | null;
@@ -38,8 +40,13 @@ interface CollabState {
   doc: Y.Doc | null;
   /** Starts syncing a team board (seeded from the local copy if this browser has no history yet). */
   open: (board: Board) => Promise<void>;
-  /** Joins a team board from an invite link; the board arrives from a teammate. */
-  join: (boardId: string, shareKey: string) => Promise<void>;
+  /** Joins a team board from an edit or watch link; the board arrives from a teammate. */
+  join: (boardId: string, access: TeamAccess) => Promise<void>;
+  /**
+   * New links for the open team board (story 43): leaves the room, makes a new
+   * secret and joins the new room. Whoever had the old links is left out.
+   */
+  rotate: (boardId: string) => Promise<void>;
   close: () => void;
   /** Leaves and deletes this browser's copy of a team board's history (on board delete). */
   forget: (boardId: string) => Promise<void>;
@@ -60,6 +67,8 @@ interface Session {
   boardId: string;
   doc: Y.Doc;
   channel: CollabChannel;
+  /** Watching only (story 43): no change of ours goes to the doc or the room. */
+  observer: boolean;
   /** Last board read from the doc: the store echo of it must not be written back. */
   lastFromDoc: Board | null;
   cleanups: Array<() => void>;
@@ -72,7 +81,8 @@ let generation = 0;
 export const useCollab = create<CollabState>((set, get) => {
   const me = (): Presence => {
     const { name, color } = useIdentity.getState();
-    return { name: name || t('common.guest'), color, cursor, pen, editingNote };
+    const viewer = session?.observer || undefined;
+    return { name: name || t('common.guest'), color, cursor, pen, editingNote, viewer };
   };
   let cursor: Presence['cursor'] = null;
   let pen: Presence['pen'] = null;
@@ -80,22 +90,43 @@ export const useCollab = create<CollabState>((set, get) => {
   let lastCursorSent = 0;
   let cursorTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const start = async (boardId: string, shareKey: string, seed: Board | null) => {
+  const start = async (boardId: string, access: TeamAccess, seed: Board | null) => {
     if (session?.boardId === boardId) return;
     get().close();
     const mine = ++generation;
 
-    const [{ collabTransport, docStore, membersOf, readBoard, writeBoard }, Y] = await loadCollab();
-    const stored = await docStore.get(boardId);
+    const [
+      { collabTransport, docStore, forgetSecrets, membersOf, readBoard, teamKeys, writeBoard },
+      Y,
+    ] = await loadCollab();
+    const [stored, keys] = await Promise.all([docStore.get(boardId), teamKeys(access)]);
     if (mine !== generation) return; // closed or replaced while loading
+    // Observers (story 43) only take what editors sign: they never write to the doc.
+    const observer = !keys.seal;
     const doc = new Y.Doc();
     if (stored) Y.applyUpdate(doc, stored, 'load');
-    else if (seed) writeBoard(doc, seed, 'load');
+    // An observer never seeds: its own copy would compete with the editors' one.
+    else if (seed && !observer) writeBoard(doc, seed, 'load');
+    if (!observer) forgetSecrets(doc);
+    // The session's keys, never the document's: it holds no secret (story 43).
+    const withKeys = (board: Board): Board => ({
+      ...board,
+      shareKey: 'shareKey' in access ? access.shareKey : null,
+      viewKey: observer ? keys.viewKey : null,
+    });
 
-    const channel = collabTransport.join(boardId, shareKey);
-    const current: Session = { boardId, doc, channel, lastFromDoc: null, cleanups: [] };
+    // The room comes from the view key: new links (rotate) mean a new room,
+    // where people with the old ones never meet the team again.
+    const channel = collabTransport.join(`${boardId}:${keys.viewKey.slice(0, 8)}`, keys.viewKey);
+    const current: Session = { boardId, doc, channel, observer, lastFromDoc: null, cleanups: [] };
     session = current;
     set({ boardId, status: 'connecting', peers: {}, doc });
+
+    /** Sends a change signed as an editor; observers send none. */
+    const send = (update: Uint8Array, peerId?: string) =>
+      void keys.seal?.(update).then((message) => {
+        if (session === current) channel.sendUpdate(message, peerId);
+      });
 
     // Doc → network, storage and (for remote changes) the app.
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -105,7 +136,7 @@ export const useCollab = create<CollabState>((set, get) => {
     >[0];
     const membersRoot = membersOf(doc) as unknown as typeof boardRoot;
     const onDocUpdate = (update: Uint8Array, origin: unknown, _doc: Y.Doc, tr: Y.Transaction) => {
-      if (origin !== 'remote' && origin !== 'load') channel.sendUpdate(update);
+      if (origin !== 'remote' && origin !== 'load') send(update);
       clearTimeout(saveTimer);
       saveTimer = setTimeout(
         () => void docStore.put(boardId, Y.encodeStateAsUpdate(doc)),
@@ -117,7 +148,8 @@ export const useCollab = create<CollabState>((set, get) => {
         tr.changedParentTypes.has(boardRoot) ||
         tr.changed.has(membersRoot);
       if (origin === 'remote' && touchesBoard) {
-        const board = readBoard(doc);
+        const read = readBoard(doc);
+        const board = read && withKeys(read);
         if (board) {
           current.lastFromDoc = board;
           useBoardController.getState().receiveBoard(board);
@@ -128,17 +160,24 @@ export const useCollab = create<CollabState>((set, get) => {
     if (!stored && seed) void docStore.put(boardId, Y.encodeStateAsUpdate(doc));
 
     // App → doc: any change to this board that did not come from the doc.
+    // Never for an observer: nothing of theirs may reach the doc (story 43).
     const unsubscribe = useBoardController.subscribe((state) => {
       const board = state.boards.find((b) => b.id === boardId);
-      if (!board || board === current.lastFromDoc) return;
+      if (observer || !board || board === current.lastFromDoc) return;
       current.lastFromDoc = board;
       writeBoard(doc, board, 'local');
     });
 
-    channel.onUpdate((update) => Y.applyUpdate(doc, update, 'remote'));
+    // Only changes signed by an editor are applied (story 43).
+    channel.onUpdate(
+      (message) =>
+        void keys.open(message).then((update) => {
+          if (update && session === current) Y.applyUpdate(doc, update, 'remote');
+        }),
+    );
     channel.onPeerJoin((peerId) => {
       // Send everything we have; Yjs ignores what the peer already knows.
-      channel.sendUpdate(Y.encodeStateAsUpdate(doc), peerId);
+      send(Y.encodeStateAsUpdate(doc), peerId);
       channel.sendPresence(me(), peerId);
       set({ status: 'online' });
     });
@@ -176,12 +215,23 @@ export const useCollab = create<CollabState>((set, get) => {
     peers: {},
     doc: null,
 
-    open: (board) =>
-      board.mode === 'team' && board.shareKey
-        ? start(board.id, board.shareKey, board)
-        : Promise.resolve(),
+    open: (board) => {
+      if (board.mode !== 'team') return Promise.resolve();
+      if (board.shareKey) return start(board.id, { shareKey: board.shareKey }, board);
+      if (board.viewKey) return start(board.id, { viewKey: board.viewKey }, board);
+      return Promise.resolve();
+    },
 
-    join: (boardId, shareKey) => start(boardId, shareKey, null),
+    join: (boardId, access) => start(boardId, access, null),
+
+    rotate: async (boardId) => {
+      // Leave first: the new secret must never go through the old room.
+      get().close();
+      const shareKey = newShareKey();
+      useBoardController.getState().setTeamKeys(boardId, { shareKey, viewKey: null });
+      const board = useBoardController.getState().boards.find((b) => b.id === boardId);
+      if (board?.shareKey === shareKey) await start(boardId, { shareKey }, board);
+    },
 
     close: () => {
       generation++;
@@ -233,6 +283,13 @@ export const useCollab = create<CollabState>((set, get) => {
   }
 });
 
-/** Invite link for a team board (the share key travels in the URL fragment, never to a server). */
+/** Edit link for a team board (the secret travels in the URL fragment, never to a server). */
 export const inviteLink = (board: Board) =>
   `${location.origin}${location.pathname}#/join/${board.id}/${board.shareKey}`;
+
+/** Read-only link (story 43): carries the view key, which can read but not sign. */
+export const watchLink = async (board: Board) => {
+  const { viewKeyOf } = await import('../models/collab');
+  const viewKey = board.viewKey ?? (board.shareKey ? await viewKeyOf(board.shareKey) : null);
+  return viewKey ? `${location.origin}${location.pathname}#/watch/${board.id}/${viewKey}` : null;
+};

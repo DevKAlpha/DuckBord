@@ -226,3 +226,39 @@ describe('boardController mirror cards (story 41)', () => {
     expect(findCard((await repo.get(sp.id))!, mirrorId)!.card.description).toBe('Detalle');
   });
 });
+
+describe('watched team boards (story 43)', () => {
+  it('Gherkin: the observer sees the board but cannot edit it', async () => {
+    const { repo, store } = setup();
+    const team = createBoard({
+      name: 'Equipo',
+      profile: 'simple',
+      mode: 'team',
+      columnTitles: ['A'],
+    });
+    // As it arrives from the room through a watch link: the view key, no secret.
+    const watched = {
+      ...addCard(team, team.columns[0]!.id, createCard('Uno')),
+      shareKey: null,
+      viewKey: 'v'.repeat(43),
+    };
+    store.getState().receiveBoard(watched);
+    expect(store.getState().boards[0]!.columns[0]!.cards).toHaveLength(1);
+
+    store.getState().addCard(team.id, team.columns[0]!.id, 'Dos');
+    store.getState().renameBoard(team.id, 'Otro');
+    expect(store.getState().boards[0]).toBe(watched);
+
+    // Teammates' changes still arrive.
+    const renamed = { ...watched, name: 'Equipo 2' };
+    store.getState().receiveBoard(renamed);
+    expect(store.getState().boards[0]!.name).toBe('Equipo 2');
+
+    // An edit link makes this device an editor.
+    store.getState().setTeamKeys(team.id, { shareKey: team.shareKey, viewKey: null });
+    store.getState().addCard(team.id, team.columns[0]!.id, 'Dos');
+    expect(store.getState().boards[0]!.columns[0]!.cards).toHaveLength(2);
+    await new Promise((r) => setTimeout(r, 0));
+    expect((await repo.get(team.id))!.viewKey).toBeNull();
+  });
+});

@@ -61,6 +61,7 @@ export function App() {
         <Route path="/welcome" element={<OnboardingPage />} />
         <Route path="/b/:boardId" element={<BoardPage />} />
         <Route path="/join/:boardId/:key" element={<JoinPage />} />
+        <Route path="/watch/:boardId/:key" element={<JoinPage watch />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </HashRouter>

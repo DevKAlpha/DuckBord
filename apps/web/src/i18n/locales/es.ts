@@ -170,6 +170,13 @@ export const es = {
   'team.copied': '¡Enlace copiado!',
   'team.invite': 'Invitar',
   'team.inviteLink': 'Enlace de invitación',
+  'team.inviteEdit': 'Copiar enlace para editar',
+  'team.inviteWatch': 'Copiar enlace para observar',
+  'team.rotate': 'Regenerar enlaces…',
+  'team.rotateConfirm':
+    'Quien tenga los enlaces actuales, para editar u observar, dejará de conectarse. Después manda los nuevos a quien siga en el equipo.',
+  'team.viewer': '{name} (observa)',
+  'board.readOnly': 'Solo lectura',
 
   // --- errors ---------------------------------------------------------------------------
   'errors.boardLimit':

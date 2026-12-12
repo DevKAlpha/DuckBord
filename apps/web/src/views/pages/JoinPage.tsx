@@ -12,23 +12,45 @@ import { useT } from '../../i18n';
 const SLOW_AFTER_MS = 15000;
 
 /**
- * Invite link landing (`#/join/:boardId/:key`): connects to the team room and
- * waits until a teammate sends the board, then opens it.
+ * Invite link landing: `#/join/:boardId/:key` (edit) or `#/watch/:boardId/:key`
+ * (read-only, story 43). Connects to the team room and waits until a teammate
+ * sends the board, then opens it.
  */
-export function JoinPage() {
+export function JoinPage({ watch = false }: { watch?: boolean }) {
   const { boardId = '', key = '' } = useParams();
-  const arrived = useBoardController((s) => s.boards.some((b) => b.id === boardId));
+  const local = useBoardController((s) => s.boards.find((b) => b.id === boardId));
+  // Links with other keys than this device's copy: new links after a teammate
+  // regenerated them, or an edit link for someone who only watched. Take them
+  // first, or the board would reopen the old room. An editor keeps editing
+  // when opening a watch link.
+  const stale =
+    key.length >= 16 &&
+    local?.mode === 'team' &&
+    !local.archivedAt &&
+    (watch ? !local.shareKey && local.viewKey !== key : local.shareKey !== key);
+  const arrived = Boolean(local) && !stale;
   // No room for one more board: joining would bring a board we cannot keep.
   const full = useBoardController((s) => !canAddBoard(s.boards));
   const [slow, setSlow] = useState(false);
   const t = useT();
 
   useEffect(() => {
-    if (arrived || full || !boardId || !key) return;
-    void useCollab.getState().join(boardId, key);
+    if (!stale) return;
+    useBoardController
+      .getState()
+      .setTeamKeys(
+        boardId,
+        watch ? { shareKey: null, viewKey: key } : { shareKey: key, viewKey: null },
+      );
+  }, [stale, boardId, key, watch]);
+
+  useEffect(() => {
+    // Keys have 16 characters or more: a cut link would store a broken board.
+    if (local || full || !boardId || key.length < 16) return;
+    void useCollab.getState().join(boardId, watch ? { viewKey: key } : { shareKey: key });
     const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [arrived, full, boardId, key]);
+  }, [local, full, boardId, key, watch]);
 
   // The board page reopens the same room; leaving here before that would drop it.
   if (arrived) return <Navigate to={`/b/${boardId}`} replace />;

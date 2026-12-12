@@ -8,7 +8,7 @@
  */
 import { useState } from 'react';
 import { useDraggable } from '@dnd-kit/core';
-import type { Board } from '@devbord/shared';
+import { isObserver, type Board } from '@devbord/shared';
 import { IconButton, Input, PixelIcon, Select, cx } from '../../design';
 import { useBoard } from '../../controllers/boardController';
 import { IDEA_MAX, INBOX_SIZE, useInbox, type Idea } from '../../controllers/inboxController';
@@ -22,8 +22,8 @@ export function InboxPanel({ draggable = false }: { draggable?: boolean }) {
   const board = useBoard(boardId ?? undefined);
   const [text, setText] = useState('');
   const full = ideas.length >= INBOX_SIZE;
-  // Only a board that can take new cards.
-  const target = board && !board.archivedAt ? board : undefined;
+  // Only a board that can take new cards: not archived, not only watched (story 43).
+  const target = board && !board.archivedAt && !isObserver(board) ? board : undefined;
   const Item = draggable && target ? DraggableIdea : IdeaItem;
 
   return (
