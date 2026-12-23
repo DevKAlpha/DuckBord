@@ -403,6 +403,28 @@ export const es = {
   'calendarView.prev': 'Anterior',
   'calendarView.next': 'Siguiente',
   'calendarView.today': 'Hoy',
+  'calendarFeed.subscribe': 'Suscribirse',
+  'calendarFeed.title': 'Suscribirse al calendario',
+  'calendarFeed.intro':
+    'Un enlace de solo lectura con los vencimientos de este tablero. Añádelo a tu calendario como suscripción (o «desde URL») y se actualiza solo.',
+  'calendarFeed.local': 'Enlace en este equipo',
+  'calendarFeed.localHelp':
+    'Para Outlook, Calendario de Apple o Thunderbird en este equipo. Se actualiza mientras DuckBord está abierto.',
+  'calendarFeed.server': 'Enlace público',
+  'calendarFeed.serverHelp':
+    'Para Google Calendar y Outlook en la web. El servidor de DuckBord guarda una copia de títulos y fechas, y la actualiza mientras la app está abierta. Quien tenga el enlace ve esas fechas.',
+  'calendarFeed.create': 'Crear enlace',
+  'calendarFeed.regenerate': 'Regenerar',
+  'calendarFeed.stop': 'Dejar de compartir',
+  'calendarFeed.copy': 'Copiar',
+  'calendarFeed.copied': 'Copiado',
+  'calendarFeed.portBusy':
+    'Otro programa usa el puerto del enlace: el calendario no podrá leerlo. Más detalles en el registro de errores.',
+  'calendarFeed.noServer':
+    'Para Google Calendar y Outlook en la web hace falta el servidor de DuckBord (el mismo de GitHub, VITE_GITHUB_API_URL).',
+  'calendarFeed.unavailable':
+    'La suscripción la sirve la app de escritorio o el servidor de DuckBord, y esta instalación no tiene ninguno. Mientras tanto, cada tarjeta se puede llevar al calendario desde su detalle.',
+  'calendarFeed.failed': 'No se pudo completar. Inténtalo de nuevo.',
   'calendarView.mode': 'Mostrar por',
   'calendarView.month': 'Mes',
   'calendarView.week': 'Semana',

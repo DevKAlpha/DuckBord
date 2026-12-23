@@ -398,6 +398,28 @@ export const en: Messages = {
   'calendarView.prev': 'Previous',
   'calendarView.next': 'Next',
   'calendarView.today': 'Today',
+  'calendarFeed.subscribe': 'Subscribe',
+  'calendarFeed.title': 'Subscribe to the calendar',
+  'calendarFeed.intro':
+    'A read-only link with this board\'s due dates. Add it to your calendar as a subscription (or "from URL") and it keeps itself up to date.',
+  'calendarFeed.local': 'Link on this computer',
+  'calendarFeed.localHelp':
+    'For Outlook, Apple Calendar or Thunderbird on this computer. It updates while DuckBord is open.',
+  'calendarFeed.server': 'Public link',
+  'calendarFeed.serverHelp':
+    'For Google Calendar and Outlook on the web. The DuckBord server keeps a copy of titles and dates, updated while the app is open. Anyone with the link sees those dates.',
+  'calendarFeed.create': 'Create link',
+  'calendarFeed.regenerate': 'Regenerate',
+  'calendarFeed.stop': 'Stop sharing',
+  'calendarFeed.copy': 'Copy',
+  'calendarFeed.copied': 'Copied',
+  'calendarFeed.portBusy':
+    "Another program uses the link's port: the calendar will not be able to read it. Details in the error log.",
+  'calendarFeed.noServer':
+    'Google Calendar and Outlook on the web need the DuckBord server (the same one as GitHub, VITE_GITHUB_API_URL).',
+  'calendarFeed.unavailable':
+    'Subscriptions are served by the desktop app or the DuckBord server, and this installation has neither. Meanwhile, each card can go to your calendar from its details.',
+  'calendarFeed.failed': 'That did not work. Try again.',
   'calendarView.mode': 'Show by',
   'calendarView.month': 'Month',
   'calendarView.week': 'Week',

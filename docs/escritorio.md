@@ -39,6 +39,7 @@ Para pasar tableros desde la web: en la web, _Exportar_; en la app, _Importar JS
 - Los tableros no dependen del almacenamiento del navegador.
 - El corrector ortográfico del sistema funciona en el idioma de la app (con inglés de apoyo para palabras técnicas), y el clic derecho muestra las sugerencias.
 - Los enlaces se abren en el navegador.
+- **Calendario suscribible** (vista Calendario → Suscribirse): la app sirve un enlace `http://127.0.0.1:47823/cal/<token>.ics` con los vencimientos del tablero, que Outlook, Calendario de Apple o Thunderbird de este equipo refrescan solos mientras DuckBord está abierto. Solo responde en este equipo. Si otro programa ocupa el puerto 47823, el modal lo avisa y el detalle queda en el registro de errores. Google Calendar y Outlook en la web no pueden leer un enlace local: necesitan el enlace público del servidor de DuckBord.
 - Las cuentas de Google y Microsoft (Conexiones) todavía no se conectan desde la app: su inicio de sesión vuelve a la web. Se pueden usar desde la versión web.
 
 ## Publicar una versión

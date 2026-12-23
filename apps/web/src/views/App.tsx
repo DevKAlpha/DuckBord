@@ -3,6 +3,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { useBoardController } from '../controllers/boardController';
 import { useLobby } from '../controllers/lobbyController';
 import { watchMotion } from '../controllers/motionController';
+import { watchCalendarFeeds } from '../controllers/calendarFeedController';
 import { usePreferences } from '../controllers/preferencesController';
 import { ConfirmHost } from '../design';
 import { useT } from '../i18n';
@@ -34,8 +35,14 @@ export function App() {
     void useBoardController.getState().load();
     // Say hello to the lobby: every open DuckBord is a duck on the home page.
     void useLobby.getState().start();
+    // Public calendar links follow their boards (story 50).
+    const stopFeeds = watchCalendarFeeds();
     // Adapt animations to the machine, and keep drags smooth.
-    return watchMotion();
+    const stopMotion = watchMotion();
+    return () => {
+      stopFeeds();
+      stopMotion();
+    };
   }, []);
 
   if (status === 'idle' || status === 'loading') {

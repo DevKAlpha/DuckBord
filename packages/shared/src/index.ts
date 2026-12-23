@@ -8,4 +8,5 @@ export * from './fields';
 export * from './mirror';
 export * from './recurrence';
 export * from './boardEdits';
+export * from './calendarFeed';
 export type * from './desktop';

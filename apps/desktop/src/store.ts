@@ -24,6 +24,11 @@ const MIGRATIONS = [
      key TEXT PRIMARY KEY,
      state BLOB NOT NULL
    );`,
+  // Subscribable calendar links (story 50): one secret token per board.
+  `CREATE TABLE calendar_feeds (
+     board_id TEXT PRIMARY KEY,
+     token TEXT NOT NULL UNIQUE
+   );`,
 ];
 
 /** A board bigger than this is surely broken (the biggest real ones are a few MB). */
@@ -70,6 +75,15 @@ export function openStore(file: string, onBroken: (id: string) => void = () => {
       'INSERT INTO docs (key, state) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET state = excluded.state',
     ),
     removeDoc: db.prepare('DELETE FROM docs WHERE key = ?'),
+    getFeed: db.prepare('SELECT token FROM calendar_feeds WHERE board_id = ?'),
+    setFeed: db.prepare(
+      'INSERT INTO calendar_feeds (board_id, token) VALUES (?, ?) ON CONFLICT (board_id) DO UPDATE SET token = excluded.token',
+    ),
+    removeFeed: db.prepare('DELETE FROM calendar_feeds WHERE board_id = ?'),
+    countFeeds: db.prepare('SELECT COUNT(*) AS n FROM calendar_feeds'),
+    boardForFeed: db.prepare(
+      'SELECT boards.id, boards.data FROM calendar_feeds JOIN boards ON boards.id = calendar_feeds.board_id WHERE calendar_feeds.token = ?',
+    ),
   };
 
   /** A row whose JSON cannot be read is reported and skipped, never fatal. */
@@ -106,6 +120,8 @@ export function openStore(file: string, onBroken: (id: string) => void = () => {
 
     removeBoard(id: unknown): void {
       sql.remove.run(text(id, 'board id'));
+      // A deleted board's calendar link stops working with it.
+      sql.removeFeed.run(text(id, 'board id'));
     },
 
     getDoc(key: unknown): Uint8Array | null {
@@ -120,6 +136,31 @@ export function openStore(file: string, onBroken: (id: string) => void = () => {
 
     removeDoc(key: unknown): void {
       sql.removeDoc.run(text(key, 'document key'));
+    },
+
+    /** The token of a board's calendar link (story 50), or null without one. */
+    getFeed(boardId: unknown): string | null {
+      const row = sql.getFeed.get(text(boardId, 'board id')) as { token: string } | undefined;
+      return row?.token ?? null;
+    },
+
+    /** Gives a board a calendar link token, replacing the old one (which stops working). */
+    setFeed(boardId: unknown, token: string): void {
+      sql.setFeed.run(text(boardId, 'board id'), text(token, 'feed token'));
+    },
+
+    removeFeed(boardId: unknown): void {
+      sql.removeFeed.run(text(boardId, 'board id'));
+    },
+
+    hasFeeds(): boolean {
+      return (sql.countFeeds.get() as { n: number }).n > 0;
+    },
+
+    /** The board a calendar link token points to, or null (unknown token, deleted board). */
+    boardForFeed(token: string): unknown {
+      const row = sql.boardForFeed.get(token) as { id: string; data: string } | undefined;
+      return row ? parse(row) : null;
     },
 
     close(): void {
