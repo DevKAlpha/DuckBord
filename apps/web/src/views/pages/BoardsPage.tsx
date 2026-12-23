@@ -39,112 +39,116 @@ export function BoardsPage() {
     <AppShell>
       {/* The bathtub with everyone's rubber ducks, behind the whole page. */}
       <BathScene />
-      <header className="mx-auto flex w-full max-w-5xl flex-wrap items-end justify-between gap-4 px-4 pt-8 pb-6">
-        <div>
-          <h1 className="text-3xl">{t('home.title')}</h1>
-          <p className="mt-1 text-muted">{t('home.subtitle')}</p>
-          <BathCaption />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={full} onClick={() => setFromGithub(true)}>
-            <PixelIcon name="issue" />
-            {t('home.connectGithub')}
-          </Button>
-          <Button disabled={full} onClick={() => fileRef.current?.click()}>
-            <PixelIcon name="upload" />
-            {t('home.importJson')}
-          </Button>
-          <Button variant="primary" disabled={full} onClick={() => setCreating(true)}>
-            <PixelIcon name="plus" />
-            {t('newBoard.title')}
-          </Button>
-        </div>
-        {/* Hidden picker behind "Importar JSON". */}
-        <input
-          ref={fileRef}
-          type="file"
-          accept="application/json,.json"
-          className="hidden"
-          aria-label={t('home.importFile')}
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            e.target.value = ''; // allow picking the same file again
-            if (!file) return;
-            try {
-              const board = await useBoardController
-                .getState()
-                .addBoard(parseBoardFile(await file.text(), usePreferences.getState().profile));
-              navigate(`/b/${board.id}`);
-            } catch (err) {
-              setImportError(
-                err instanceof BoardFileError || err instanceof BoardLimitError
-                  ? err.message
-                  : t('home.importError'),
-              );
-            }
-          }}
-        />
-        {full && (
-          <p role="status" className="w-full text-sm text-muted">
-            {t('home.full', { max: MAX_ACTIVE_BOARDS })}
-          </p>
-        )}
-        {importError && (
-          <p
-            role="alert"
-            className="w-full rounded-lg bg-surface-2 px-3 py-2 text-sm"
-            style={{ color: 'var(--label-red-ink)' }}
-          >
-            {importError}
-          </p>
-        )}
-      </header>
+      {/* One scroll for the whole page under the top bar: on a short laptop screen
+          the title and buttons scroll away instead of squeezing the board list. */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <header className="mx-auto flex w-full max-w-5xl flex-wrap items-end justify-between gap-4 px-4 pt-8 pb-6">
+          <div>
+            <h1 className="text-3xl">{t('home.title')}</h1>
+            <p className="mt-1 text-muted">{t('home.subtitle')}</p>
+            <BathCaption />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={full} onClick={() => setFromGithub(true)}>
+              <PixelIcon name="issue" />
+              {t('home.connectGithub')}
+            </Button>
+            <Button disabled={full} onClick={() => fileRef.current?.click()}>
+              <PixelIcon name="upload" />
+              {t('home.importJson')}
+            </Button>
+            <Button variant="primary" disabled={full} onClick={() => setCreating(true)}>
+              <PixelIcon name="plus" />
+              {t('newBoard.title')}
+            </Button>
+          </div>
+          {/* Hidden picker behind "Importar JSON". */}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            aria-label={t('home.importFile')}
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = ''; // allow picking the same file again
+              if (!file) return;
+              try {
+                const board = await useBoardController
+                  .getState()
+                  .addBoard(parseBoardFile(await file.text(), usePreferences.getState().profile));
+                navigate(`/b/${board.id}`);
+              } catch (err) {
+                setImportError(
+                  err instanceof BoardFileError || err instanceof BoardLimitError
+                    ? err.message
+                    : t('home.importError'),
+                );
+              }
+            }}
+          />
+          {full && (
+            <p role="status" className="w-full text-sm text-muted">
+              {t('home.full', { max: MAX_ACTIVE_BOARDS })}
+            </p>
+          )}
+          {importError && (
+            <p
+              role="alert"
+              className="w-full rounded-lg bg-surface-2 px-3 py-2 text-sm"
+              style={{ color: 'var(--label-red-ink)' }}
+            >
+              {importError}
+            </p>
+          )}
+        </header>
 
-      <main className="min-h-0 flex-1 overflow-y-auto">
-        {(['personal', 'team'] as const).map((mode) => {
-          const list = active.filter((b) => b.mode === mode);
-          if (!list.length) return null;
-          return (
-            <section key={mode} className="mx-auto flex max-w-5xl flex-col gap-3 px-4 pb-8">
-              {/* Personal and team boards are listed apart: they never mix. */}
+        <main>
+          {(['personal', 'team'] as const).map((mode) => {
+            const list = active.filter((b) => b.mode === mode);
+            if (!list.length) return null;
+            return (
+              <section key={mode} className="mx-auto flex max-w-5xl flex-col gap-3 px-4 pb-8">
+                {/* Personal and team boards are listed apart: they never mix. */}
+                <h2 className="flex items-center gap-2 text-sm text-muted">
+                  <PixelIcon name={mode === 'team' ? 'team' : 'board'} />
+                  {mode === 'team' ? t('home.teamBoards') : t('home.personalBoards')}
+                </h2>
+                <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {list.map((b) => (
+                    <BoardTile key={b.id} board={b} />
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+
+          {archived.length > 0 && (
+            <section className="mx-auto flex max-w-5xl flex-col gap-3 px-4 pb-8">
+              {/* Read-only boards: download (JSON) or delete, never opened for editing. */}
               <h2 className="flex items-center gap-2 text-sm text-muted">
-                <PixelIcon name={mode === 'team' ? 'team' : 'board'} />
-                {mode === 'team' ? t('home.teamBoards') : t('home.personalBoards')}
+                <PixelIcon name="archive" />
+                {t('home.archived')}
+                <span className="text-faint tabular-nums">
+                  {archived.length}/{MAX_ARCHIVED_BOARDS}
+                </span>
               </h2>
               <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {list.map((b) => (
-                  <BoardTile key={b.id} board={b} />
+                {archived.map((b) => (
+                  <ArchivedTile key={b.id} board={b} />
                 ))}
               </ul>
             </section>
-          );
-        })}
+          )}
 
-        {archived.length > 0 && (
-          <section className="mx-auto flex max-w-5xl flex-col gap-3 px-4 pb-8">
-            {/* Read-only boards: download (JSON) or delete, never opened for editing. */}
-            <h2 className="flex items-center gap-2 text-sm text-muted">
-              <PixelIcon name="archive" />
-              {t('home.archived')}
-              <span className="text-faint tabular-nums">
-                {archived.length}/{MAX_ARCHIVED_BOARDS}
-              </span>
-            </h2>
-            <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {archived.map((b) => (
-                <ArchivedTile key={b.id} board={b} />
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {active.length === 0 && (
-          <div className="flex flex-col items-center gap-3 py-16 text-center text-muted">
-            <PixelIcon name="board" size={48} />
-            <p>{t('home.empty')}</p>
-          </div>
-        )}
-      </main>
+          {active.length === 0 && (
+            <div className="flex flex-col items-center gap-3 py-16 text-center text-muted">
+              <PixelIcon name="board" size={48} />
+              <p>{t('home.empty')}</p>
+            </div>
+          )}
+        </main>
+      </div>
 
       <NewBoardModal
         open={creating}
