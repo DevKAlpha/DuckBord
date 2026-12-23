@@ -5,8 +5,9 @@
  * through the board controller.
  */
 import { useCallback, useState } from 'react';
-import type { Card, Profile } from '@devbord/shared';
-import { aiProvider, boardFromPlan, type BoardPlan } from '../integrations/ai';
+import { create } from 'zustand';
+import type { Board, BoardEdit, Card, Profile } from '@devbord/shared';
+import { aiProvider, boardFromPlan, type BoardPlan, type EditPlan } from '../integrations/ai';
 import { useLocale } from '../i18n';
 
 const context = () => ({ locale: useLocale.getState().locale });
@@ -24,7 +25,7 @@ export const summarizeCard = (card: Card) => aiProvider.summarize({ ...context()
 /** New subtasks for the card. */
 export const proposeSubtasks = (card: Card) => aiProvider.subtasks({ ...context(), card });
 
-export { boardFromPlan, type BoardPlan };
+export { boardFromPlan, type BoardPlan, type EditPlan };
 
 /**
  * One AI request at a time for a view: `run` starts it and gives its result,
@@ -46,3 +47,32 @@ export function useAiTask() {
   }, []);
   return { ...state, run };
 }
+
+/** The steps for a board change described in words (story 48), to review before applying. */
+export const proposeEdit = (board: Board, request: string) =>
+  aiProvider.planEdit({ ...context(), board, request: request.trim() });
+
+/** The last change applied with AI on a board: what it did and how to revert it. */
+export interface AppliedEdit {
+  lines: string[];
+  undo: BoardEdit[];
+}
+
+/**
+ * The last AI change of each board, for this session, so "Revertir" is still
+ * offered after closing and reopening the panel.
+ */
+export const useAiEdits = create<{
+  last: Record<string, AppliedEdit>;
+  remember: (boardId: string, edit: AppliedEdit) => void;
+  forget: (boardId: string) => void;
+}>((set) => ({
+  last: {},
+  remember: (boardId, edit) => set((s) => ({ last: { ...s.last, [boardId]: edit } })),
+  forget: (boardId) =>
+    set((s) => {
+      const last = { ...s.last };
+      delete last[boardId];
+      return { last };
+    }),
+}));

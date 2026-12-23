@@ -10,4 +10,4 @@ import type { AiProvider } from './provider';
 export const aiProvider: AiProvider = localProvider;
 
 export { boardFromPlan } from './plan';
-export type { AiProvider, BoardPlan } from './provider';
+export type { AiProvider, BoardPlan, EditPlan } from './provider';
