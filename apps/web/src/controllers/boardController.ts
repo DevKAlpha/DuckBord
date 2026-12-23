@@ -15,6 +15,7 @@ import type {
   Card,
   CardPatch,
   CustomField,
+  Sprint,
   GithubOp,
   LabelColor,
   NewBoardInput,
@@ -199,6 +200,10 @@ export interface BoardState {
   /** Adds or changes a custom field (story 42). Not on boards linked to GitHub. */
   saveField: (boardId: string, field: CustomField) => void;
   removeField: (boardId: string, fieldId: string) => void;
+  /** Saves the dates of a sprint (story 35); linked boards use their GitHub iterations. */
+  saveSprint: (boardId: string, sprint: Sprint) => void;
+  /** Forgets them: the dashboard works them out from the cards again. */
+  removeSprint: (boardId: string, name: string) => void;
   /**
    * Shows a card of `sourceBoardId` also in a column of `targetBoardId` (story 41):
    * a mirror, edited from either board. Personal boards only.
@@ -476,6 +481,8 @@ export function createBoardController(repo: BoardRepository) {
       removeRule: (id, ruleId) => mutate(id, (b) => ops.removeRule(b, ruleId)),
       saveField: (id, field) => !linked(id) && mutate(id, (b) => ops.saveField(b, field)),
       removeField: (id, fieldId) => mutate(id, (b) => ops.removeField(b, fieldId)),
+      saveSprint: (id, sprint) => !linked(id) && mutate(id, (b) => ops.saveSprint(b, sprint)),
+      removeSprint: (id, name) => mutate(id, (b) => ops.removeSprint(b, name)),
       mirrorCard: (sourceBoardId, cardId, targetBoardId, columnId) => {
         const source = get().boards.find((b) => b.id === sourceBoardId);
         if (source) mutate(targetBoardId, (b) => ops.mirrorInto(b, columnId, source, cardId));
