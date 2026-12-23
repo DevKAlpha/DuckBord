@@ -204,6 +204,23 @@ export type CustomField = z.infer<typeof CustomFieldSchema>;
 export const FieldValueSchema = z.union([z.boolean(), z.number(), z.string().max(300)]);
 export type FieldValue = z.infer<typeof FieldValueSchema>;
 
+/**
+ * How a recurring card repeats (story 47): every day, Monday to Friday, every
+ * week, or every month by its date ("el día 15") or by its weekday ("el tercer
+ * martes"). Monthly ones keep the anchor taken from the due date when it was
+ * set, so a short month does not move it for good (the 31st becomes Feb 28,
+ * then Mar 31 again).
+ */
+export const RecurrenceSchema = z.object({
+  every: z.enum(['daily', 'weekdays', 'weekly', 'monthly-day', 'monthly-weekday']),
+  /** monthly-day: the day of the month, 1–31. */
+  day: z.number().int().min(1).max(31).nullable().default(null),
+  /** monthly-weekday: which one in the month, 1–4, or 5 for the last. */
+  week: z.number().int().min(1).max(5).nullable().default(null),
+});
+export type Recurrence = z.infer<typeof RecurrenceSchema>;
+export type RecurrenceEvery = Recurrence['every'];
+
 export const CardSchema = z.object({
   id: z.string().min(1),
   title: z.string().trim().min(1).max(CARD_TITLE_MAX),
@@ -219,6 +236,11 @@ export const CardSchema = z.object({
    * time, as due dates are days. Null: no reminder. One of REMINDER_DAYS.
    */
   reminder: z.number().int().min(0).max(7).nullable().default(null),
+  /**
+   * Repeats when done (story 47): reaching the last column brings a new card
+   * back to the first one, due on the next date. Needs a due date.
+   */
+  recurrence: RecurrenceSchema.nullable().default(null),
   type: CardTypeSchema.default('task'),
   priority: PrioritySchema.nullable().default(null),
   /** Relative size estimate (Scrum). Null means "not refined yet". */

@@ -117,6 +117,7 @@ export function createCard(title: string, patch: CardPatch = {}): Card {
     dueDate: null,
     startDate: null,
     reminder: null,
+    recurrence: null,
     assignees: [],
     fieldValues: {},
     mirror: null,

@@ -3,6 +3,8 @@ import {
   ASSIGNEES_SIZE,
   CARD_TITLE_MAX,
   REMINDER_DAYS,
+  RecurrenceSchema,
+  recurrenceFor,
   CardTypeSchema,
   GITHUB_TITLE_MAX,
   PrioritySchema,
@@ -32,7 +34,7 @@ import {
   confirm,
   cx,
 } from '../../design';
-import { CARD_TYPE_META, PRIORITY_META } from './cardMeta';
+import { CARD_TYPE_META, PRIORITY_META, recurrenceText } from './cardMeta';
 import { CardChecklist } from './CardChecklist';
 import { CardActivity } from './CardActivity';
 import { Avatar } from '../team/TeamBar';
@@ -135,6 +137,7 @@ function CardForm({
     checklist: card.checklist,
     startDate: card.startDate,
     reminder: card.reminder,
+    recurrence: card.recurrence,
     assignees: card.assignees,
     fieldValues: card.fieldValues,
   });
@@ -302,10 +305,16 @@ function CardForm({
               onChange={(e) => {
                 const dueDate = e.target.value || null;
                 // A first due date comes with the default reminder: 1 day before.
+                // A repeating card follows the new date (monthly ones re-anchor
+                // on it) and stops repeating without one (story 47).
+                const recurrence =
+                  dueDate && draft.recurrence
+                    ? recurrenceFor(draft.recurrence.every, dueDate)
+                    : null;
                 set(
                   dueDate && !draft.dueDate && draft.reminder == null
-                    ? { dueDate, reminder: 1 }
-                    : { dueDate },
+                    ? { dueDate, reminder: 1, recurrence }
+                    : { dueDate, recurrence },
                 );
               }}
             />
@@ -328,6 +337,37 @@ function CardForm({
             </Select>
             {draft.dueDate && draft.reminder != null && <SystemNotices />}
           </Field>
+          {/* Not on linked boards: a new card there would be a new GitHub issue. */}
+          {!link && (
+            <Field label={t('cardDetail.repeat')} htmlFor="card-repeat">
+              <Select
+                id="card-repeat"
+                disabled={!draft.dueDate}
+                title={draft.dueDate ? undefined : t('recurrence.needsDue')}
+                value={draft.recurrence?.every ?? ''}
+                onChange={(e) =>
+                  set({
+                    recurrence:
+                      e.target.value && draft.dueDate
+                        ? recurrenceFor(
+                            RecurrenceSchema.shape.every.parse(e.target.value),
+                            draft.dueDate,
+                          )
+                        : null,
+                  })
+                }
+              >
+                <option value="">{t('recurrence.none')}</option>
+                {draft.dueDate &&
+                  RecurrenceSchema.shape.every.options.map((every) => (
+                    <option key={every} value={every}>
+                      {recurrenceText(recurrenceFor(every, draft.dueDate!), draft.dueDate!)}
+                    </option>
+                  ))}
+              </Select>
+              {draft.recurrence && <p className="text-xs text-muted">{t('recurrence.hint')}</p>}
+            </Field>
+          )}
           {features.cardTypes && (
             <Field label={t('cardDetail.type')} htmlFor="card-type">
               <Select

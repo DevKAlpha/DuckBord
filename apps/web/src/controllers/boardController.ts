@@ -236,7 +236,9 @@ export function createBoardController(repo: BoardRepository) {
       // Archived boards are read-only, and so are watched team boards (story 43):
       // every edit stops here.
       if (!current || current.archivedAt || ops.isObserver(current)) return;
-      const next = op(current);
+      // Recurring cards (story 47) come back when any change takes them to the
+      // last column: a drag, the keyboard, an automation or a card button.
+      const next = ops.applyRecurrence(current, op(current), ops.localDay(), actor(current));
       if (next === current) return; // no-op operations return the same reference
       set({ boards: get().boards.map((b) => (b.id === boardId ? next : b)) });
       void persist(next);

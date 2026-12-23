@@ -595,6 +595,23 @@ export const ko: Messages = {
   'reminder.open': '열기',
   'reminder.dismiss': '알림 닫기',
 
+  // --- Recurring cards (story 47) --------------------------------------------------------
+  'cardDetail.repeat': '반복',
+  'recurrence.none': '반복 안 함',
+  'recurrence.daily': '매일',
+  'recurrence.weekdays': '평일 (월–금)',
+  'recurrence.weekly': '매주 {day}',
+  'recurrence.monthlyDay': '매월 {n}일',
+  'recurrence.monthlyWeekday': '매월 {nth} {day}',
+  'recurrence.nth1': '첫째',
+  'recurrence.nth2': '둘째',
+  'recurrence.nth3': '셋째',
+  'recurrence.nth4': '넷째',
+  'recurrence.nth5': '마지막',
+  'recurrence.hint': '마지막 열에 도착하면 다음 마감일로 첫 번째 열에 다시 생깁니다.',
+  'recurrence.needsDue': '반복하려면 마감일을 정하세요.',
+  'card.repeats': '반복: {rule}',
+
   // --- Comments, activity and trash ---------------------------------------------------------
   'comments.placeholder': '댓글을 쓰세요…',
   'comments.send': '댓글 달기',

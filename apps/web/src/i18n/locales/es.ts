@@ -603,6 +603,24 @@ export const es = {
   'reminder.open': 'Abrir',
   'reminder.dismiss': 'Cerrar aviso',
 
+  // --- Recurring cards (story 47) --------------------------------------------------------
+  'cardDetail.repeat': 'Repetir',
+  'recurrence.none': 'No se repite',
+  'recurrence.daily': 'Cada día',
+  'recurrence.weekdays': 'De lunes a viernes',
+  'recurrence.weekly': 'Cada semana, el {day}',
+  'recurrence.monthlyDay': 'Cada mes, el día {n}',
+  'recurrence.monthlyWeekday': 'Cada mes, el {nth} {day}',
+  'recurrence.nth1': 'primer',
+  'recurrence.nth2': 'segundo',
+  'recurrence.nth3': 'tercer',
+  'recurrence.nth4': 'cuarto',
+  'recurrence.nth5': 'último',
+  'recurrence.hint':
+    'Al llegar a la última columna vuelve a la primera, con el siguiente vencimiento.',
+  'recurrence.needsDue': 'Pon un vencimiento para repetirla.',
+  'card.repeats': 'Se repite: {rule}',
+
   // --- Comments, activity and trash ---------------------------------------------------------
   'comments.placeholder': 'Escribe un comentario…',
   'comments.send': 'Comentar',

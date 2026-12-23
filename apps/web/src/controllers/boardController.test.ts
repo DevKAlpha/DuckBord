@@ -8,6 +8,7 @@ import {
   type GithubOp,
   MAX_ACTIVE_BOARDS,
   MAX_ARCHIVED_BOARDS,
+  recurrenceFor,
 } from '@devbord/shared';
 import { IndexedDbBoardRepository } from '../models/repositories';
 import { BoardLimitError, createBoardController, setGithubSink } from './boardController';
@@ -260,5 +261,31 @@ describe('watched team boards (story 43)', () => {
     expect(store.getState().boards[0]!.columns[0]!.cards).toHaveLength(2);
     await new Promise((r) => setTimeout(r, 0));
     expect((await repo.get(team.id))!.viewKey).toBeNull();
+  });
+});
+
+describe('recurring cards (story 47)', () => {
+  it('a weekly card done comes back to the first column, due a week later, and is saved', async () => {
+    const { repo, store } = setup();
+    const board = await store
+      .getState()
+      .createBoard({ name: 'B', profile: 'simple', columnTitles: ['To do', 'Doing', 'Done'] });
+    const [todo, , done] = board.columns;
+    // Due far ahead, so "never come back overdue" does not move it.
+    store.getState().addCard(board.id, todo!.id, 'Informe', { dueDate: '2099-01-05' });
+    const cardId = store.getState().boards[0]!.columns[0]!.cards[0]!.id;
+    store.getState().updateCard(board.id, cardId, {
+      recurrence: recurrenceFor('weekly', '2099-01-05'),
+    });
+
+    store.getState().moveCard(board.id, cardId, done!.id, 0);
+
+    const state = store.getState().boards[0]!;
+    const back = state.columns[0]!.cards;
+    expect(back).toHaveLength(1);
+    expect(back[0]!.dueDate).toBe('2099-01-12');
+    expect(findCard(state, cardId)?.card.recurrence).toBeNull();
+    await new Promise((r) => setTimeout(r, 10));
+    expect((await repo.get(board.id))!.columns[0]!.cards[0]!.id).toBe(back[0]!.id);
   });
 });

@@ -598,6 +598,24 @@ export const en: Messages = {
   'reminder.open': 'Open',
   'reminder.dismiss': 'Dismiss reminder',
 
+  // --- Recurring cards (story 47) --------------------------------------------------------
+  'cardDetail.repeat': 'Repeat',
+  'recurrence.none': 'Does not repeat',
+  'recurrence.daily': 'Every day',
+  'recurrence.weekdays': 'Monday to Friday',
+  'recurrence.weekly': 'Every week on {day}',
+  'recurrence.monthlyDay': 'Every month on day {n}',
+  'recurrence.monthlyWeekday': 'Every month on the {nth} {day}',
+  'recurrence.nth1': 'first',
+  'recurrence.nth2': 'second',
+  'recurrence.nth3': 'third',
+  'recurrence.nth4': 'fourth',
+  'recurrence.nth5': 'last',
+  'recurrence.hint':
+    'When it reaches the last column, it comes back to the first one with the next due date.',
+  'recurrence.needsDue': 'Set a due date to repeat it.',
+  'card.repeats': 'Repeats: {rule}',
+
   // --- Comments, activity and trash ---------------------------------------------------------
   'comments.placeholder': 'Write a comment…',
   'comments.send': 'Comment',
