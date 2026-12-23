@@ -998,6 +998,25 @@ export const ko: Messages = {
   'dashboard.summary': '{sprint}: 스토리 포인트 {total}개 중 {remaining}개 남음.',
   'dashboard.asTable': '표로 보기',
   'dashboard.day': '날짜',
+  // AI agents (controllers/agents)
+  'agents.askDelete': '{agent}이(가) 보드 "{board}"(카드 {n}개)의 삭제를 요청해요. 삭제할까요?',
+  'agents.askDeleteDetail':
+    '전체 사본을 저장한 위치:\n{paths}\n\n직접 요청하지 않았다면 취소하세요.',
+  'agents.delete': '보드 삭제',
+  'agents.askArchive': '{agent}이(가) 보드 "{board}"(카드 {n}개)의 보관을 요청해요. 보관할까요?',
+  'agents.askArchiveDetail':
+    '보관한 보드는 더 이상 편집하거나 되돌릴 수 없어요. 전체 사본을 저장한 위치:\n{paths}\n\n직접 요청하지 않았다면 취소하세요.',
+  'agents.archive': '보드 보관',
+  'agents.pairTitle': 'AI 에이전트',
+  'agents.pairAsk':
+    '이 컴퓨터의 AI 에이전트가 이 브라우저의 보드를 읽고 변경할 수 있게 돼요. 보드를 삭제하거나 보관하기 전에는 항상 여기에서 물어봐요. 방금 "duckbord web pair"를 실행한 경우에만 허용하세요.',
+  'agents.pairAccept': '허용',
+  'agents.pairDone': '완료됐어요. 에이전트가 사용하는 동안 DuckBord를 열어 두세요.',
+  'agents.paired': '이 컴퓨터의 AI 에이전트가 이 브라우저의 보드를 사용할 수 있어요.',
+  'agents.pairHow':
+    '이 컴퓨터의 AI 에이전트가 이 보드를 사용하게 하려면 터미널에서 "duckbord web pair"를 실행하세요.',
+  'agents.unpair': '허용 중지',
+  'agents.goBoards': '내 보드로 이동',
 };
 
 export const pack: LocalePack = { messages: ko, templates: TEMPLATES_KO };

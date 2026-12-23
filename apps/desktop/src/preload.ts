@@ -4,7 +4,7 @@
  * and the main process checks each one.
  */
 import { contextBridge, ipcRenderer } from 'electron';
-import type { DesktopBridge } from '@devbord/shared';
+import type { AgentCall, DesktopBridge } from '@devbord/shared';
 
 const bridge: DesktopBridge = {
   platform: process.platform,
@@ -23,6 +23,18 @@ const bridge: DesktopBridge = {
     get: (boardId) => ipcRenderer.invoke('calendar:get', boardId),
     create: (boardId) => ipcRenderer.invoke('calendar:create', boardId),
     remove: (boardId) => ipcRenderer.invoke('calendar:remove', boardId),
+  },
+  agents: {
+    background: process.argv.includes('--duckbord-background'),
+    onShown: (run) => void ipcRenderer.once('agents:shown', () => run()),
+    onCall: (run) => {
+      ipcRenderer.removeAllListeners('agents:call');
+      ipcRenderer.on('agents:call', (_event, id: number, call: AgentCall) => {
+        void run(call).then((answer) => ipcRenderer.send('agents:answer', id, answer));
+      });
+      ipcRenderer.send('agents:ready');
+    },
+    ask: (question) => ipcRenderer.invoke('agents:ask', question),
   },
   setLocale: (locale) => ipcRenderer.send('app:locale', locale),
   log: (level, message, detail) => ipcRenderer.send('app:log', level, message, detail),

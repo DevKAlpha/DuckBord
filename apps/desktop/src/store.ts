@@ -29,6 +29,11 @@ const MIGRATIONS = [
      board_id TEXT PRIMARY KEY,
      token TEXT NOT NULL UNIQUE
    );`,
+  // Choices of the person about the desktop app itself (AI agents allowed…).
+  `CREATE TABLE settings (
+     key TEXT PRIMARY KEY,
+     value TEXT NOT NULL
+   );`,
 ];
 
 /** A board bigger than this is surely broken (the biggest real ones are a few MB). */
@@ -81,6 +86,10 @@ export function openStore(file: string, onBroken: (id: string) => void = () => {
     ),
     removeFeed: db.prepare('DELETE FROM calendar_feeds WHERE board_id = ?'),
     countFeeds: db.prepare('SELECT COUNT(*) AS n FROM calendar_feeds'),
+    getSetting: db.prepare('SELECT value FROM settings WHERE key = ?'),
+    setSetting: db.prepare(
+      'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+    ),
     boardForFeed: db.prepare(
       'SELECT boards.id, boards.data FROM calendar_feeds JOIN boards ON boards.id = calendar_feeds.board_id WHERE calendar_feeds.token = ?',
     ),
@@ -161,6 +170,14 @@ export function openStore(file: string, onBroken: (id: string) => void = () => {
     boardForFeed(token: string): unknown {
       const row = sql.boardForFeed.get(token) as { id: string; data: string } | undefined;
       return row ? parse(row) : null;
+    },
+
+    getSetting(key: string): string | null {
+      return (sql.getSetting.get(key) as { value: string } | undefined)?.value ?? null;
+    },
+
+    setSetting(key: string, value: string): void {
+      sql.setSetting.run(key, value);
     },
 
     close(): void {

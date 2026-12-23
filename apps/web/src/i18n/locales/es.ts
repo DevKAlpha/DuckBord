@@ -1011,6 +1011,27 @@ export const es = {
   'dashboard.summary': '{sprint}: quedan {remaining} de {total} story points.',
   'dashboard.asTable': 'Ver como tabla',
   'dashboard.day': 'Día',
+  // AI agents (controllers/agents)
+  'agents.askDelete':
+    '{agent} pide eliminar el tablero «{board}» ({n} tarjetas). ¿Quieres eliminarlo?',
+  'agents.askDeleteDetail':
+    'Se guardó una copia completa en:\n{paths}\n\nSi no lo pediste tú, cancela.',
+  'agents.delete': 'Eliminar tablero',
+  'agents.askArchive':
+    '{agent} pide archivar el tablero «{board}» ({n} tarjetas). ¿Quieres archivarlo?',
+  'agents.askArchiveDetail':
+    'Un tablero archivado ya no se puede editar ni desarchivar. Se guardó una copia completa en:\n{paths}\n\nSi no lo pediste tú, cancela.',
+  'agents.archive': 'Archivar tablero',
+  'agents.pairTitle': 'Agentes de IA',
+  'agents.pairAsk':
+    'Los agentes de IA de este equipo podrán leer y cambiar los tableros de este navegador. Para eliminar o archivar uno, siempre te preguntarán aquí. Acepta solo si acabas de ejecutar «duckbord web pair».',
+  'agents.pairAccept': 'Permitir',
+  'agents.pairDone': 'Listo. Deja DuckBord abierto mientras los agentes lo usan.',
+  'agents.paired': 'Los agentes de IA de este equipo pueden usar los tableros de este navegador.',
+  'agents.pairHow':
+    'Para que los agentes de IA de este equipo usen estos tableros, ejecuta «duckbord web pair» en una terminal.',
+  'agents.unpair': 'Dejar de permitirlo',
+  'agents.goBoards': 'Ir a mis tableros',
   // @append
 };
 

@@ -12,6 +12,8 @@ interface ConfirmRequest {
   /** Undefined: the dialog shows "Aceptar" in the current language. */
   confirmLabel?: string;
   danger: boolean;
+  /** Asked by an AI agent: see ConfirmOptions. */
+  guarded: boolean;
   resolve: (ok: boolean) => void;
 }
 
@@ -24,7 +26,20 @@ export interface ConfirmOptions {
   confirmLabel?: string;
   /** Red accept button, for destructive actions. */
   danger?: boolean;
+  /**
+   * The question comes from outside (an AI agent), at any moment: the person
+   * may be about to click or press Enter for something else. The focus goes to
+   * "Cancelar" and the accept button waits GUARD_MS, so nothing is accepted by
+   * accident.
+   */
+  guarded?: boolean;
 }
+
+/** How long the accept button of a guarded question waits. */
+export const GUARD_MS = 1500;
+
+/** Whether a question is on screen. A guarded one never replaces it. */
+export const isAsking = () => useConfirmStore.getState().request !== null;
 
 /** Asks the user to confirm. Resolves true on accept, false on cancel/Escape. */
 export function confirm(message: string, options: ConfirmOptions = {}): Promise<boolean> {
@@ -36,6 +51,7 @@ export function confirm(message: string, options: ConfirmOptions = {}): Promise<
         message,
         confirmLabel: options.confirmLabel,
         danger: options.danger ?? false,
+        guarded: options.guarded ?? false,
         resolve,
       },
     });

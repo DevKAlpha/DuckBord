@@ -7,6 +7,8 @@
  * - An error log (log.ts) with errors of the app, the database and the page.
  * - Native spellchecker in the app's language, with suggestions on right click.
  * - Subscribable calendar links on 127.0.0.1 (calendarServer.ts, story 50).
+ * - A door for the AI agents of this computer (agentDoor.ts), which can start
+ *   DuckBord with no window (--background).
  *
  * The app files are served from a private scheme (duckbord://app) instead of
  * file://: a real origin keeps localStorage, modules and fetch working as on
@@ -32,6 +34,9 @@ import path from 'node:path';
 // Bundled by esbuild: the public version (0.1A), not the numeric one npm needs.
 import pkg from '../package.json';
 import { pathToFileURL } from 'node:url';
+import type { AgentAnswer, AgentCall } from '@devbord/shared';
+import catalog from '../../web/src/controllers/agents/catalog.json';
+import { createAgentDoor, plain, type AgentDoor } from './agentDoor';
 import { createCalendarServer, newFeedToken, type CalendarServer } from './calendarServer';
 import { createLog, describe, type Level } from './log';
 import { openStore, type Store } from './store';
@@ -64,6 +69,9 @@ const webRoot = path.join(__dirname, '..', 'web');
 let store: Store | null = null;
 let calendar: CalendarServer | null = null;
 let win: BrowserWindow | null = null;
+let door: AgentDoor | null = null;
+/** Started by an agent: no window until a person opens DuckBord. */
+let background = process.argv.includes('--background');
 let lang: Lang = langOf(app.getLocale());
 const texts = (): Texts => TEXTS[lang];
 
@@ -128,13 +136,167 @@ function bridge() {
     if (!db.hasFeeds()) await calendar?.stop();
   });
   ipcMain.on('app:locale', (event, locale: unknown) => {
-    if (fromApp(event) && typeof locale === 'string') applyLanguage(langOf(locale));
+    if (!fromApp(event) || typeof locale !== 'string') return;
+    // For the next start: an agent's dialog may come before the page does.
+    store?.setSetting('lang', langOf(locale));
+    applyLanguage(langOf(locale));
   });
   ipcMain.on('app:log', (event, level: unknown, message: unknown, detail: unknown) => {
     if (!fromApp(event)) return;
     const safe: Level = level === 'error' || level === 'warn' ? level : 'info';
     log.write(safe, 'page', String(message), typeof detail === 'string' ? detail : undefined);
   });
+}
+
+// ─── AI agents (DuckBord_MCP) ───────────────────────────────────────────────
+
+/** With no window, DuckBord closes after this long without calls. */
+const IDLE_MS = 10 * 60_000;
+/** The page answers slowly while the person decides, never slower than this. */
+const PAGE_MS = 120_000;
+const PAGE_START_MS = 30_000;
+
+/** The calls the page is answering. */
+const calls = new Map<number, (answer: AgentAnswer) => void>();
+let lastCall = 0;
+let lastUse = Date.now();
+/** Questions on screen: DuckBord does not close under them. */
+let questions = 0;
+
+/** Resolves when the page can answer agents; a new one after each load. */
+let page = newPage();
+function newPage() {
+  let ready = () => {};
+  const promise = new Promise<null>((resolve) => (ready = () => resolve(null)));
+  return { promise, ready };
+}
+const failed = (text: string): AgentAnswer => ({ ok: false, text });
+
+/** The page went away (reload, crash, closed): nobody will answer its calls. */
+function pageGone() {
+  page = newPage();
+  for (const answer of calls.values()) answer(failed('DuckBord closed in the middle. Try again.'));
+  calls.clear();
+}
+
+async function askPage(call: AgentCall): Promise<AgentAnswer> {
+  lastUse = Date.now();
+  const late = (ms: number, text: string) =>
+    new Promise<AgentAnswer>((resolve) => setTimeout(() => resolve(failed(text)), ms).unref());
+  if (!win) createWindow();
+  const early = await Promise.race([
+    page.promise,
+    late(PAGE_START_MS, 'DuckBord takes too long to open. Look at its window, or try again.'),
+  ]);
+  if (early) return early;
+  const id = ++lastCall;
+  const answer = new Promise<AgentAnswer>((resolve) => calls.set(id, resolve));
+  win?.webContents.send('agents:call', id, call);
+  return Promise.race([answer, late(PAGE_MS, 'DuckBord did not answer in time.')]).finally(() => {
+    calls.delete(id);
+    lastUse = Date.now();
+  });
+}
+
+/**
+ * A dialog of the system. Cancel is the button Enter and Escape press, so
+ * someone who was typing elsewhere never accepts by accident.
+ */
+async function askPerson(message: string, detail: string, accept: string, cancel: string) {
+  questions++;
+  try {
+    const options = {
+      type: 'warning' as const,
+      title: 'DuckBord',
+      message,
+      detail,
+      buttons: [cancel, accept],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    };
+    const parent = win?.isVisible() ? win : null;
+    if (parent) parent.flashFrame(true);
+    const { response } = await (parent
+      ? dialog.showMessageBox(parent, options)
+      : dialog.showMessageBox(options));
+    return response === 1;
+  } finally {
+    questions--;
+    lastUse = Date.now();
+  }
+}
+
+/** Whether the person lets agents in; asked once, changed in the File menu. */
+const agentsAllowed = () => store?.getSetting('agents') ?? null;
+let consent: Promise<boolean> | null = null;
+
+function allowAgents(allow: boolean) {
+  store?.setSetting('agents', allow ? 'yes' : 'no');
+  log.write('info', 'agents', allow ? 'AI agents allowed' : 'AI agents not allowed');
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menu()));
+}
+
+function askConsent(agent: string): Promise<boolean> {
+  const known = agentsAllowed();
+  if (known) return Promise.resolve(known === 'yes');
+  const t = texts();
+  consent ??= askPerson(fill(t.agentsAsk, { agent }), t.agentsAskDetail, t.agentsYes, t.agentsNo)
+    .then((yes) => {
+      // The menu may have answered meanwhile: the last word is the dialog's.
+      allowAgents(yes);
+      return yes;
+    })
+    .finally(() => (consent = null));
+  return consent;
+}
+
+function openAgentDoor() {
+  door = createAgentDoor({
+    dir: path.join(dataDir, 'agents'),
+    version: pkg.displayVersion,
+    // The same bytes as the file, so the MCP server can compare them.
+    catalog: `${JSON.stringify(catalog, null, 2)}\n`,
+    allow: askConsent,
+    answer: askPage,
+    log: (message, detail) => log.write('warn', 'agents', message, detail),
+  });
+  ipcMain.on('agents:ready', (event) => {
+    if (fromApp(event)) page.ready();
+  });
+  ipcMain.on('agents:answer', (event, id: unknown, answer: unknown) => {
+    if (!fromApp(event) || typeof id !== 'number') return;
+    const { ok, text, data } = (answer ?? {}) as Partial<AgentAnswer>;
+    calls.get(id)?.({ ok: ok === true, text: String(text ?? ''), data });
+  });
+  ipcMain.handle('agents:ask', (event, question: unknown) => {
+    if (!fromApp(event)) throw new Error('Not available');
+    const { message, detail, accept, cancel } = (question ?? {}) as Record<string, unknown>;
+    return askPerson(
+      plain(String(message), 400),
+      // Its lines are ours; each one was cleaned by the page.
+      String(detail).slice(0, 4_000),
+      plain(String(accept), 40),
+      plain(String(cancel), 40),
+    );
+  });
+  void door.open();
+  setInterval(() => {
+    if (background && !questions && !calls.size && Date.now() - lastUse > IDLE_MS) app.quit();
+  }, 30_000).unref();
+}
+
+/** A person opened DuckBord: from now on it is an app like any other. */
+function showWindow() {
+  if (!win) return createWindow();
+  if (background) {
+    background = false;
+    win.webContents.setBackgroundThrottling(true);
+    win.webContents.send('agents:shown');
+  }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
 }
 
 /** Menus and spellchecker in the app's language. */
@@ -192,7 +354,16 @@ function menu(): MenuItemConstructorOptions[] {
       : []),
     {
       label: t.file,
-      submenu: [isMac ? { role: 'close', label: t.close } : { role: 'quit', label: t.quit }],
+      submenu: [
+        {
+          label: t.agents,
+          type: 'checkbox',
+          checked: agentsAllowed() === 'yes',
+          click: (item) => allowAgents(item.checked),
+        },
+        { type: 'separator' },
+        isMac ? { role: 'close', label: t.close } : { role: 'quit', label: t.quit },
+      ],
     },
     {
       label: t.edit,
@@ -302,10 +473,20 @@ function createWindow() {
       sandbox: true,
       nodeIntegration: false,
       spellcheck: true,
+      // A hidden page is slowed down, and agents would wait for its timers.
+      backgroundThrottling: !background,
+      additionalArguments: background ? ['--duckbord-background'] : [],
     },
   });
   const contents = win.webContents;
-  win.once('ready-to-show', () => win?.show());
+  win.once('ready-to-show', () => {
+    if (!background) win?.show();
+  });
+  // Before the first load too: the promise of a page that never came is dropped.
+  contents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) pageGone();
+  });
+  contents.on('render-process-gone', pageGone);
   // Links and popups go to the browser; the window only shows DuckBord.
   contents.setWindowOpenHandler(({ url }) => {
     openExternal(url);
@@ -336,7 +517,10 @@ function createWindow() {
     log.write('error', 'preload', ...describe(err)),
   );
   win.on('unresponsive', () => log.write('warn', 'window', 'The window stopped responding'));
-  win.on('closed', () => (win = null));
+  win.on('closed', () => {
+    win = null;
+    pageGone();
+  });
   void contents.loadURL(`${ORIGIN}/index.html`);
 }
 
@@ -347,10 +531,10 @@ if (process.platform === 'win32') app.setAppUserModelId('io.github.devkalpha.duc
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (!win) return;
-    if (win.isMinimized()) win.restore();
-    win.focus();
+  app.on('second-instance', (_event, argv) => {
+    // An agent that did not find the door yet: DuckBord is already on its way.
+    if (argv.includes('--background')) return;
+    showWindow();
   });
 
   app.on('render-process-gone', (_event, _contents, details) =>
@@ -406,17 +590,18 @@ if (!app.requestSingleInstanceLock()) {
     // Calendar apps keep asking for their links: serve them as soon as DuckBord opens.
     if (store.hasFeeds()) void calendar.start();
     bridge();
-    applyLanguage(lang);
+    // Not known before the app is ready.
+    applyLanguage(langOf(store.getSetting('lang') ?? app.getLocale()));
     createWindow();
-    app.on('activate', () => {
-      if (!win) createWindow();
-    });
+    openAgentDoor();
+    app.on('activate', showWindow);
   });
 
   app.on('window-all-closed', () => {
     if (!isMac) app.quit();
   });
   app.on('will-quit', () => {
+    door?.close();
     void calendar?.stop();
     store?.close();
     log.write('info', 'app', 'DuckBord closed');

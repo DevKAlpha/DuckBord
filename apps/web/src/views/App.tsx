@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
+import { openAgentDoor } from '../controllers/agents/door';
 import { useBoardController } from '../controllers/boardController';
 import { useLobby } from '../controllers/lobbyController';
 import { watchMotion } from '../controllers/motionController';
@@ -7,8 +8,10 @@ import { watchCalendarFeeds } from '../controllers/calendarFeedController';
 import { usePreferences } from '../controllers/preferencesController';
 import { ConfirmHost } from '../design';
 import { useT } from '../i18n';
+import { desktop } from '../models/desktop';
 import { SpellAssist } from './components/SpellAssist';
 import { PixelCursor } from './cursor/PixelCursor';
+import { AgentPairPage } from './pages/AgentPairPage';
 import { BoardPage } from './pages/BoardPage';
 import { BoardsPage } from './pages/BoardsPage';
 import { OnboardingPage } from './pages/OnboardingPage';
@@ -32,14 +35,27 @@ export function App() {
   const t = useT();
 
   useEffect(() => {
-    void useBoardController.getState().load();
+    // AI agents are answered once the boards are there (DuckBord_MCP).
+    let closeDoor = () => {};
+    let gone = false;
+    void useBoardController
+      .getState()
+      .load()
+      .then(() => {
+        if (!gone) closeDoor = openAgentDoor();
+      });
     // Say hello to the lobby: every open DuckBord is a duck on the home page.
-    void useLobby.getState().start();
+    // Not when an agent started DuckBord with no window: nobody is there.
+    const greet = () => void useLobby.getState().start();
+    if (desktop?.agents?.background) desktop.agents.onShown(greet);
+    else greet();
     // Public calendar links follow their boards (story 50).
     const stopFeeds = watchCalendarFeeds();
     // Adapt animations to the machine, and keep drags smooth.
     const stopMotion = watchMotion();
     return () => {
+      gone = true;
+      closeDoor();
       stopFeeds();
       stopMotion();
     };
@@ -69,6 +85,7 @@ export function App() {
         <Route path="/b/:boardId" element={<BoardPage />} />
         <Route path="/join/:boardId/:key" element={<JoinPage />} />
         <Route path="/watch/:boardId/:key" element={<JoinPage watch />} />
+        <Route path="/agents/:key?" element={<AgentPairPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </HashRouter>

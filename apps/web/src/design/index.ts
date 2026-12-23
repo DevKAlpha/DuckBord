@@ -11,7 +11,7 @@ export { PixelScroll } from './components/PixelScroll';
 export { Badge } from './components/Badge';
 export { cx } from './cx';
 export { ConfirmHost } from './components/ConfirmDialog';
-export { confirm, type ConfirmOptions } from './confirm';
+export { confirm, isAsking, type ConfirmOptions } from './confirm';
 export {
   animateFlash,
   animateIn,

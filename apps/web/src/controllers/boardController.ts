@@ -54,12 +54,40 @@ export const setGithubSink = (sink: GithubSink | null) => {
   githubSink = sink;
 };
 
+/** The AI agent acting right now (see actingAs), or null: the person is. */
+let acting: string | null = null;
+
 /**
- * Who is acting, for comments, activity and the trash: the team name on team
- * boards (null until the person gives one), null on personal boards.
+ * Runs `run` in the name of an AI agent: comments, activity and the trash say
+ * who did it. The actions are the ones a person uses, so rules, mirrors and
+ * the team work the same. Synchronous on purpose: nothing the person does can
+ * slip in between and be signed by the agent.
+ */
+export function actingAs<T>(agent: string, run: () => T): T {
+  const before = acting;
+  acting = agent;
+  try {
+    return run();
+  } finally {
+    acting = before;
+  }
+}
+
+/**
+ * Who is acting, for comments, activity and the trash: the AI agent, if one
+ * is; the team name on team boards (null until the person gives one); null on
+ * personal boards.
  */
 const actor = (board: Board): ops.Actor =>
-  board.mode === 'team' ? useIdentity.getState().name.trim() || null : null;
+  acting ?? (board.mode === 'team' ? useIdentity.getState().name.trim() || null : null);
+
+/** Writes on their way to storage (see whenSaved). */
+const saving = new Set<Promise<void>>();
+
+/** Resolves when every change made so far is stored: an agent is told "done" only then. */
+export const whenSaved = async (): Promise<void> => {
+  await Promise.all([...saving]);
+};
 
 /** Card fields whose changes show in the card's activity ("Cambió el título"). */
 const TRACKED_FIELDS = [
@@ -225,6 +253,11 @@ export interface BoardState {
    * structure edits (linked to GitHub, archived, watched).
    */
   editBoard: (boardId: string, edits: ops.BoardEdit[]) => ops.BoardEdit[] | null;
+  /**
+   * Puts boards back as they were, to undo what an AI agent did (its caller
+   * checks that nobody changed them since). Only boards that still exist.
+   */
+  putBack: (boards: Board[]) => void;
 }
 
 /**
@@ -234,11 +267,14 @@ export interface BoardState {
 export function createBoardController(repo: BoardRepository) {
   return create<BoardState>((set, get) => {
     /** Persists a board. Failures are surfaced in state but never lose the optimistic update. */
-    const persist = (board: Board) =>
-      repo.save(board).catch((e: unknown) => {
+    const persist = (board: Board) => {
+      const write = repo.save(board).catch((e: unknown) => {
         console.error('[devbord] Failed to save board', e);
         set({ error: t('errors.save') });
       });
+      saving.add(write);
+      return write.finally(() => saving.delete(write));
+    };
 
     /** Applies a pure operation to one board, then persists it if it changed. */
     const mutate = (
@@ -507,6 +543,16 @@ export function createBoardController(repo: BoardRepository) {
           return automate(b, result.board);
         });
         return undo;
+      },
+      putBack: (before) => {
+        for (const board of before) {
+          const current = get().boards.find((b) => b.id === board.id);
+          if (!current || current.archivedAt || ops.isObserver(current)) continue;
+          // A new date: teammates and other tabs take it as the latest change.
+          const next = { ...board, updatedAt: new Date().toISOString() };
+          set({ boards: get().boards.map((b) => (b.id === board.id ? next : b)) });
+          void persist(next);
+        }
       },
       runSchedules: (id) =>
         mutate(id, (b) => {
