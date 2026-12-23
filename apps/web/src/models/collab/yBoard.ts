@@ -44,6 +44,8 @@ const META_KEYS = [
   'rules',
   // Custom fields (story 42): one value, like the labels.
   'fields',
+  // Sprint dates (story 35): one value too.
+  'sprints',
   'createdAt',
   'updatedAt',
 ] as const;

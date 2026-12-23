@@ -511,6 +511,29 @@ const ICONS = {
     [3, 3, 4, 4],
     [10, 10, 2, 2],
   ],
+  // Rows and a column: the Table view (story 33).
+  table: [
+    [1, 2, 14, 3],
+    [1, 5, 2, 9],
+    [13, 5, 2, 9],
+    [1, 13, 14, 2],
+    [3, 8, 10, 1],
+    [3, 11, 10, 1],
+    [6, 5, 1, 8],
+  ],
+  // Staggered bars over time: the Timeline view (story 40).
+  timeline: [
+    [1, 2, 8, 3],
+    [5, 7, 9, 3],
+    [3, 12, 6, 3],
+  ],
+  // Columns on a baseline: the Dashboard (story 35).
+  chart: [
+    [1, 14, 14, 1],
+    [2, 9, 3, 5],
+    [6, 4, 3, 10],
+    [10, 7, 3, 7],
+  ],
   sparkle: [
     [6, 3, 2, 2],
     [6, 11, 2, 2],

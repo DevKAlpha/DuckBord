@@ -19,6 +19,9 @@ import { useRulesPanel, useScheduledRules } from '../../controllers/rulesControl
 import { useFilterInAddress } from '../../controllers/filterController';
 import { useMediaQuery } from '../components/useMediaQuery';
 import { CalendarView } from '../board/CalendarView';
+import { TableView } from '../board/table/TableView';
+import { TimelineView } from '../board/timeline/TimelineView';
+import { DashboardView } from '../board/dashboard/DashboardView';
 import { ConnectionsModal } from '../connections/ConnectionsModal';
 import { GithubBadge } from '../connections/GithubBadge';
 import { useGithub } from '../../controllers/githubController';
@@ -72,6 +75,17 @@ function ToolButton({
   );
 }
 
+type View = 'board' | 'calendar' | 'table' | 'timeline' | 'dashboard';
+const VIEWS: { id: View; icon: IconName }[] = [
+  { id: 'board', icon: 'board' },
+  { id: 'calendar', icon: 'calendar' },
+  { id: 'table', icon: 'table' },
+  { id: 'timeline', icon: 'timeline' },
+  { id: 'dashboard', icon: 'chart' },
+];
+/** Views that scroll with the page; the others keep the header and scroll inside. */
+const PAGE_SCROLL: ReadonlySet<View> = new Set(['calendar', 'dashboard']);
+
 /** Stable empty list while the board loads, so the address sync does not rerun. */
 const NO_LABELS: Label[] = [];
 
@@ -88,8 +102,9 @@ export function BoardPage() {
   const [connections, setConnections] = useState(false);
   const [trash, setTrash] = useState(false);
   const [aiEdit, setAiEdit] = useState(false);
-  // Kanban or calendar (story 34): a way of looking, not saved with the board.
-  const [view, setView] = useState<'board' | 'calendar'>('board');
+  // Kanban, calendar (34), table (33), timeline (40) or dashboard (35): a way of
+  // looking, not saved with the board.
+  const [view, setView] = useState<View>('board');
   const team = board?.mode === 'team';
   // Opened with a read-only link (story 43): the board is shown, nothing is edited.
   const watching = Boolean(board && isObserver(board));
@@ -172,9 +187,12 @@ export function BoardPage() {
   return (
     <AppShell>
       <SkinBackdrop skin={board.skin} />
-      {/* Kanban: the header stays and each column scrolls. Calendar: one scroll under
-          the top bar, header included, so a short laptop screen shows more weeks. */}
-      <div className={cx('flex min-h-0 flex-1 flex-col', view === 'calendar' && 'overflow-y-auto')}>
+      {/* Kanban, table and timeline: the header stays and the view scrolls inside.
+          Calendar and dashboard: one scroll under the top bar, header included, so a
+          short laptop screen shows more of them. */}
+      <div
+        className={cx('flex min-h-0 flex-1 flex-col', PAGE_SCROLL.has(view) && 'overflow-y-auto')}
+      >
         <header className="mx-auto flex w-full max-w-[1600px] flex-wrap items-end gap-x-4 gap-y-2 px-4 pt-5 pb-3 short:pt-2 short:pb-2">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             {/* The view toggle sits by the switcher: next to the name it would squeeze it. */}
@@ -185,20 +203,27 @@ export function BoardPage() {
                 aria-label={t('calendarView.switch')}
                 className="flex shrink-0 rounded-lg border border-line-soft p-0.5"
               >
-                {(['board', 'calendar'] as const).map((v) => (
-                  <button
-                    key={v}
-                    aria-pressed={view === v}
-                    className={cx(
-                      'inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-xs',
-                      view === v ? 'bg-surface-3 text-ink' : 'text-muted hover:text-ink',
-                    )}
-                    onClick={() => setView(v)}
-                  >
-                    <PixelIcon name={v} size={12} />
-                    {t(`calendarView.${v}View`)}
-                  </button>
-                ))}
+                {VIEWS.map(({ id: v, icon }) => {
+                  // Laptops: only the open view keeps its name, so the row fits.
+                  const name = t(`calendarView.${v}View`);
+                  const iconOnly = compact && view !== v;
+                  return (
+                    <button
+                      key={v}
+                      aria-pressed={view === v}
+                      aria-label={iconOnly ? name : undefined}
+                      data-cursor-hint={iconOnly ? name : undefined}
+                      className={cx(
+                        'inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-xs',
+                        view === v ? 'bg-surface-3 text-ink' : 'text-muted hover:text-ink',
+                      )}
+                      onClick={() => setView(v)}
+                    >
+                      <PixelIcon name={icon} size={12} />
+                      {!iconOnly && <span className="max-sm:sr-only">{name}</span>}
+                    </button>
+                  );
+                })}
               </div>
             </div>
             <div className="flex min-w-0 items-center gap-2">
@@ -333,12 +358,18 @@ export function BoardPage() {
           key={board.id}
           className={cx(
             'mx-auto w-full max-w-[1600px] flex-1 animate-page-in',
-            view === 'board' && 'min-h-0',
+            !PAGE_SCROLL.has(view) && 'min-h-0',
           )}
         >
           {/* key: switching boards starts with a clean canvas (no open card or drag state). */}
           {view === 'calendar' ? (
             <CalendarView key={board.id} board={board} team={team} readOnly={watching} />
+          ) : view === 'table' ? (
+            <TableView key={board.id} board={board} team={team} readOnly={watching} />
+          ) : view === 'timeline' ? (
+            <TimelineView key={board.id} board={board} team={team} readOnly={watching} />
+          ) : view === 'dashboard' ? (
+            <DashboardView key={board.id} board={board} readOnly={watching} />
           ) : (
             <BoardCanvas key={board.id} board={board} team={team} readOnly={watching} />
           )}

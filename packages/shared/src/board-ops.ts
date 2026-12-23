@@ -96,6 +96,7 @@ export function createBoard(input: NewBoardInput): Board {
     rules: [],
     members: [],
     fields: [],
+    sprints: [],
     columns: (input.columnTitles ?? []).map((title, i) => ({
       id: newId(),
       title,

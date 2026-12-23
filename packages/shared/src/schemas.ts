@@ -390,6 +390,23 @@ export type Rule = z.infer<typeof RuleSchema>;
  * Boards are small, and this keeps moves atomic: one write, no ordering
  * fields to rebalance.
  */
+/** How many sprints with dates a board remembers (story 35). */
+export const SPRINTS_SIZE = 50;
+
+/**
+ * The dates of a sprint (story 35), so the dashboard draws its burndown. A
+ * card's sprint is still its name (`Card.sprint`); this only adds when that
+ * sprint runs. Days are YYYY-MM-DD, both included.
+ */
+export const SprintSchema = z
+  .object({
+    name: z.string().trim().min(1).max(30),
+    start: z.iso.date(),
+    end: z.iso.date(),
+  })
+  .refine((s) => s.start <= s.end, { message: 'The sprint ends before it starts' });
+export type Sprint = z.infer<typeof SprintSchema>;
+
 export const BoardSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1).max(80),
@@ -434,6 +451,11 @@ export const BoardSchema = z.object({
   members: z.array(MemberSchema).max(MEMBERS_SIZE).default([]),
   /** Custom fields (story 42). Not on boards linked to GitHub: their Project has its own. */
   fields: z.array(CustomFieldSchema).max(CUSTOM_FIELDS_SIZE).default([]),
+  /**
+   * Sprint dates (story 35), by sprint name. Boards linked to GitHub take them
+   * from the Project iterations instead.
+   */
+  sprints: z.array(SprintSchema).max(SPRINTS_SIZE).default([]),
   columns: z.array(ColumnSchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

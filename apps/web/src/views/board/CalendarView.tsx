@@ -26,7 +26,6 @@ import {
 import {
   CARD_TITLE_MAX,
   PROFILE_FEATURES,
-  canMirror,
   findCard,
   type Board,
   type Card,
@@ -36,11 +35,9 @@ import { Button, IconButton, Input, PixelIcon, cx } from '../../design';
 import { useBoardController } from '../../controllers/boardController';
 import { cardMatches, isFilterActive, useBoardFilter } from '../../controllers/filterController';
 import { useIdentity } from '../../controllers/identityController';
-import { useFieldsPanel } from '../../controllers/fieldsController';
 import { dateFormat, useT } from '../../i18n';
-import { CardDetailModal } from './CardDetailModal';
+import { BoardCardDetail } from './BoardCardDetail';
 import { CalendarFeedModal } from './CalendarFeedModal';
-import { cardButtons } from './rules/describeRule';
 import {
   addDays,
   dateOf,
@@ -349,7 +346,6 @@ export function CalendarView({
         );
   const step = (n: number) =>
     setAnchor(mode === 'month' ? shiftMonth(anchor, n) : addDays(anchor, n * 7));
-  const openCard = openCardId ? findCard(board, openCardId) : null;
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 px-4 pt-2 pb-6">
@@ -508,27 +504,12 @@ export function CalendarView({
         </DragOverlay>
       </DndContext>
 
-      <CardDetailModal
-        card={openCard?.card ?? null}
-        columnTitle={openCard?.column.title}
-        labels={board.labels}
-        features={features}
-        board={board.github ? board : undefined}
-        columns={board.columns}
+      <BoardCardDetail
+        board={board}
+        cardId={openCardId}
         team={team}
         readOnly={readOnly}
         onClose={() => setOpenCardId(null)}
-        onSave={(cardId, patch, ai) => ctrl().updateCard(board.id, cardId, patch, ai)}
-        onDelete={(cardId) => ctrl().removeCard(board.id, cardId)}
-        onComment={(cardId, text) => ctrl().addComment(board.id, cardId, text)}
-        onRemoveComment={(cardId, commentId) => ctrl().removeComment(board.id, cardId, commentId)}
-        buttons={cardButtons(board)}
-        members={team ? board.members : undefined}
-        me={me}
-        customFields={board.github ? undefined : board.fields}
-        onManageFields={board.github ? undefined : () => useFieldsPanel.getState().open(board.id)}
-        mirrorBoardId={canMirror(board) ? board.id : undefined}
-        onButton={(cardId, ruleId, patch) => ctrl().runButton(board.id, cardId, ruleId, patch)}
       />
       <CalendarFeedModal open={subscribing} board={board} onClose={() => setSubscribing(false)} />
     </div>
