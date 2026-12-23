@@ -131,14 +131,22 @@ html[data-pixel-cursor]
     var(--pc-ink) left bottom / var(--pc-px) var(--pc-arm),
     var(--pc-ink) right bottom / var(--pc-arm) var(--pc-px),
     var(--pc-ink) right bottom / var(--pc-px) var(--pc-arm),
-    var(--pc-gap) left var(--pc-px) top var(--pc-px) / calc(var(--pc-arm) - var(--pc-px)) var(--pc-px),
-    var(--pc-gap) left var(--pc-px) top var(--pc-px) / var(--pc-px) calc(var(--pc-arm) - var(--pc-px)),
-    var(--pc-gap) right var(--pc-px) top var(--pc-px) / calc(var(--pc-arm) - var(--pc-px)) var(--pc-px),
-    var(--pc-gap) right var(--pc-px) top var(--pc-px) / var(--pc-px) calc(var(--pc-arm) - var(--pc-px)),
-    var(--pc-gap) left var(--pc-px) bottom var(--pc-px) / calc(var(--pc-arm) - var(--pc-px)) var(--pc-px),
-    var(--pc-gap) left var(--pc-px) bottom var(--pc-px) / var(--pc-px) calc(var(--pc-arm) - var(--pc-px)),
-    var(--pc-gap) right var(--pc-px) bottom var(--pc-px) / calc(var(--pc-arm) - var(--pc-px)) var(--pc-px),
-    var(--pc-gap) right var(--pc-px) bottom var(--pc-px) / var(--pc-px) calc(var(--pc-arm) - var(--pc-px));
+    var(--pc-gap) left var(--pc-px) top var(--pc-px) / calc(var(--pc-arm) - var(--pc-px))
+      var(--pc-px),
+    var(--pc-gap) left var(--pc-px) top var(--pc-px) / var(--pc-px)
+      calc(var(--pc-arm) - var(--pc-px)),
+    var(--pc-gap) right var(--pc-px) top var(--pc-px) / calc(var(--pc-arm) - var(--pc-px))
+      var(--pc-px),
+    var(--pc-gap) right var(--pc-px) top var(--pc-px) / var(--pc-px)
+      calc(var(--pc-arm) - var(--pc-px)),
+    var(--pc-gap) left var(--pc-px) bottom var(--pc-px) / calc(var(--pc-arm) - var(--pc-px))
+      var(--pc-px),
+    var(--pc-gap) left var(--pc-px) bottom var(--pc-px) / var(--pc-px)
+      calc(var(--pc-arm) - var(--pc-px)),
+    var(--pc-gap) right var(--pc-px) bottom var(--pc-px) / calc(var(--pc-arm) - var(--pc-px))
+      var(--pc-px),
+    var(--pc-gap) right var(--pc-px) bottom var(--pc-px) / var(--pc-px)
+      calc(var(--pc-arm) - var(--pc-px));
   background-repeat: no-repeat;
   transition: opacity 60ms steps(2, end);
 }

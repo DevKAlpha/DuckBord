@@ -16,6 +16,7 @@ const entry = (at: string, kind: Activity['kind'], to: string, from: string | nu
   to,
   fields: [],
   rule: null,
+  ai: false,
 });
 
 /**

@@ -162,7 +162,11 @@ export interface BoardState {
     title: string,
     extra?: Pick<CardPatch, 'dueDate' | 'reminder'> & { index?: number },
   ) => void;
-  updateCard: (boardId: string, cardId: string, patch: CardPatch) => void;
+  /**
+   * Edits a card. `ai`: fields the person filled in with the AI assistant
+   * (story 46); the activity marks them apart from their own edits.
+   */
+  updateCard: (boardId: string, cardId: string, patch: CardPatch, ai?: string[]) => void;
   /** Sends the card to the board's trash (deletes it for good on linked boards). */
   removeCard: (boardId: string, cardId: string) => void;
   /** Takes a card out of the trash, back into its column. */
@@ -376,7 +380,7 @@ export function createBoardController(repo: BoardRepository) {
             },
           ],
         ),
-      updateCard: (id, cardId, patch) => {
+      updateCard: (id, cardId, patch, ai = []) => {
         const board = get().boards.find((b) => b.id === id);
         const before = board ? ops.findCard(board, cardId)?.card : undefined;
         mutate(
@@ -384,9 +388,22 @@ export function createBoardController(repo: BoardRepository) {
           (b) => {
             const next = ops.updateCard(b, cardId, patch);
             const fields = changedFields(before, patch);
-            const edited = fields.length
-              ? ops.recordActivity(next, [cardId], { kind: 'edited', by: actor(b), fields })
-              : next;
+            const own = fields.filter((f) => !ai.includes(f));
+            const assisted = fields.filter((f) => ai.includes(f));
+            let edited = next;
+            if (own.length)
+              edited = ops.recordActivity(edited, [cardId], {
+                kind: 'edited',
+                by: actor(b),
+                fields: own,
+              });
+            if (assisted.length)
+              edited = ops.recordActivity(edited, [cardId], {
+                kind: 'edited',
+                by: actor(b),
+                fields: assisted,
+                ai: true,
+              });
             return automate(b, edited);
           },
           () => {

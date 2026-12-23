@@ -159,6 +159,11 @@ export const ActivitySchema = z.object({
   fields: z.array(z.string()).default([]),
   /** The automation (Rule.id) that did it (story 36); null: a person did. */
   rule: z.string().nullable().default(null),
+  /**
+   * Written by the AI assistant (story 46) and accepted by `by` after reviewing
+   * it: a card it proposed, or the fields it filled in.
+   */
+  ai: z.boolean().default(false),
 });
 export type Activity = z.infer<typeof ActivitySchema>;
 

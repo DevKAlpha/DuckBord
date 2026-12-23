@@ -690,7 +690,7 @@ export function BoardCanvas({
         onButton={(cardId, ruleId, patch) => ctrl().runButton(board.id, cardId, ruleId, patch)}
         readOnly={readOnly}
         onClose={() => setOpenCardId(null)}
-        onSave={(cardId, patch) => ctrl().updateCard(board.id, cardId, patch)}
+        onSave={(cardId, patch, ai) => ctrl().updateCard(board.id, cardId, patch, ai)}
         onDelete={(cardId) =>
           void animateOut(flipNode(cardId)).then(() => ctrl().removeCard(board.id, cardId))
         }

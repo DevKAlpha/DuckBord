@@ -10,6 +10,7 @@ import {
   PrioritySchema,
   STORY_POINTS,
   cleanFieldValues,
+  newId,
   StoryPointsSchema,
   type Board,
   type Card,
@@ -36,6 +37,7 @@ import {
 } from '../../design';
 import { CARD_TYPE_META, PRIORITY_META, recurrenceText } from './cardMeta';
 import { CardChecklist } from './CardChecklist';
+import { CardAssistant } from './CardAssistant';
 import { CardActivity } from './CardActivity';
 import { Avatar } from '../team/TeamBar';
 import { CardFields } from './fields/CardFields';
@@ -56,7 +58,8 @@ export interface CardDetailModalProps {
   labels: Label[];
   features: ProfileFeatures;
   onClose: () => void;
-  onSave: (cardId: string, patch: CardPatch) => void;
+  /** `ai`: the fields filled in with the AI assistant, marked so in the activity (story 46). */
+  onSave: (cardId: string, patch: CardPatch, ai?: string[]) => void;
   onDelete: (cardId: string) => void;
   /** The board, when it mirrors a GitHub Project: adds the GitHub panel and field rules. */
   board?: Board;
@@ -142,6 +145,10 @@ function CardForm({
     fieldValues: card.fieldValues,
   });
   const set = (patch: CardPatch) => setDraft((d) => ({ ...d, ...patch }));
+  // Fields where the person accepted something from the AI assistant (story 46).
+  const [aiFields, setAiFields] = useState<string[]>([]);
+  const assisted = (field: string) =>
+    setAiFields((fields) => (fields.includes(field) ? fields : [...fields, field]));
   const labelIds = draft.labelIds ?? [];
   const assignees = draft.assignees ?? [];
   const fieldValues = draft.fieldValues ?? {};
@@ -165,7 +172,7 @@ function CardForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (!canSave || readOnly) return;
-        onSave(card.id, saved());
+        onSave(card.id, saved(), aiFields);
         onClose();
       }}
     >
@@ -199,6 +206,29 @@ function CardForm({
         </Field>
 
         <CardChecklist items={draft.checklist ?? []} onChange={(checklist) => set({ checklist })} />
+
+        {!readOnly && (
+          <CardAssistant
+            card={{ ...card, ...draft } as Card}
+            pending={aiFields.length > 0}
+            onSummary={(text) => {
+              const description = draft.description?.trim();
+              set({
+                description: `**${t('ai.card.summaryHeading')}:** ${text}${description ? `\n\n${description}` : ''}`,
+              });
+              assisted('description');
+            }}
+            onSubtasks={(items) => {
+              set({
+                checklist: [
+                  ...(draft.checklist ?? []),
+                  ...items.map((text) => ({ id: newId(), text, done: false })),
+                ],
+              });
+              assisted('checklist');
+            }}
+          />
+        )}
 
         {labels.length > 0 && (
           <fieldset className="flex flex-col gap-1.5">
