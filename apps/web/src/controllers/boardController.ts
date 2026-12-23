@@ -214,6 +214,12 @@ export interface BoardState {
   runButton: (boardId: string, cardId: string, ruleId: string, patch?: CardPatch) => void;
   /** Runs the scheduled automations whose time has come (once each). */
   runSchedules: (boardId: string) => void;
+  /**
+   * Applies a change described in words (story 48) as one step. Returns the
+   * steps that revert it, or null when nothing changed or the board takes no
+   * structure edits (linked to GitHub, archived, watched).
+   */
+  editBoard: (boardId: string, edits: ops.BoardEdit[]) => ops.BoardEdit[] | null;
 }
 
 /**
@@ -482,6 +488,18 @@ export function createBoardController(repo: BoardRepository) {
         // The detail's unsaved edits first, so the button works on what the person sees.
         if (patch) get().updateCard(id, cardId, patch);
         mutate(id, (b) => ops.runButton(b, cardId, ruleId, ops.localDay(), actor(b)));
+      },
+      editBoard: (id, edits) => {
+        // A linked board's columns are the Project's Status field, edited on GitHub.
+        if (linked(id)) return null;
+        let undo: ops.BoardEdit[] | null = null;
+        mutate(id, (b) => {
+          const result = ops.applyEdits(b, edits, actor(b));
+          if (result.board === b) return b;
+          undo = result.undo;
+          return automate(b, result.board);
+        });
+        return undo;
       },
       runSchedules: (id) =>
         mutate(id, (b) => {

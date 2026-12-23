@@ -7,4 +7,5 @@ export * from './automation';
 export * from './fields';
 export * from './mirror';
 export * from './recurrence';
+export * from './boardEdits';
 export type * from './desktop';

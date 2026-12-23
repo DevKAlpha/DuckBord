@@ -10,7 +10,8 @@
  * interface, either calling the API with the person's own key or through
  * `apps/api`, and is chosen in `index.ts`.
  */
-import type { Card, Profile } from '@devbord/shared';
+import type { Board, Card, Profile } from '@devbord/shared';
+import type { EditPlan } from './editParser';
 import type { BoardTemplate } from '../../templates/model';
 import type { Locale } from '../../i18n';
 
@@ -35,4 +36,11 @@ export interface AiProvider {
   summarize(input: AiContext & { card: Card }): Promise<string | null>;
   /** Subtasks for a card, without the ones it already has. */
   subtasks(input: AiContext & { card: Card }): Promise<string[]>;
+  /**
+   * The steps for a change described in words (story 48), e.g. "agrega una
+   * columna Bloqueado después de In progress", resolved against `board`.
+   */
+  planEdit(input: AiContext & { board: Board; request: string }): Promise<EditPlan>;
 }
+
+export type { EditPlan };

@@ -9,6 +9,7 @@
 import { CHECKLIST_SIZE, type Card } from '@devbord/shared';
 import { t } from '../../i18n';
 import type { AiProvider, BoardPlan } from './provider';
+import { parseEdits } from './editParser';
 
 const MAX_SUBTASKS = 8;
 const SUMMARY_CHARS = 220;
@@ -141,4 +142,5 @@ export const localProvider: AiProvider = {
   planBoard: async ({ goal, profile }) => planBoard(goal, profile),
   summarize: async ({ card }) => summarize(card),
   subtasks: async ({ card }) => subtasks(card),
+  planEdit: async ({ board, request }) => parseEdits(board, request),
 };

@@ -126,6 +126,9 @@ describe('boardController on boards linked to GitHub', () => {
     s.updateCard(board.id, a.id, { title: 'A', description: 'nueva', links: [] });
     s.moveCard(board.id, a.id, done, 1);
     s.addColumn(board.id, 'Nueva');
+    expect(
+      s.editBoard(board.id, [{ type: 'addColumn', id: 'x', title: 'IA', index: 1 }]),
+    ).toBeNull();
     setGithubSink(null);
 
     expect(sent).toEqual([
@@ -311,5 +314,26 @@ describe('AI assistant edits (story 46)', () => {
     const activity = findCard(store.getState().boards[0]!, cardId)!.card.activity;
     expect(activity.at(-2)).toMatchObject({ kind: 'edited', fields: ['title'], ai: false });
     expect(activity.at(-1)).toMatchObject({ kind: 'edited', fields: ['checklist'], ai: true });
+  });
+});
+
+describe('board changes described in words (story 48)', () => {
+  it('applies them as one change, saved, and reverts it', async () => {
+    const { repo, store } = setup();
+    const board = await store
+      .getState()
+      .createBoard({ name: 'S', profile: 'technical', columnTitles: ['To do', 'Doing', 'Done'] });
+    const undo = store
+      .getState()
+      .editBoard(board.id, [{ type: 'addColumn', id: 'blocked', title: 'Bloqueado', index: 2 }]);
+    const titles = () => store.getState().boards[0]!.columns.map((c) => c.title);
+    expect(titles()).toEqual(['To do', 'Doing', 'Bloqueado', 'Done']);
+    await new Promise((r) => setTimeout(r, 10));
+    expect((await repo.get(board.id))!.columns).toHaveLength(4);
+
+    expect(store.getState().editBoard(board.id, undo!)).not.toBeNull();
+    expect(titles()).toEqual(['To do', 'Doing', 'Done']);
+    // Nothing left to change: no step to revert.
+    expect(store.getState().editBoard(board.id, undo!)).toBeNull();
   });
 });

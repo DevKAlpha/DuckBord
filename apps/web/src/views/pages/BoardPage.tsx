@@ -13,6 +13,7 @@ import { JourneyModal } from '../board/JourneyModal';
 import { TrashModal } from '../board/TrashModal';
 import { RulesModal } from '../board/rules/RulesModal';
 import { FieldsModal } from '../board/fields/FieldsModal';
+import { AiEditModal } from '../components/AiEditModal';
 import { useFieldsPanel } from '../../controllers/fieldsController';
 import { useRulesPanel, useScheduledRules } from '../../controllers/rulesController';
 import { CalendarView } from '../board/CalendarView';
@@ -48,6 +49,7 @@ export function BoardPage() {
   const [journey, setJourney] = useState(false);
   const [connections, setConnections] = useState(false);
   const [trash, setTrash] = useState(false);
+  const [aiEdit, setAiEdit] = useState(false);
   // Kanban or calendar (story 34): a way of looking, not saved with the board.
   const [view, setView] = useState<'board' | 'calendar'>('board');
   const team = board?.mode === 'team';
@@ -204,6 +206,13 @@ export function BoardPage() {
               {t('rules.button')}
             </Button>
           )}
+          {/* Changes described in words (story 48): columns of linked boards are GitHub's. */}
+          {!board.github && !watching && (
+            <Button size="sm" onClick={() => setAiEdit(true)}>
+              <PixelIcon name="sparkle" />
+              {t('ai.edit.open')}
+            </Button>
+          )}
           <ExportMenu board={board} />
           {/* Linked boards get their cards from GitHub, not from other boards. */}
           {!board.github && !watching && (
@@ -285,6 +294,7 @@ export function BoardPage() {
       <TrashModal open={trash} board={board} onClose={() => setTrash(false)} />
       <RulesModal board={board} />
       <FieldsModal board={board} />
+      <AiEditModal open={aiEdit} board={board} onClose={() => setAiEdit(false)} />
     </AppShell>
   );
 }
