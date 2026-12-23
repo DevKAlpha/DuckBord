@@ -19,7 +19,7 @@ RUN npm run build -w @devbord/api
 # ── Runtime stage ─────────────────────────────────────────────────────────────
 # The bundle includes all dependencies, so no node_modules are needed at runtime.
 FROM node:24-alpine AS runtime
-# DATA_DIR holds the GitHub sessions database (mount a volume there).
+# DATA_DIR holds the GitHub sessions and the public calendar links (mount a volume there).
 ENV NODE_ENV=production PORT=3000 DATA_DIR=/data
 WORKDIR /app
 COPY --from=build /repo/apps/api/dist ./dist

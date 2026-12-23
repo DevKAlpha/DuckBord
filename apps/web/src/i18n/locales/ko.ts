@@ -396,6 +396,28 @@ export const ko: Messages = {
   'calendarView.prev': '이전',
   'calendarView.next': '다음',
   'calendarView.today': '오늘',
+  'calendarFeed.subscribe': '구독',
+  'calendarFeed.title': '캘린더 구독',
+  'calendarFeed.intro':
+    '이 보드의 마감일이 담긴 읽기 전용 링크입니다. 캘린더에 구독(또는 "URL로 추가")으로 넣으면 저절로 최신 상태가 됩니다.',
+  'calendarFeed.local': '이 컴퓨터의 링크',
+  'calendarFeed.localHelp':
+    '이 컴퓨터의 Outlook, Apple 캘린더, Thunderbird용입니다. DuckBord가 열려 있는 동안 업데이트됩니다.',
+  'calendarFeed.server': '공개 링크',
+  'calendarFeed.serverHelp':
+    'Google 캘린더와 웹용 Outlook용입니다. DuckBord 서버가 제목과 날짜의 사본을 보관하고, 앱이 열려 있는 동안 업데이트합니다. 링크가 있는 사람은 그 날짜를 볼 수 있습니다.',
+  'calendarFeed.create': '링크 만들기',
+  'calendarFeed.regenerate': '다시 만들기',
+  'calendarFeed.stop': '공유 중지',
+  'calendarFeed.copy': '복사',
+  'calendarFeed.copied': '복사됨',
+  'calendarFeed.portBusy':
+    '다른 프로그램이 링크의 포트를 쓰고 있어 캘린더가 읽을 수 없습니다. 자세한 내용은 오류 기록에 있습니다.',
+  'calendarFeed.noServer':
+    'Google 캘린더와 웹용 Outlook에는 DuckBord 서버(GitHub와 같은 서버, VITE_GITHUB_API_URL)가 필요합니다.',
+  'calendarFeed.unavailable':
+    '구독은 데스크톱 앱이나 DuckBord 서버가 제공하는데, 이 설치에는 둘 다 없습니다. 그동안 각 카드는 상세 화면에서 캘린더로 보낼 수 있습니다.',
+  'calendarFeed.failed': '완료하지 못했습니다. 다시 시도해 주세요.',
   'calendarView.mode': '보기 단위',
   'calendarView.month': '월',
   'calendarView.week': '주',

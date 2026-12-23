@@ -47,6 +47,16 @@ export const config = {
           pollSeconds: Number(env.GITHUB_POLL_SECONDS ?? 30),
         }
       : null,
+  /**
+   * Public calendar links (story 50): the app publishes each subscribed
+   * board's .ics here for Google Calendar and Outlook on the web.
+   */
+  calendar: {
+    /** SQLite file; tests keep it in memory. */
+    database: env.NODE_ENV === 'test' ? ':memory:' : `${env.DATA_DIR ?? './data'}/calendar.db`,
+    /** Most feeds this server keeps (creating one needs no account). */
+    maxFeeds: Number(env.CALENDAR_MAX_FEEDS ?? 10000),
+  },
 } as const;
 
 export type GithubConfig = NonNullable<typeof config.github>;

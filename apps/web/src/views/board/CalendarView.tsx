@@ -39,6 +39,7 @@ import { useIdentity } from '../../controllers/identityController';
 import { useFieldsPanel } from '../../controllers/fieldsController';
 import { dateFormat, useT } from '../../i18n';
 import { CardDetailModal } from './CardDetailModal';
+import { CalendarFeedModal } from './CalendarFeedModal';
 import { cardButtons } from './rules/describeRule';
 import {
   addDays,
@@ -265,6 +266,8 @@ export function CalendarView({
   const now = useNow();
   const today = toDay(new Date(now));
   const [anchor, setAnchor] = useState<Day>(today);
+  // Subscribable link with the due dates (story 50).
+  const [subscribing, setSubscribing] = useState(false);
   const [mode, setMode] = useState<Mode>('month');
   const [openCardId, setOpenCardId] = useState<string | null>(null);
   const [creating, setCreating] = useState<Day | null>(null);
@@ -375,6 +378,10 @@ export function CalendarView({
             {t('calendarView.moveHint')}
           </p>
         )}
+        <Button size="sm" onClick={() => setSubscribing(true)}>
+          <PixelIcon name="calendar" />
+          {t('calendarFeed.subscribe')}
+        </Button>
         <div
           role="group"
           aria-label={t('calendarView.mode')}
@@ -523,6 +530,7 @@ export function CalendarView({
         mirrorBoardId={canMirror(board) ? board.id : undefined}
         onButton={(cardId, ruleId, patch) => ctrl().runButton(board.id, cardId, ruleId, patch)}
       />
+      <CalendarFeedModal open={subscribing} board={board} onClose={() => setSubscribing(false)} />
     </div>
   );
 }

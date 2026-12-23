@@ -5,6 +5,12 @@
  * Boards travel as plain objects: the web validates them with BoardSchema,
  * like everything it reads from storage.
  */
+/** A board's calendar link; `serving` is false when its port is taken (see the log). */
+export interface CalendarLink {
+  url: string;
+  serving: boolean;
+}
+
 export interface DesktopBridge {
   /** Operating system: 'win32', 'darwin' or 'linux'. */
   platform: string;
@@ -21,6 +27,15 @@ export interface DesktopBridge {
     get(key: string): Promise<Uint8Array | null>;
     put(key: string, state: Uint8Array): Promise<void>;
     remove(key: string): Promise<void>;
+  };
+  /**
+   * Subscribable calendar links served by the desktop app on 127.0.0.1
+   * (story 50). `create` replaces the board's link: the old one stops working.
+   */
+  calendar: {
+    get(boardId: string): Promise<CalendarLink | null>;
+    create(boardId: string): Promise<CalendarLink>;
+    remove(boardId: string): Promise<void>;
   };
   /** The app's language: the menus and the spellchecker follow it. */
   setLocale(locale: string): void;
