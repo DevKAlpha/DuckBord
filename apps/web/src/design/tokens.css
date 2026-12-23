@@ -42,6 +42,8 @@
  * fixed base (Navidad is light); see design/skins.css.
  */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/* Short screens (laptops, a window not maximized): tighter page headers. */
+@custom-variant short (@media (max-height: 820px));
 
 :root {
   /* Layers, from back to front. */

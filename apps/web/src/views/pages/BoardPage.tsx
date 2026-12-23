@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { isObserver, type Label } from '@devbord/shared';
-import { Button, IconButton, PixelIcon, confirm, cx } from '../../design';
+import { Button, IconButton, PixelIcon, confirm, cx, type IconName } from '../../design';
 import { useBoard, useBoardController } from '../../controllers/boardController';
 import { removeBoard } from '../../controllers/boardLifecycle';
 import { ArchiveFullModal } from '../components/ArchiveFullModal';
@@ -17,6 +17,7 @@ import { AiEditModal } from '../components/AiEditModal';
 import { useFieldsPanel } from '../../controllers/fieldsController';
 import { useRulesPanel, useScheduledRules } from '../../controllers/rulesController';
 import { useFilterInAddress } from '../../controllers/filterController';
+import { useMediaQuery } from '../components/useMediaQuery';
 import { CalendarView } from '../board/CalendarView';
 import { ConnectionsModal } from '../connections/ConnectionsModal';
 import { GithubBadge } from '../connections/GithubBadge';
@@ -37,6 +38,39 @@ import { useT } from '../../i18n';
 
 /** The whiteboard ships in its own chunk, loaded the first time it opens. */
 const Whiteboard = lazy(() => import('../sketch/Whiteboard'));
+
+/** Under this width the board toolbar would wrap onto more rows: icons only. */
+const COMPACT_TOOLBAR = '(max-width: 1799px)';
+
+/**
+ * A toolbar action. Compact: only the icon (and a count, if any) shows; the
+ * name is the accessible label and the pixel cursor's hint.
+ */
+function ToolButton({
+  icon,
+  label,
+  badge,
+  compact,
+  onClick,
+}: {
+  icon: IconName;
+  label: string;
+  badge?: number;
+  compact: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      size="sm"
+      aria-label={compact ? label : undefined}
+      data-cursor-hint={compact ? label : undefined}
+      onClick={onClick}
+    >
+      <PixelIcon name={icon} />
+      {compact ? badge !== undefined && <span className="tabular-nums">{badge}</span> : label}
+    </Button>
+  );
+}
 
 /** Stable empty list while the board loads, so the address sync does not rerun. */
 const NO_LABELS: Label[] = [];
@@ -60,6 +94,9 @@ export function BoardPage() {
   // Opened with a read-only link (story 43): the board is shown, nothing is edited.
   const watching = Boolean(board && isObserver(board));
   const sketchOpen = useSketch((s) => s.open && s.boardId === boardId);
+  // Laptops: the toolbar shows icons only, so it fits one row beside the name and
+  // the columns keep their height. The names stay as labels and cursor hints.
+  const compact = useMediaQuery(COMPACT_TOOLBAR);
   // The filter rides in the address (story 51): "#/b/<id>?q=beca" opens filtered.
   useFilterInAddress(board?.id, board?.labels ?? NO_LABELS);
 
@@ -138,7 +175,7 @@ export function BoardPage() {
       {/* Kanban: the header stays and each column scrolls. Calendar: one scroll under
           the top bar, header included, so a short laptop screen shows more weeks. */}
       <div className={cx('flex min-h-0 flex-1 flex-col', view === 'calendar' && 'overflow-y-auto')}>
-        <header className="mx-auto flex w-full max-w-[1600px] flex-wrap items-end gap-x-4 gap-y-2 px-4 pt-5 pb-3">
+        <header className="mx-auto flex w-full max-w-[1600px] flex-wrap items-end gap-x-4 gap-y-2 px-4 pt-5 pb-3 short:pt-2 short:pb-2">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             {/* The view toggle sits by the switcher: next to the name it would squeeze it. */}
             <div className="flex items-center gap-3">
@@ -193,49 +230,64 @@ export function BoardPage() {
             {team && <TeamBar board={board} />}
             {/* An observer only looks (story 43): what would change the board is left out. */}
             {!watching && (
-              <Button size="sm" onClick={() => useSketch.getState().show(board.id, team)}>
-                <PixelIcon name="sketch" />
-                {t('board.sketch')}
-              </Button>
+              <ToolButton
+                icon="sketch"
+                label={t('board.sketch')}
+                compact={compact}
+                onClick={() => useSketch.getState().show(board.id, team)}
+              />
             )}
-            <Button size="sm" onClick={() => setJourney(true)}>
-              <PixelIcon name="route" />
-              {t('board.journey')}
-            </Button>
+            <ToolButton
+              icon="route"
+              label={t('board.journey')}
+              compact={compact}
+              onClick={() => setJourney(true)}
+            />
             {!watching && (
-              <Button size="sm" onClick={() => setConnections(true)}>
-                <PixelIcon name="plug" />
-                {t('board.connections')}
-              </Button>
+              <ToolButton
+                icon="plug"
+                label={t('board.connections')}
+                compact={compact}
+                onClick={() => setConnections(true)}
+              />
             )}
             {/* Linked boards follow GitHub's own workflows, not DuckBord automations. */}
             {!board.github && !watching && (
-              <Button size="sm" onClick={() => useRulesPanel.getState().open(board.id)}>
-                <PixelIcon name="robot" />
-                {t('rules.button')}
-              </Button>
+              <ToolButton
+                icon="robot"
+                label={t('rules.button')}
+                compact={compact}
+                onClick={() => useRulesPanel.getState().open(board.id)}
+              />
             )}
             {/* Changes described in words (story 48): columns of linked boards are GitHub's. */}
             {!board.github && !watching && (
-              <Button size="sm" onClick={() => setAiEdit(true)}>
-                <PixelIcon name="sparkle" />
-                {t('ai.edit.open')}
-              </Button>
+              <ToolButton
+                icon="sparkle"
+                label={t('ai.edit.open')}
+                compact={compact}
+                onClick={() => setAiEdit(true)}
+              />
             )}
-            <ExportMenu board={board} />
+            <ExportMenu board={board} compact={compact} />
             {/* Linked boards get their cards from GitHub, not from other boards. */}
             {!board.github && !watching && (
-              <Button size="sm" onClick={() => setImporting(true)}>
-                <PixelIcon name="import" />
-                {t('board.importCards')}
-              </Button>
+              <ToolButton
+                icon="import"
+                label={t('board.importCards')}
+                compact={compact}
+                onClick={() => setImporting(true)}
+              />
             )}
             {/* Deleted cards wait here (linked boards delete on GitHub, with no trash). */}
             {!board.github && !watching && board.trash.length > 0 && (
-              <Button size="sm" onClick={() => setTrash(true)}>
-                <PixelIcon name="trash" />
-                {t('trash.button', { n: board.trash.length })}
-              </Button>
+              <ToolButton
+                icon="trash"
+                label={t('trash.button', { n: board.trash.length })}
+                badge={board.trash.length}
+                compact={compact}
+                onClick={() => setTrash(true)}
+              />
             )}
             {!watching && (
               <IconButton
