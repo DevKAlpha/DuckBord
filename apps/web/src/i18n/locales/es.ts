@@ -32,6 +32,8 @@ export const es = {
   'shell.language': 'Idioma',
   'shell.spellOn': 'Activar autocorrección',
   'shell.spellOff': 'Desactivar autocorrección',
+  'shell.colorblindOn': 'Activar modo para daltónicos',
+  'shell.colorblindOff': 'Desactivar modo para daltónicos',
   'spell.aria': 'Sugerencia de ortografía',
   'spell.title': '«{word}» cambia de sentido con tilde:',
   'spell.ignore': 'No volver a sugerir esta palabra',

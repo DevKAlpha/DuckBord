@@ -499,6 +499,18 @@ const ICONS = {
     [6, 7, 4, 2],
   ],
   /** The AI assistant (story 46): a big four-point spark and a small one. */
+  /** Squares of different patterns: colorblind mode (story 49). */
+  pattern: [
+    [1, 1, 14, 2],
+    [1, 13, 14, 2],
+    [1, 3, 2, 10],
+    [13, 3, 2, 10],
+    [7, 3, 2, 10],
+    [3, 7, 4, 2],
+    [9, 7, 4, 2],
+    [3, 3, 4, 4],
+    [10, 10, 2, 2],
+  ],
   sparkle: [
     [6, 3, 2, 2],
     [6, 11, 2, 2],

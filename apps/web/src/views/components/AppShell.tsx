@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { Button, IconButton, PixelIcon } from '../../design';
 import { useInbox } from '../../controllers/inboxController';
+import { useColorblind } from '../../controllers/colorblindController';
 import { useMotion } from '../../controllers/motionController';
 import { useSpelling } from '../../controllers/spellingController';
 import { useThemeController } from '../../controllers/themeController';
@@ -45,6 +46,25 @@ function SpellToggle() {
       label={enabled ? t('shell.spellOff') : t('shell.spellOn')}
       aria-pressed={enabled}
       className={enabled ? 'text-accent' : 'text-faint'}
+      onClick={toggle}
+    />
+  );
+}
+
+/**
+ * Colorblind mode (story 49): label colors also carry a pattern, so nothing
+ * depends on telling colors apart.
+ */
+function ColorblindToggle() {
+  const on = useColorblind((s) => s.on);
+  const toggle = useColorblind((s) => s.toggle);
+  const t = useT();
+  return (
+    <IconButton
+      icon="pattern"
+      label={on ? t('shell.colorblindOff') : t('shell.colorblindOn')}
+      aria-pressed={on}
+      className={on ? 'text-accent' : 'text-faint'}
       onClick={toggle}
     />
   );
@@ -111,6 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <InboxButton />
           <LanguageMenu />
           <SpellToggle />
+          <ColorblindToggle />
           <MotionToggle />
           <ThemeToggle />
         </div>

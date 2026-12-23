@@ -33,6 +33,8 @@ export const ko: Messages = {
   'shell.language': '언어',
   'shell.spellOn': '자동 고침 켜기',
   'shell.spellOff': '자동 고침 끄기',
+  'shell.colorblindOn': '색각 이상 모드 켜기',
+  'shell.colorblindOff': '색각 이상 모드 끄기',
   'spell.aria': '맞춤법 제안',
   'spell.title': '“{word}”: 뜻에 맞는 표기를 고르세요',
   'spell.ignore': '이 단어는 다시 제안하지 않기',
