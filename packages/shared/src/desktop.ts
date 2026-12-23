@@ -75,6 +75,8 @@ export interface DesktopBridge {
     onShown(run: () => void): void;
     /** Who answers the agents' calls. Set once, when the boards are loaded. */
     onCall(run: (call: AgentCall) => Promise<AgentAnswer>): void;
+    /** Brings the window to the front. */
+    show(): void;
     /** Asks the person. False when they cancel or close the dialog. */
     ask(question: PersonQuestion): Promise<boolean>;
   };

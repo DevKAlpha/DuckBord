@@ -42,9 +42,9 @@ import {
 import { useLocale } from '../../i18n';
 import { buildBoardFromTemplate } from '../../templates';
 import { duePatch } from '../../views/board/table/tableRows';
-import { actingAs, activeBoards, useBoardController, whenSaved } from '../boardController';
+import { actingAs, activeBoards, holdGithub, useBoardController } from '../boardController';
 import { cardMatches, EMPTY_FILTER } from '../filterController';
-import { syncClosedTeamBoard } from './documents';
+import { useTemplates } from '../templatesController';
 import {
   boardOf,
   cardOf,
@@ -58,43 +58,24 @@ import {
   whyReadOnly,
 } from './refs';
 import { boardLine, boardText, cardLine, cardText, quote, ruleText } from './text';
+import { beforePublishing, sentToGithub, SERVICE_TOOLS } from './services';
+import {
+  board,
+  cardRef,
+  CHANGES_MAX,
+  each,
+  listed,
+  need,
+  settle,
+  tool,
+  type AgentTool,
+  type Result,
+} from './tool';
 import { remember, undoLast } from './undo';
-
-export interface AgentTool {
-  name: string;
-  title: string;
-  description: string;
-  input: z.ZodType;
-  /** Only reads: the agent's program may run it without asking. */
-  reads?: boolean;
-  /** Can lose something: the agent's program should ask first. */
-  destroys?: boolean;
-  /**
-   * Answered by the MCP server, which takes the steps around it (backups,
-   * guides). It is listed here so the catalog stays in one place.
-   */
-  server?: boolean;
-  run?: (args: never, agent: string) => string | Promise<string>;
-}
-
-/** Keeps the type of the arguments between `input` and `run`. */
-const tool = <S extends z.ZodType>(
-  def: Omit<AgentTool, 'input' | 'run'> & {
-    input: S;
-    run?: (args: z.output<S>, agent: string) => string | Promise<string>;
-  },
-): AgentTool => def;
+import { WHITEBOARD_TOOLS } from './whiteboard';
 
 const day = z.iso.date();
-const board = z
-  .string()
-  .max(200)
-  .optional()
-  .describe('Name or id of the board. Omit it in a project linked to a board.');
-const cardRef = z.union([z.string().max(100), z.number().int()]);
 const position = z.number().int().min(1).max(10_000).describe('1 is the first. Default: last.');
-
-const CHANGES_MAX = 50;
 
 // ─── Changes of cards ───────────────────────────────────────────────────────
 
@@ -163,14 +144,6 @@ const CardChange = z.strictObject({
   button: z.string().max(60).optional(),
 });
 type CardChange = z.infer<typeof CardChange>;
-
-/** The value of an argument this change cannot go without. */
-function need<T extends { do: string }, K extends keyof T>(change: T, key: K): NonNullable<T[K]> {
-  const value = change[key];
-  if (value === undefined || value === null)
-    throw new ToolError(`"${change.do}" needs "${String(key)}".`);
-  return value;
-}
 
 const indexOf = (at: number | undefined, length: number) => (at === undefined ? length : at - 1);
 
@@ -623,64 +596,105 @@ function changeBoard(boardId: string, c: BoardChange): string {
 
 // ─── Running changes ────────────────────────────────────────────────────────
 
-/** Tells DuckBord's other tabs what an agent changed (see door.ts). */
-let announce: (boards: Board[]) => void = () => {};
-export const setAnnouncer = (run: typeof announce) => {
-  announce = run;
-};
-
-/** Stores and shares boards an agent just changed. */
-async function settle(changed: Board[]) {
-  await whenSaved();
-  if (useBoardController.getState().error)
-    throw new ToolError('DuckBord could not save. The person sees the error in the app.');
-  for (const b of changed) await syncClosedTeamBoard(b);
-  announce(changed);
-}
-
 /** Applies `changes` in order, all or nothing, and keeps the way back. */
 async function change<C extends { do: string }>(
   ref: string | undefined,
   changes: readonly C[],
   agent: string,
   run: (boardId: string, change: C) => string,
-): Promise<string> {
+): Promise<Result> {
   const target = boardOf(ref);
   const locked = whyReadOnly(target);
   if (locked) throw new ToolError(`"${target.name}" cannot be changed: ${locked}.`);
-  const before = useBoardController.getState().boards;
+  if (target.github) return changeOnGithub(target, changes, agent, run);
+  const done = attempt(target.id, changes, agent, run);
+  if (!done.before.length) return NOTHING;
+  await keep(done);
+  await remember(target.id, agent, done.lines.join('; ').slice(0, 500), done.before, done.after);
+  return `Done on "${target.name}":\n${listed(done.lines)}\nboard_undo takes it back.`;
+}
+
+const NOTHING = 'Nothing to do: the board already was like that.';
+
+interface Done {
+  lines: string[];
+  /** The boards that changed: as they were, and as they are. */
+  before: Board[];
+  after: Board[];
+}
+
+/**
+ * Runs the changes. When one fails, every board goes back to how it was.
+ * Nothing here waits: the person cannot change a board halfway.
+ */
+function attempt<C extends { do: string }>(
+  boardId: string,
+  changes: readonly C[],
+  agent: string,
+  run: (boardId: string, change: C) => string,
+): Done {
+  const start = useBoardController.getState().boards;
   const touched = () => {
     const now = new Map(useBoardController.getState().boards.map((b) => [b.id, b]));
-    return before.filter((b) => now.has(b.id) && now.get(b.id) !== b);
+    return start.filter((b) => now.has(b.id) && now.get(b.id) !== b);
   };
-  const lines: string[] = [];
   try {
-    actingAs(agent, () => {
-      for (const [i, c] of changes.entries()) {
-        try {
-          lines.push(run(target.id, c));
-        } catch (e) {
-          if (!(e instanceof ToolError)) throw e;
-          throw new ToolError(
-            changes.length === 1
-              ? e.message
-              : `Nothing was changed: number ${i + 1} (${c.do}) failed. ${e.message}`,
-          );
-        }
-      }
-    });
+    const lines = actingAs(agent, () => each(changes, (c) => run(boardId, c)));
+    const before = touched();
     // The schema is the last word, whatever path the change took.
-    for (const b of touched()) BoardSchema.parse(current(b.id));
+    const after = before.map((b) => current(b.id));
+    after.forEach((b) => BoardSchema.parse(b));
+    return { lines, before, after };
   } catch (e) {
     useBoardController.getState().putBack(touched());
-    await settle([]);
     throw e;
   }
-  const old = touched();
-  if (!old.length) return 'Nothing to do: the board already was like that.';
-  await settle(old.map((b) => current(b.id)));
-  await remember(target.id, agent, lines.join('; ').slice(0, 500), old);
-  return `Done on "${target.name}":\n${lines.map((l) => `- ${l}`).join('\n')}\nboard_undo takes it back.`;
+}
+
+/** Saves what `attempt` did; if it cannot be saved, it is taken back. */
+async function keep({ before, after }: Done) {
+  try {
+    await settle(after);
+  } catch (e) {
+    const { boards, putBack } = useBoardController.getState();
+    putBack(before.filter((_, i) => boards.includes(after[i]!)));
+    throw e;
+  }
+}
+
+/**
+ * A board linked to a GitHub Project writes there: others see it at once, and
+ * there is no way back. So the changes are tried first without telling GitHub,
+ * and done only when the person accepts the list.
+ */
+async function changeOnGithub<C extends { do: string }>(
+  target: Board,
+  changes: readonly C[],
+  agent: string,
+  run: (boardId: string, change: C) => string,
+): Promise<Result> {
+  const stop = holdGithub();
+  let writes = 0;
+  const tried = (() => {
+    try {
+      return attempt(target.id, changes, agent, run);
+    } finally {
+      writes = stop();
+    }
+  })();
+  if (!tried.before.length) return NOTHING;
+  const done = `Done on "${target.name}":\n${listed(tried.lines)}`;
+  // Its look or a comment stay in DuckBord: nobody else sees them.
+  if (writes === 0) {
+    await keep(tried);
+    return done;
+  }
+  useBoardController.getState().putBack(tried.before);
+  const what = `${target.name}\n${listed(tried.lines)}`;
+  return beforePublishing(agent, 'GitHub', what, async () => {
+    await keep(attempt(target.id, changes, agent, run));
+    return sentToGithub(target.id, `${done}\nIt is on GitHub too, so it cannot be undone.`);
+  });
 }
 
 const Filter = {
@@ -817,8 +831,8 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       empty: z.boolean().optional().describe('Without the example cards.'),
     }),
     run: async (a) => {
-      const { templates } = useLocale.getState();
-      const template = pick(templates, a.template ?? 'blank', (t) => t.name, 'template');
+      const all = [...useLocale.getState().templates, ...useTemplates.getState().templates];
+      const template = pick(all, a.template ?? 'blank', (t) => t.name, 'template');
       const built = buildBoardFromTemplate(
         {
           ...template,
@@ -913,4 +927,6 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
     destroys: true,
     server: true,
   }),
+  ...WHITEBOARD_TOOLS,
+  ...SERVICE_TOOLS,
 ];

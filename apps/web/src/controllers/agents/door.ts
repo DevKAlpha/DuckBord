@@ -8,15 +8,17 @@
  * board must not cross. Questions to the person wait outside of the line, so
  * they do not stop the rest.
  */
-import type { AgentAnswer, AgentCall } from '@devbord/shared';
+import { localDay, type AgentAnswer, type AgentCall } from '@devbord/shared';
 import { z } from 'zod';
 import { desktop } from '../../models/desktop';
 import { boardRepository } from '../../models/repositories';
-import { BoardLimitError, useBoardController } from '../boardController';
+import { activeBoards, BoardLimitError, useBoardController } from '../boardController';
 import { backupOf, restoreBackup, sha256 } from './backup';
 import { boardOf, ToolError } from './refs';
-import { ask, plain, prepare } from './removal';
-import { AGENT_TOOLS, setAnnouncer } from './tools';
+import { answerFor, askPerson, plain } from './person';
+import { ask, prepare } from './removal';
+import { setAnnouncer, type Result } from './tool';
+import { AGENT_TOOLS } from './tools';
 import { startWebLink } from './webLink';
 
 /** The longest answer to an agent: more would flood its context. */
@@ -31,8 +33,41 @@ const inLine = <T>(run: () => Promise<T>): Promise<T> => {
 
 const Ref = z.strictObject({ board: z.string().max(200).optional() });
 
-/** What the MCP server asks around a backup. Agents cannot name these. */
+/** Most cards of each column in `view`. */
+const VIEW_CARDS = 60;
+
+/** A board as Terminal_Duck draws it in its side panel; the list without one. */
+function view(ref: string | undefined) {
+  const { boards } = useBoardController.getState();
+  const board = ref === undefined ? null : boardOf(ref);
+  const today = localDay();
+  return {
+    boards: activeBoards(boards).map(({ id, name }) => ({ id, name })),
+    board: board && {
+      id: board.id,
+      name: board.name,
+      columns: board.columns.map((column, i) => ({
+        title: column.title,
+        limit: column.wipLimit,
+        count: column.cards.length,
+        cards: column.cards.slice(0, VIEW_CARDS).map((card) => ({
+          id: card.id,
+          number: card.number,
+          title: card.title,
+          due: card.dueDate,
+          late: card.dueDate !== null && card.dueDate < today && i < board.columns.length - 1,
+          labels: board.labels
+            .filter((l) => card.labelIds.includes(l.id))
+            .map(({ name, color }) => ({ name, color })),
+        })),
+      })),
+    },
+  };
+}
+
+/** What the MCP server and Terminal_Duck ask by themselves. Agents cannot name these. */
 const STEPS: Record<string, (args: unknown, agent: string) => Promise<AgentAnswer>> = {
+  view: async (args) => ({ ok: true, text: '', data: view(Ref.parse(args).board) }),
   prepare: (args) =>
     inLine(async () => {
       const { board, kind } = Ref.extend({ kind: z.enum(['delete', 'archive']) }).parse(args);
@@ -83,8 +118,16 @@ async function runTool(name: string, args: unknown, agent: string): Promise<Agen
   if (!tool?.run) throw new ToolError(`DuckBord has no tool called ${plain(name, 60)}.`);
   const input = tool.input.safeParse(args ?? {});
   if (!input.success) throw new ToolError(z.prettifyError(input.error));
-  const run = tool.run as (args: unknown, agent: string) => string | Promise<string>;
-  const text = await inLine(async () => run(input.data, agent));
+  // Asked before, and answered or not since: it is not done nor asked twice.
+  const key = `${name} ${JSON.stringify(input.data)}`;
+  const known = answerFor(key);
+  if (known) return { ok: true, text: await known };
+  const run = tool.run as (args: unknown, agent: string) => Result | Promise<Result>;
+  const result = await inLine(async () => run(input.data, agent));
+  const text =
+    typeof result === 'string'
+      ? result
+      : await askPerson(key, { ...result, onYes: () => inLine(result.onYes) });
   return {
     ok: true,
     text:
@@ -132,6 +175,8 @@ function watchOtherTabs(): () => void {
     for (const id of data) {
       const board = await boardRepository.get(id);
       if (board) useBoardController.getState().receiveBoard(board);
+      // Deleted there: kept here, the next change would bring it back.
+      else useBoardController.setState((s) => ({ boards: s.boards.filter((b) => b.id !== id) }));
     }
   };
   setAnnouncer((boards) => boards.length && channel.postMessage(boards.map((b) => b.id)));

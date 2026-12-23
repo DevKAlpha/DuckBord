@@ -269,6 +269,9 @@ function openAgentDoor() {
     const { ok, text, data } = (answer ?? {}) as Partial<AgentAnswer>;
     calls.get(id)?.({ ok: ok === true, text: String(text ?? ''), data });
   });
+  ipcMain.on('agents:show', (event) => {
+    if (fromApp(event)) showWindow();
+  });
   ipcMain.handle('agents:ask', (event, question: unknown) => {
     if (!fromApp(event)) throw new Error('Not available');
     const { message, detail, accept, cancel } = (question ?? {}) as Record<string, unknown>;

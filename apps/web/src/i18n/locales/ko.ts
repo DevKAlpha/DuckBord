@@ -1007,11 +1007,16 @@ export const ko: Messages = {
   'agents.askArchiveDetail':
     '보관한 보드는 더 이상 편집하거나 되돌릴 수 없어요. 전체 사본을 저장한 위치:\n{paths}\n\n직접 요청하지 않았다면 취소하세요.',
   'agents.archive': '보드 보관',
+  'agents.askPublish': '{agent}이(가) {where}에 게시하려고 해요. 허용할까요?',
+  'agents.askPublishDetail':
+    '다른 사람이 볼 수 있고 여기에서 되돌릴 수 없어요:\n\n{what}\n\n직접 요청하지 않았다면 취소하세요.',
+  'agents.publish': '게시',
   'agents.pairTitle': 'AI 에이전트',
   'agents.pairAsk':
     '이 컴퓨터의 AI 에이전트가 이 브라우저의 보드를 읽고 변경할 수 있게 돼요. 보드를 삭제하거나 보관하기 전에는 항상 여기에서 물어봐요. 방금 "duckbord web pair"를 실행한 경우에만 허용하세요.',
   'agents.pairAccept': '허용',
-  'agents.pairDone': '완료됐어요. 에이전트가 사용하는 동안 DuckBord를 열어 두세요.',
+  'agents.pairDone':
+    '완료됐어요. 브라우저가 이 기기에 연결할 권한을 요청하면 허용하세요. 에이전트가 사용하는 동안 DuckBord를 열어 두세요.',
   'agents.paired': '이 컴퓨터의 AI 에이전트가 이 브라우저의 보드를 사용할 수 있어요.',
   'agents.pairHow':
     '이 컴퓨터의 AI 에이전트가 이 보드를 사용하게 하려면 터미널에서 "duckbord web pair"를 실행하세요.',

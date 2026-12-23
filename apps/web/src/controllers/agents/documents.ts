@@ -15,7 +15,7 @@ export const docKey = (board: Pick<Board, 'id' | 'mode'>) =>
   board.mode === 'team' ? board.id : `sketch:${board.id}`;
 
 /** The document as it is on screen, which may be ahead of the stored one. */
-function liveDoc(board: Board): Y.Doc | null {
+export function liveDoc(board: Board): Y.Doc | null {
   if (board.mode === 'team') {
     const { boardId, doc } = useCollab.getState();
     return boardId === board.id ? doc : null;

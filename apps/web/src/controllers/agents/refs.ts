@@ -89,7 +89,5 @@ export function cardOf(board: Board, ref: string | number): PlacedCard {
 export function whyReadOnly(board: Board): string | null {
   if (board.archivedAt) return 'it is archived, so it is read-only';
   if (isObserver(board)) return 'this person only watches it';
-  if (board.github)
-    return 'it mirrors a GitHub Project: changing it here writes on GitHub, and agents do not do that yet';
   return null;
 }

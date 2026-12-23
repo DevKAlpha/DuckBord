@@ -4,7 +4,7 @@
   "guides": {
     "start": {
       "title": "How any board works",
-      "text": "A board has columns in the order work flows, left to right. The LAST column means done: a card that repeats comes back when it gets there, and overdue stops counting.\nboard_read marks each column with its kind: new, icebox (frozen on purpose), backlog, sprint (committed next), progress, review, done, generic.\n\nMoving work\n- Pull, do not push: take cards from the top of the column before; the order inside a column is its priority.\n- \"limit 3\" is a work-in-progress limit. Do not put a card in a full column: finish or move one first, or tell the person.\n- Move a card when the state of the work changes, not in advance. Say what happened with a comment when it is not obvious.\n- Do not move cards to the last column unless the work is really finished.\n\nCards\n- One card, one result. Title: what will be true or done, short. Details in the description (Markdown).\n- More than a few steps: use the checklist, and check items as they get done.\n- Set due dates only when there is a real one. A reminder is days before it, at 9:00.\n- Reuse the labels and custom fields of the board. Labels cannot be created by you.\n\nProfiles: \"technical\" boards show type (task, feature, bug), priority, story points and sprint. \"simple\" boards hide them: leave them empty there.\nPersonal boards belong to one person. Team boards sync live: others may be editing, so read again before a change that depends on what you read earlier.\nBoards that mirror a GitHub Project can only be read for now."
+      "text": "A board has columns in the order work flows, left to right. The LAST column means done: a card that repeats comes back when it gets there, and overdue stops counting.\nboard_read marks each column with its kind: new, icebox (frozen on purpose), backlog, sprint (committed next), progress, review, done, generic.\n\nMoving work\n- Pull, do not push: take cards from the top of the column before; the order inside a column is its priority.\n- \"limit 3\" is a work-in-progress limit. Do not put a card in a full column: finish or move one first, or tell the person.\n- Move a card when the state of the work changes, not in advance. Say what happened with a comment when it is not obvious.\n- Do not move cards to the last column unless the work is really finished.\n\nCards\n- One card, one result. Title: what will be true or done, short. Details in the description (Markdown).\n- More than a few steps: use the checklist, and check items as they get done.\n- Set due dates only when there is a real one. A reminder is days before it, at 9:00.\n- Reuse the labels and custom fields of the board. Labels cannot be created by you.\n\nProfiles: \"technical\" boards show type (task, feature, bug), priority, story points and sprint. \"simple\" boards hide them: leave them empty there.\nPersonal boards belong to one person. Team boards sync live: others may be editing, so read again before a change that depends on what you read earlier.\nBoards that mirror a GitHub Project write there: the person accepts each group of changes, so send them together. Their columns are changed only on GitHub.\nWhiteboards: whiteboard_read and whiteboard_edit, for sketches, diagrams and sticky notes. Loose ideas without a board go to the inbox."
     },
     "own": {
       "title": "Boards without a known template",
@@ -47,6 +47,32 @@
       "text": "An empty board: To do → Doing → Done, for whatever the person needs. Ask what it is for if it is not clear, then add the columns, fields and labels that purpose needs, few at first. The guides \"start\" and \"own\" apply."
     }
   },
+  "prompts": [
+    {
+      "name": "plan-sprint",
+      "title": "Planear sprint",
+      "description": "Prepara el próximo sprint con lo mejor del backlog.",
+      "text": "Plan the next sprint on this DuckBord board. Read the scrum guide and the board. Refine what is on top of the backlog: acceptance criteria and points where they are missing. Propose which stories fit in the sprint, compared with the points finished in the last ones, and explain the choice. Wait for my yes; then save the sprint with its dates and move the stories in one call."
+    },
+    {
+      "name": "triage",
+      "title": "Clasificar incidencias",
+      "description": "Revisa lo que llegó y le pone prioridad, etiquetas y duplicados.",
+      "text": "Triage the new cards of this DuckBord board. Read the guide of its template. For each new card: check that it has what the guide asks for, look for duplicates with cards_find, and propose priority, labels and next column. Show me the list first; when I accept it, make all the changes in one call and leave a comment on each card with what is missing."
+    },
+    {
+      "name": "network-change",
+      "title": "Preparar cambio de red",
+      "description": "Escribe la solicitud de cambio completa, con marcha atrás y verificación.",
+      "text": "Prepare a network change on this DuckBord board. Read the network guide. Ask me for the devices, the reason and the window if you do not know them. Then create the card with its template complete: impact, step by step plan that starts with a backup of the configuration, rollback plan, verification commands and window. Do not run anything on the devices."
+    },
+    {
+      "name": "week-summary",
+      "title": "Resumir la semana",
+      "description": "Qué se terminó, qué va tarde y qué está bloqueado.",
+      "text": "Summarize this week on my DuckBord boards. Read them without changing anything. Tell me, briefly and with card numbers: what was finished, what is in progress and since when, what is overdue or over its limit, and the three things that deserve attention first."
+    }
+  ],
   "tools": [
     {
       "name": "duckbord_guide",
@@ -1194,6 +1220,675 @@
         "openWorldHint": false
       },
       "server": true
+    },
+    {
+      "name": "whiteboard_read",
+      "title": "Read a whiteboard",
+      "description": "The notes, texts and shapes of a whiteboard of the board, with their place. The sheet is 1600 wide and 1000 high.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "board": {
+            "description": "Name or id of the board. Omit it in a project linked to a board.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "sheet": {
+            "description": "Its name.",
+            "type": "string",
+            "maxLength": 100
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "web"
+            ],
+            "description": "The desktop app (default) or DuckBord open in the browser."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "server": false
+    },
+    {
+      "name": "whiteboard_edit",
+      "title": "Draw on a whiteboard",
+      "description": "Adds and changes notes, texts, shapes and arrows. The sheet is 1600 x 1000 and a note is 300 x 240: leave room between items. For a diagram, name each shape with \"as\" and use connect. All or nothing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "board": {
+            "description": "Name or id of the board. Omit it in a project linked to a board.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "sheet": {
+            "description": "Its name. Default: the first.",
+            "type": "string",
+            "maxLength": 100
+          },
+          "changes": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "do": {
+                  "type": "string",
+                  "enum": [
+                    "add_note",
+                    "add_text",
+                    "add_shape",
+                    "connect",
+                    "change",
+                    "remove",
+                    "add_sheet",
+                    "rename_sheet",
+                    "remove_sheet"
+                  ],
+                  "description": "add_note: text, x, y, color. add_text: text, x, y, color, size. add_shape: shape, x, y, width, height, text, color, fill, line (line and arrow go from x,y to x+width,y+height). connect: an arrow between two items, from, to. change: item, and text, x, y, color, fill or line. remove: item. add_sheet / rename_sheet: name. remove_sheet: only an empty one."
+                },
+                "as": {
+                  "description": "A name for the new item, to connect it in this call.",
+                  "type": "string",
+                  "maxLength": 30
+                },
+                "item": {
+                  "description": "Id shown by whiteboard_read, or its \"as\".",
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "from": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "to": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 600
+                },
+                "shape": {
+                  "type": "string",
+                  "enum": [
+                    "rect",
+                    "diamond",
+                    "ellipse",
+                    "line",
+                    "arrow",
+                    "icon",
+                    "step"
+                  ]
+                },
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1600
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000
+                },
+                "width": {
+                  "type": "number",
+                  "minimum": -1600,
+                  "maximum": 1600
+                },
+                "height": {
+                  "type": "number",
+                  "minimum": -1000,
+                  "maximum": 1000
+                },
+                "color": {
+                  "type": "string",
+                  "enum": [
+                    "yellow",
+                    "pink",
+                    "blue",
+                    "green",
+                    "ink",
+                    "red",
+                    "orange",
+                    "purple"
+                  ]
+                },
+                "size": {
+                  "type": "string",
+                  "enum": [
+                    "small",
+                    "medium",
+                    "large"
+                  ]
+                },
+                "fill": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "hachure",
+                    "solid"
+                  ]
+                },
+                "line": {
+                  "type": "string",
+                  "enum": [
+                    "solid",
+                    "dashed",
+                    "dotted"
+                  ]
+                },
+                "icon": {
+                  "description": "shape: icon",
+                  "type": "string",
+                  "enum": [
+                    "duck",
+                    "check",
+                    "cross",
+                    "star",
+                    "heart",
+                    "warning",
+                    "question",
+                    "idea",
+                    "flag",
+                    "clock",
+                    "target",
+                    "fire",
+                    "user",
+                    "chat",
+                    "mail",
+                    "calendar",
+                    "document",
+                    "lock",
+                    "bug",
+                    "laptop",
+                    "phone",
+                    "server",
+                    "database",
+                    "cloud"
+                  ]
+                },
+                "number": {
+                  "description": "shape: step",
+                  "type": "string",
+                  "maxLength": 4
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                }
+              },
+              "required": [
+                "do"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "web"
+            ],
+            "description": "The desktop app (default) or DuckBord open in the browser."
+          }
+        },
+        "required": [
+          "changes"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "server": false
+    },
+    {
+      "name": "whiteboard_undo",
+      "title": "Undo a drawing",
+      "description": "Takes back the last whiteboard_edit on that sheet. Refuses when someone drew on it since.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "board": {
+            "description": "Name or id of the board. Omit it in a project linked to a board.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "sheet": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "web"
+            ],
+            "description": "The desktop app (default) or DuckBord open in the browser."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "server": false
+    },
+    {
+      "name": "inbox_read",
+      "title": "Read the inbox",
+      "description": "Loose ideas the person jotted down, not on any board yet.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "web"
+            ],
+            "description": "The desktop app (default) or DuckBord open in the browser."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "server": false
+    },
+    {
+      "name": "inbox_edit",
+      "title": "Change the inbox",
+      "description": "Adds ideas, takes them out, or turns them into cards of a board.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "do": {
+                  "type": "string",
+                  "enum": [
+                    "add",
+                    "remove",
+                    "to_board"
+                  ],
+                  "description": "add: text. remove: idea. to_board: idea, board, to (column)."
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "idea": {
+                  "description": "Id shown by inbox_read.",
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "board": {
+                  "description": "Name or id of the board. Omit it in a project linked to a board.",
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "to": {
+                  "type": "string",
+                  "maxLength": 100
+                }
+              },
+              "required": [
+                "do"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "web"
+            ],
+            "description": "The desktop app (default) or DuckBord open in the browser."
+          }
+        },
+        "required": [
+          "changes"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "server": false
+    },
+    {
+      "name": "templates_list",
+      "title": "List templates",
+      "description": "The templates a board can start from, the ones of the person included.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "web"
+            ],
+            "description": "The desktop app (default) or DuckBord open in the browser."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "server": false
+    },
+    {
+      "name": "template_save",
+      "title": "Save a template",
+      "description": "Saves the columns, fields, labels and automations of a board as a new template.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "board": {
+            "description": "Name or id of the board. Omit it in a project linked to a board.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "web"
+            ],
+            "description": "The desktop app (default) or DuckBord open in the browser."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "server": false
+    },
+    {
+      "name": "app_open",
+      "title": "Show DuckBord",
+      "description": "Brings DuckBord to the front of the screen of the person, at a board if you say which. Only when they ask to see it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "board": {
+            "description": "Name or id of the board. Omit it in a project linked to a board.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "web"
+            ],
+            "description": "The desktop app (default) or DuckBord open in the browser."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "server": false
+    },
+    {
+      "name": "app_settings",
+      "title": "Settings of DuckBord",
+      "description": "Reads the settings of the app, and changes the ones you give.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "es",
+              "en",
+              "ko"
+            ]
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark"
+            ]
+          },
+          "colorblind": {
+            "description": "Patterns besides colors.",
+            "type": "boolean"
+          },
+          "less_motion": {
+            "type": "boolean"
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "web"
+            ],
+            "description": "The desktop app (default) or DuckBord open in the browser."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "server": false
+    },
+    {
+      "name": "services_read",
+      "title": "Connected services",
+      "description": "Which services the person connected to DuckBord: GitHub, Google, Microsoft, Slack.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "web"
+            ],
+            "description": "The desktop app (default) or DuckBord open in the browser."
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "server": false
+    },
+    {
+      "name": "services_use",
+      "title": "Use a connected service",
+      "description": "GitHub Projects, calendar events and Slack messages. The person sees and accepts everything that others will see, so tell them to look at DuckBord. Signing in is only for them.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "do": {
+            "type": "string",
+            "enum": [
+              "github_projects",
+              "github_open",
+              "github_refresh",
+              "github_assign",
+              "github_epic",
+              "calendar_event",
+              "slack_message"
+            ],
+            "description": "github_projects: lists the Projects. github_open: project, makes its board. github_refresh: board. github_assign: board, card, people (GitHub names). github_epic: board, card, epic (a card, or null). calendar_event: in, title, date, and start, remind_at, details. slack_message: board, text."
+          },
+          "board": {
+            "description": "Name or id of the board. Omit it in a project linked to a board.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "project": {
+            "description": "Title or id of the GitHub Project.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "card": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            ]
+          },
+          "epic": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          "in": {
+            "type": "string",
+            "enum": [
+              "google",
+              "microsoft"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "remind_at": {
+            "type": "string",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d))|(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?)$"
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "web"
+            ],
+            "description": "The desktop app (default) or DuckBord open in the browser."
+          }
+        },
+        "required": [
+          "do"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "server": false
     }
   ]
 }

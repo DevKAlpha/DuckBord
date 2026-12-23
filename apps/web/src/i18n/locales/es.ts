@@ -1022,11 +1022,16 @@ export const es = {
   'agents.askArchiveDetail':
     'Un tablero archivado ya no se puede editar ni desarchivar. Se guardó una copia completa en:\n{paths}\n\nSi no lo pediste tú, cancela.',
   'agents.archive': 'Archivar tablero',
+  'agents.askPublish': '{agent} quiere publicar en {where}. ¿Lo permites?',
+  'agents.askPublishDetail':
+    'Otras personas podrán verlo, y no se puede deshacer desde aquí:\n\n{what}\n\nSi no lo pediste tú, cancela.',
+  'agents.publish': 'Publicar',
   'agents.pairTitle': 'Agentes de IA',
   'agents.pairAsk':
     'Los agentes de IA de este equipo podrán leer y cambiar los tableros de este navegador. Para eliminar o archivar uno, siempre te preguntarán aquí. Acepta solo si acabas de ejecutar «duckbord web pair».',
   'agents.pairAccept': 'Permitir',
-  'agents.pairDone': 'Listo. Deja DuckBord abierto mientras los agentes lo usan.',
+  'agents.pairDone':
+    'Listo. Si el navegador pide permiso para conectarse con este dispositivo, acéptalo. Deja DuckBord abierto mientras los agentes lo usan.',
   'agents.paired': 'Los agentes de IA de este equipo pueden usar los tableros de este navegador.',
   'agents.pairHow':
     'Para que los agentes de IA de este equipo usen estos tableros, ejecuta «duckbord web pair» en una terminal.',

@@ -34,6 +34,7 @@ const bridge: DesktopBridge = {
       });
       ipcRenderer.send('agents:ready');
     },
+    show: () => ipcRenderer.send('agents:show'),
     ask: (question) => ipcRenderer.invoke('agents:ask', question),
   },
   setLocale: (locale) => ipcRenderer.send('app:locale', locale),

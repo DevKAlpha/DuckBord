@@ -54,6 +54,22 @@ export const setGithubSink = (sink: GithubSink | null) => {
   githubSink = sink;
 };
 
+/**
+ * Stops telling GitHub about changes, to try out what an AI agent asks for.
+ * Returns how to go on, which says how many writes were held.
+ */
+export function holdGithub(): () => number {
+  const real = githubSink;
+  let held = 0;
+  githubSink = (_board, ops) => {
+    held += ops.length;
+  };
+  return () => {
+    githubSink = real;
+    return held;
+  };
+}
+
 /** The AI agent acting right now (see actingAs), or null: the person is. */
 let acting: string | null = null;
 

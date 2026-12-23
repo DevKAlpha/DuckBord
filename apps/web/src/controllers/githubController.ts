@@ -58,6 +58,13 @@ const message = (e: unknown) =>
 const pending = new Map<string, number>();
 const queues = new Map<string, Promise<void>>();
 
+/** Resolves when GitHub has every change sent so far; says what it refused, or null. */
+export async function githubSent(boardId: string): Promise<string | null> {
+  await queues.get(boardId);
+  const { sync, error } = useGithub.getState();
+  return sync === 'error' ? error : null;
+}
+
 export const useGithub = create<GithubState>((set, get) => {
   /** Replaces a linked board with GitHub's version, keeping DuckBord-only data. */
   const apply = (boardId: string, remote: Board) => {

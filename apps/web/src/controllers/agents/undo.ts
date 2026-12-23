@@ -39,14 +39,14 @@ const write = (boardId: string, steps: Step[]) =>
   docStore.put(keyOf(boardId), new TextEncoder().encode(JSON.stringify(steps)));
 
 /** Keeps `before` as the way back of a change the agent just made to `boardId`. */
-export async function remember(boardId: string, agent: string, what: string, before: Board[]) {
-  const { boards } = useBoardController.getState();
-  const after = Object.fromEntries(
-    before.flatMap(({ id }) => {
-      const now = boards.find((b) => b.id === id);
-      return now ? [[id, now.updatedAt]] : [];
-    }),
-  );
+export async function remember(
+  boardId: string,
+  agent: string,
+  what: string,
+  before: Board[],
+  left: Board[],
+) {
+  const after = Object.fromEntries(left.map((b) => [b.id, b.updatedAt]));
   const step: Step = { agent, at: new Date().toISOString(), what, before, after };
   await write(boardId, [...(await read(boardId)), step].slice(-UNDO_SIZE));
 }

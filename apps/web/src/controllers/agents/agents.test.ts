@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { createBoard, newId, type Board } from '@devbord/shared';
 import { confirm, isAsking } from '../../design';
-import { settle } from '../../design/confirm';
+import { settle, useConfirmStore } from '../../design/confirm';
 import { docStore } from '../../models/collab/docStore';
 import { readBoard, writeBoard } from '../../models/collab/yBoard';
 import { TEMPLATES_ES } from '../../templates/locales/es';
-import { useBoardController, whenSaved, type BoardState } from '../boardController';
+import { setGithubSink, useBoardController, whenSaved, type BoardState } from '../boardController';
+import { useInbox } from '../inboxController';
 import { sha256 } from './backup';
 import { agentCatalog } from './catalog';
 import { answerAgent } from './door';
@@ -249,18 +250,10 @@ describe('changing', () => {
     expect(board(b.id).columns).toHaveLength(3);
   });
 
-  it('leaves archived, watched and GitHub boards alone', async () => {
-    const github = {
-      projectId: 'p',
-      number: 1,
-      title: 'P',
-      url: 'https://github.com/x',
-      owner: 'x',
-    } as unknown as Board['github'];
+  it('leaves archived and watched boards alone', async () => {
     for (const patch of [
       { archivedAt: new Date().toISOString() },
       { mode: 'team' as const, shareKey: null, viewKey: 'V'.repeat(32) },
-      { github },
     ]) {
       const b = await make({ ...patch, name: newId() });
       const before = board(b.id);
@@ -303,6 +296,146 @@ describe('changing', () => {
   });
 });
 
+/** Answers the dialog once it is on screen. */
+const answer = async (ok: boolean) => {
+  await vi.waitFor(() => expect(isAsking()).toBe(true));
+  settle(ok);
+};
+
+describe('what others will see', () => {
+  const github = {
+    projectId: 'p',
+    number: 1,
+    title: 'P',
+    url: 'https://github.com/x',
+    owner: 'x',
+  } as unknown as Board['github'];
+
+  it('goes to GitHub only when the person accepts the list', async () => {
+    const sent = vi.fn();
+    setGithubSink(sent);
+    try {
+      const b = await make({ github });
+      const create = (title: string) =>
+        call('cards_edit', { board: 'Web', changes: [{ do: 'create', title, to: 'To do' }] });
+      let result = create('One');
+      await vi.waitFor(() => expect(isAsking()).toBe(true));
+      // While the person thinks: nothing on GitHub, nothing on the board.
+      expect(sent).not.toHaveBeenCalled();
+      expect(board(b.id).columns[0]!.cards).toHaveLength(0);
+      settle(false);
+      expect((await result).text).toContain('said no');
+      expect((await create('One')).text).toContain('already said no');
+
+      result = create('Two');
+      await answer(true);
+      expect((await result).text).toContain('created #1 Two');
+      expect(sent).toHaveBeenCalledTimes(1);
+      expect(board(b.id).columns[0]!.cards).toHaveLength(1);
+
+      // The look of the board stays in DuckBord: there is nothing to ask.
+      const look = [{ do: 'set_look', look: 'halloween' }];
+      expect(await call('board_edit', { board: 'Web', changes: look })).toMatchObject({ ok: true });
+      expect(sent).toHaveBeenCalledTimes(1);
+    } finally {
+      setGithubSink(null);
+    }
+  });
+
+  it('is asked with the exact text, and never tells the address of the channel', async () => {
+    const b = await make();
+    const webhook = 'https://hooks.slack.com/services/T0/B0/secretsecret';
+    const message = { do: 'slack_message', board: 'Web', text: 'Deployed' };
+    expect(await call('services_use', message)).toMatchObject({ ok: false });
+    localStorage.setItem(`devbord:slack:${b.id}`, JSON.stringify({ webhook, notify: 'all' }));
+    expect((await call('services_read')).text).not.toContain('secret');
+    const post = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response());
+    try {
+      const no = call('services_use', message);
+      await vi.waitFor(() =>
+        expect(useConfirmStore.getState().request?.message).toContain('Deployed'),
+      );
+      settle(false);
+      await no;
+      expect(post).not.toHaveBeenCalled();
+      const yes = call('services_use', { ...message, text: 'Deployed 2' });
+      await answer(true);
+      expect((await yes).text).not.toContain('secret');
+      expect(post).toHaveBeenCalledOnce();
+    } finally {
+      post.mockRestore();
+    }
+  });
+});
+
+describe('whiteboards', () => {
+  it('draws a diagram, reads it and takes it back', async () => {
+    await make();
+    const draw = (changes: unknown[]) => call('whiteboard_edit', { board: 'Web', changes });
+    const first = await draw([
+      { do: 'add_shape', as: 'api', shape: 'rect', x: 100, y: 100, text: 'API' },
+      { do: 'add_shape', as: 'db', shape: 'ellipse', x: 700, y: 100, text: 'DB' },
+      { do: 'connect', from: 'api', to: 'db' },
+      { do: 'add_note', text: 'Check the index', x: 100, y: 400, color: 'pink' },
+    ]);
+    expect(first.ok, first.text).toBe(true);
+    const read = async () => (await call('whiteboard_read', { board: 'Web' })).text;
+    const drawn = await read();
+    expect(drawn).toContain('rect 100,100 to 340,220 ink: API');
+    expect(drawn).toContain('arrow 340,160 to 700,160');
+    const note = /\[(\w+)[^\]]*\] note/.exec(drawn)![1]!;
+
+    // All or nothing.
+    expect(
+      (
+        await draw([
+          { do: 'remove', item: note },
+          { do: 'remove', item: 'nothing' },
+        ])
+      ).ok,
+    ).toBe(false);
+    expect(await read()).toBe(drawn);
+    await draw([
+      { do: 'change', item: note, text: 'Done' },
+      { do: 'remove', item: 'x' },
+    ]);
+    await draw([{ do: 'change', item: note, text: 'Done', color: 'green' }]);
+    expect(await read()).toContain('green: Done');
+    expect((await call('whiteboard_undo', { board: 'Web' })).ok).toBe(true);
+    expect(await read()).toBe(drawn);
+    expect((await call('whiteboard_undo', { board: 'Web' })).ok).toBe(false);
+  });
+
+  it('never makes a document for a team board that was not opened', async () => {
+    const b = await make({ mode: 'team', shareKey: 'S'.repeat(32) });
+    const changes = [{ do: 'add_note', text: 'x', x: 1, y: 1 }];
+    expect(await call('whiteboard_edit', { board: 'Web', changes })).toMatchObject({ ok: false });
+    expect(await docStore.get(b.id)).toBeNull();
+  });
+});
+
+describe('around the boards', () => {
+  it('turns ideas of the inbox into cards', async () => {
+    const b = await make();
+    await call('inbox_edit', { changes: [{ do: 'add', text: 'Buy a duck' }] });
+    const idea = useInbox.getState().ideas[0]!.id;
+    const bad = [{ do: 'to_board', idea, board: 'Web', to: 'Nowhere' }];
+    expect(await call('inbox_edit', { changes: bad })).toMatchObject({ ok: false });
+    const changes = [{ do: 'to_board', idea, board: 'Web', to: 'To do' }];
+    expect(await call('inbox_edit', { changes })).toMatchObject({ ok: true });
+    expect(board(b.id).columns[0]!.cards[0]!.title).toBe('Buy a duck');
+    expect((await call('inbox_read')).text).toContain('empty');
+  });
+
+  it('makes a board from a template the person saved', async () => {
+    await make({}, ['A', 'B']);
+    expect(await call('template_save', { board: 'Web', name: 'Mine' })).toMatchObject({ ok: true });
+    expect((await call('templates_list')).text).toContain('Mine');
+    const made = await call('board_create', { name: 'New', template: 'mine' });
+    expect(made.text).toContain('A, B');
+  });
+});
+
 type Prepared = { ticket: string; copy: { text: string; sha256: string } };
 
 describe('deleting', () => {
@@ -313,12 +446,6 @@ describe('deleting', () => {
   const saved = ({ copy }: Prepared) => [
     { path: 'C:\\p\\.duckbord\\web.json', sha256: copy.sha256 },
   ];
-  /** Answers the dialog once it is on screen. */
-  const answer = async (ok: boolean) => {
-    await vi.waitFor(() => expect(isAsking()).toBe(true));
-    settle(ok);
-  };
-
   it('has no tool that deletes: the steps are not tools', async () => {
     const b = await make();
     for (const name of [
@@ -385,6 +512,30 @@ describe('deleting', () => {
     expect(await step('ask', { ticket: p.ticket, saved: saved(p) })).toMatchObject({ ok: false });
     settle(true);
     expect(await own).toBe(true);
+  });
+});
+
+describe('the panel of Terminal_Duck', () => {
+  it('gets the boards, and one with its cards but not its keys', async () => {
+    await make({ mode: 'team', shareKey: 'S'.repeat(32) });
+    await call('cards_edit', {
+      board: 'Web',
+      changes: [{ do: 'create', title: 'A', to: 'To do', due: '2020-01-01', labels: ['Backend'] }],
+    });
+    const { data } = await step('view', { board: 'Web' });
+    expect(data).toMatchObject({
+      boards: [{ name: 'Web' }],
+      board: {
+        columns: [
+          { count: 1, cards: [{ number: 1, late: true, labels: [{ name: 'Backend' }] }] },
+          {},
+          {},
+        ],
+      },
+    });
+    expect(JSON.stringify(data)).not.toContain('S'.repeat(32));
+    expect(await step('view')).toMatchObject({ data: { board: null } });
+    expect(await call('view')).toMatchObject({ ok: false });
   });
 });
 

@@ -5,7 +5,7 @@
  * keeps `catalog.json` equal to this.
  */
 import { z } from 'zod';
-import { GUIDES, INSTRUCTIONS, type Guide } from './guides';
+import { GUIDES, INSTRUCTIONS, PROMPTS, type Guide, type Prompt } from './guides';
 import { AGENT_TOOLS } from './tools';
 
 /** Grows when an old MCP server could no longer understand the answers. */
@@ -26,6 +26,7 @@ export interface Catalog {
   instructions: string;
   tools: CatalogTool[];
   guides: Record<string, Guide>;
+  prompts: Prompt[];
 }
 
 /** Where the board is. The server reads it and takes it out before calling. */
@@ -40,6 +41,7 @@ export function agentCatalog(): Catalog {
     format: CATALOG_FORMAT,
     instructions: INSTRUCTIONS,
     guides: GUIDES,
+    prompts: PROMPTS,
     tools: AGENT_TOOLS.map((tool) => {
       const schema = z.toJSONSchema(tool.input, { io: 'input' }) as Record<string, unknown>;
       delete schema.$schema;
@@ -57,7 +59,7 @@ export function agentCatalog(): Catalog {
           readOnlyHint: tool.reads ?? false,
           destructiveHint: tool.destroys ?? false,
           idempotentHint: tool.reads ?? false,
-          openWorldHint: false,
+          openWorldHint: tool.world ?? false,
         },
         server: tool.server ?? false,
       };
