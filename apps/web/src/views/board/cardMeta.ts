@@ -1,5 +1,5 @@
 /** Display metadata (wording + color) for card enums. Pure presentation. */
-import type { Card, CardType, LabelColor, Priority } from '@devbord/shared';
+import type { Card, CardType, LabelColor, Priority, Recurrence } from '@devbord/shared';
 import { dateFormat, t, type MessageKey } from '../../i18n';
 
 /** `label` is a text key: show it with `t(meta.label)`. */
@@ -46,6 +46,29 @@ export function describeDates(
   };
 }
 
+/**
+ * How a card repeats from its due date (story 47), e.g. "Cada semana, el
+ * lunes" or "Cada mes, el tercer martes". Monthly ones read their anchor from
+ * the rule, so they keep saying "el día 31" in a short month.
+ */
+export function recurrenceText(rule: Recurrence, due: string): string {
+  const weekday = dateFormat({ weekday: 'long' }).format(dayOf(due));
+  switch (rule.every) {
+    case 'daily':
+      return t('recurrence.daily');
+    case 'weekdays':
+      return t('recurrence.weekdays');
+    case 'weekly':
+      return t('recurrence.weekly', { day: weekday });
+    case 'monthly-day':
+      return t('recurrence.monthlyDay', { n: rule.day ?? dayOf(due).getDate() });
+    case 'monthly-weekday':
+      return t('recurrence.monthlyWeekday', {
+        nth: t(`recurrence.nth${(rule.week ?? 1) as 1 | 2 | 3 | 4 | 5}`),
+        day: weekday,
+      });
+  }
+}
 /**
  * Plain-text preview of a Markdown description (user stories use `**bold**`,
  * `###` headings and ```gherkin fences). Keeps the card face calm: just words.
