@@ -135,149 +135,163 @@ export function BoardPage() {
   return (
     <AppShell>
       <SkinBackdrop skin={board.skin} />
-      <header className="mx-auto flex w-full max-w-[1600px] flex-wrap items-end gap-x-4 gap-y-2 px-4 pt-5 pb-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          {/* The view toggle sits by the switcher: next to the name it would squeeze it. */}
-          <div className="flex items-center gap-3">
-            <BoardSwitcher currentId={board.id} />
-            <div
-              role="group"
-              aria-label={t('calendarView.switch')}
-              className="flex shrink-0 rounded-lg border border-line-soft p-0.5"
-            >
-              {(['board', 'calendar'] as const).map((v) => (
-                <button
-                  key={v}
-                  aria-pressed={view === v}
-                  className={cx(
-                    'inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-xs',
-                    view === v ? 'bg-surface-3 text-ink' : 'text-muted hover:text-ink',
-                  )}
-                  onClick={() => setView(v)}
-                >
-                  <PixelIcon name={v} size={12} />
-                  {t(`calendarView.${v}View`)}
-                </button>
-              ))}
+      {/* Kanban: the header stays and each column scrolls. Calendar: one scroll under
+          the top bar, header included, so a short laptop screen shows more weeks. */}
+      <div className={cx('flex min-h-0 flex-1 flex-col', view === 'calendar' && 'overflow-y-auto')}>
+        <header className="mx-auto flex w-full max-w-[1600px] flex-wrap items-end gap-x-4 gap-y-2 px-4 pt-5 pb-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {/* The view toggle sits by the switcher: next to the name it would squeeze it. */}
+            <div className="flex items-center gap-3">
+              <BoardSwitcher currentId={board.id} />
+              <div
+                role="group"
+                aria-label={t('calendarView.switch')}
+                className="flex shrink-0 rounded-lg border border-line-soft p-0.5"
+              >
+                {(['board', 'calendar'] as const).map((v) => (
+                  <button
+                    key={v}
+                    aria-pressed={view === v}
+                    className={cx(
+                      'inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-xs',
+                      view === v ? 'bg-surface-3 text-ink' : 'text-muted hover:text-ink',
+                    )}
+                    onClick={() => setView(v)}
+                  >
+                    <PixelIcon name={v} size={12} />
+                    {t(`calendarView.${v}View`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex min-w-0 items-center gap-2">
+              {watching ? (
+                <h1 className="min-w-0 truncate font-pixel text-2xl">{board.name}</h1>
+              ) : (
+                <InlineEdit
+                  value={board.name}
+                  label={t('board.name')}
+                  onSave={(name) => renameBoard(board.id, name)}
+                  className="min-w-0 truncate font-pixel text-2xl"
+                />
+              )}
+              <span className="shrink-0 rounded-full bg-surface-3 px-2 py-0.5 text-xs text-muted tabular-nums">
+                {cardCount}
+              </span>
+              {board.github && <GithubBadge link={board.github} />}
+              {watching && (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-3 px-2 py-0.5 text-xs text-muted">
+                  <PixelIcon name="eye" size={12} />
+                  {t('board.readOnly')}
+                </span>
+              )}
             </div>
           </div>
-          <div className="flex min-w-0 items-center gap-2">
-            {watching ? (
-              <h1 className="min-w-0 truncate font-pixel text-2xl">{board.name}</h1>
-            ) : (
-              <InlineEdit
-                value={board.name}
-                label={t('board.name')}
-                onSave={(name) => renameBoard(board.id, name)}
-                className="min-w-0 truncate font-pixel text-2xl"
+
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterBar board={board} />
+            {team && <TeamBar board={board} />}
+            {/* An observer only looks (story 43): what would change the board is left out. */}
+            {!watching && (
+              <Button size="sm" onClick={() => useSketch.getState().show(board.id, team)}>
+                <PixelIcon name="sketch" />
+                {t('board.sketch')}
+              </Button>
+            )}
+            <Button size="sm" onClick={() => setJourney(true)}>
+              <PixelIcon name="route" />
+              {t('board.journey')}
+            </Button>
+            {!watching && (
+              <Button size="sm" onClick={() => setConnections(true)}>
+                <PixelIcon name="plug" />
+                {t('board.connections')}
+              </Button>
+            )}
+            {/* Linked boards follow GitHub's own workflows, not DuckBord automations. */}
+            {!board.github && !watching && (
+              <Button size="sm" onClick={() => useRulesPanel.getState().open(board.id)}>
+                <PixelIcon name="robot" />
+                {t('rules.button')}
+              </Button>
+            )}
+            {/* Changes described in words (story 48): columns of linked boards are GitHub's. */}
+            {!board.github && !watching && (
+              <Button size="sm" onClick={() => setAiEdit(true)}>
+                <PixelIcon name="sparkle" />
+                {t('ai.edit.open')}
+              </Button>
+            )}
+            <ExportMenu board={board} />
+            {/* Linked boards get their cards from GitHub, not from other boards. */}
+            {!board.github && !watching && (
+              <Button size="sm" onClick={() => setImporting(true)}>
+                <PixelIcon name="import" />
+                {t('board.importCards')}
+              </Button>
+            )}
+            {/* Deleted cards wait here (linked boards delete on GitHub, with no trash). */}
+            {!board.github && !watching && board.trash.length > 0 && (
+              <Button size="sm" onClick={() => setTrash(true)}>
+                <PixelIcon name="trash" />
+                {t('trash.button', { n: board.trash.length })}
+              </Button>
+            )}
+            {!watching && (
+              <IconButton
+                icon="archive"
+                label={t('board.archive')}
+                onClick={async () => {
+                  const ok = await confirm(
+                    t('board.archiveConfirm', { name: board.name }) +
+                      (team
+                        ? t('board.archiveTeam')
+                        : board.github
+                          ? t('board.archiveGithub')
+                          : ''),
+                    { confirmLabel: t('common.archive') },
+                  );
+                  if (!ok) return;
+                  if (archiveBoard(board.id)) navigate('/', { replace: true });
+                  else setArchiveFull(true);
+                }}
               />
             )}
-            <span className="shrink-0 rounded-full bg-surface-3 px-2 py-0.5 text-xs text-muted tabular-nums">
-              {cardCount}
-            </span>
-            {board.github && <GithubBadge link={board.github} />}
-            {watching && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-3 px-2 py-0.5 text-xs text-muted">
-                <PixelIcon name="eye" size={12} />
-                {t('board.readOnly')}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <FilterBar board={board} />
-          {team && <TeamBar board={board} />}
-          {/* An observer only looks (story 43): what would change the board is left out. */}
-          {!watching && (
-            <Button size="sm" onClick={() => useSketch.getState().show(board.id, team)}>
-              <PixelIcon name="sketch" />
-              {t('board.sketch')}
-            </Button>
-          )}
-          <Button size="sm" onClick={() => setJourney(true)}>
-            <PixelIcon name="route" />
-            {t('board.journey')}
-          </Button>
-          {!watching && (
-            <Button size="sm" onClick={() => setConnections(true)}>
-              <PixelIcon name="plug" />
-              {t('board.connections')}
-            </Button>
-          )}
-          {/* Linked boards follow GitHub's own workflows, not DuckBord automations. */}
-          {!board.github && !watching && (
-            <Button size="sm" onClick={() => useRulesPanel.getState().open(board.id)}>
-              <PixelIcon name="robot" />
-              {t('rules.button')}
-            </Button>
-          )}
-          {/* Changes described in words (story 48): columns of linked boards are GitHub's. */}
-          {!board.github && !watching && (
-            <Button size="sm" onClick={() => setAiEdit(true)}>
-              <PixelIcon name="sparkle" />
-              {t('ai.edit.open')}
-            </Button>
-          )}
-          <ExportMenu board={board} />
-          {/* Linked boards get their cards from GitHub, not from other boards. */}
-          {!board.github && !watching && (
-            <Button size="sm" onClick={() => setImporting(true)}>
-              <PixelIcon name="import" />
-              {t('board.importCards')}
-            </Button>
-          )}
-          {/* Deleted cards wait here (linked boards delete on GitHub, with no trash). */}
-          {!board.github && !watching && board.trash.length > 0 && (
-            <Button size="sm" onClick={() => setTrash(true)}>
-              <PixelIcon name="trash" />
-              {t('trash.button', { n: board.trash.length })}
-            </Button>
-          )}
-          {!watching && (
             <IconButton
-              icon="archive"
-              label={t('board.archive')}
+              icon="trash"
+              label={t('board.delete')}
               onClick={async () => {
                 const ok = await confirm(
-                  t('board.archiveConfirm', { name: board.name }) +
-                    (team ? t('board.archiveTeam') : board.github ? t('board.archiveGithub') : ''),
-                  { confirmLabel: t('common.archive') },
+                  team
+                    ? t('board.leaveTeam', { name: board.name })
+                    : board.github
+                      ? t('board.removeGithub', { name: board.name })
+                      : t('board.deleteConfirm', { name: board.name }),
+                  { confirmLabel: t('common.delete'), danger: true },
                 );
                 if (!ok) return;
-                if (archiveBoard(board.id)) navigate('/', { replace: true });
-                else setArchiveFull(true);
+                await removeBoard(board);
+                navigate('/', { replace: true });
               }}
             />
-          )}
-          <IconButton
-            icon="trash"
-            label={t('board.delete')}
-            onClick={async () => {
-              const ok = await confirm(
-                team
-                  ? t('board.leaveTeam', { name: board.name })
-                  : board.github
-                    ? t('board.removeGithub', { name: board.name })
-                    : t('board.deleteConfirm', { name: board.name }),
-                { confirmLabel: t('common.delete'), danger: true },
-              );
-              if (!ok) return;
-              await removeBoard(board);
-              navigate('/', { replace: true });
-            }}
-          />
-        </div>
-      </header>
+          </div>
+        </header>
 
-      <main key={board.id} className="mx-auto min-h-0 w-full max-w-[1600px] flex-1 animate-page-in">
-        {/* key: switching boards starts with a clean canvas (no open card or drag state). */}
-        {view === 'calendar' ? (
-          <CalendarView key={board.id} board={board} team={team} readOnly={watching} />
-        ) : (
-          <BoardCanvas key={board.id} board={board} team={team} readOnly={watching} />
-        )}
-      </main>
+        <main
+          key={board.id}
+          className={cx(
+            'mx-auto w-full max-w-[1600px] flex-1 animate-page-in',
+            view === 'board' && 'min-h-0',
+          )}
+        >
+          {/* key: switching boards starts with a clean canvas (no open card or drag state). */}
+          {view === 'calendar' ? (
+            <CalendarView key={board.id} board={board} team={team} readOnly={watching} />
+          ) : (
+            <BoardCanvas key={board.id} board={board} team={team} readOnly={watching} />
+          )}
+        </main>
+      </div>
       {team && <NamePrompt />}
       <ArchiveFullModal
         open={archiveFull}
