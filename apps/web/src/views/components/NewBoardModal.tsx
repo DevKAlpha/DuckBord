@@ -12,6 +12,8 @@ import {
 } from '../../templates';
 import { useT } from '../../i18n';
 import { ModePicker, ProfilePicker, SkinPicker, TemplatePicker } from './Pickers';
+import { AiBoardPlanner } from './AiBoardPlanner';
+import { boardFromPlan, type BoardPlan } from '../../controllers/aiController';
 
 export interface NewBoardModalProps {
   open: boolean;
@@ -45,6 +47,13 @@ function NewBoardForm({ onClose, onCreated }: Omit<NewBoardModalProps, 'open'>) 
   const [mode, setMode] = useState<BoardMode>('personal');
   const [skin, setSkin] = useState<BoardSkin>('default');
   const [error, setError] = useState<string | null>(null);
+  // An AI proposal under review (story 46) replaces the templates until discarded.
+  const [proposal, setProposal] = useState<BoardPlan | null>(null);
+  const [skipped, setSkipped] = useState<Set<number>>(new Set());
+  const takeProposal = (plan: BoardPlan | null) => {
+    setProposal(plan);
+    if (plan && !name.trim()) setName(plan.name);
+  };
   // A template with its own style (content creators: Sencillo) switches the
   // style picker too, so the form shows the board that will be created.
   const pickTemplate = (id: string) => {
@@ -55,6 +64,8 @@ function NewBoardForm({ onClose, onCreated }: Omit<NewBoardModalProps, 'open'>) 
 
   const changeProfile = (p: Profile) => {
     setProfile(p);
+    // A proposal is made for one style: another style needs a new one.
+    setProposal(null);
     pickTemplate(templatesFor(p)[0]!.id);
   };
   const template = mine.find((tpl) => tpl.id === templateId) ?? getTemplate(templateId);
@@ -75,8 +86,14 @@ function NewBoardForm({ onClose, onCreated }: Omit<NewBoardModalProps, 'open'>) 
         e.preventDefault();
         if (!template || !name.trim()) return;
         try {
+          const options = { name, profile, mode, skin };
           const board = await addBoard(
-            buildBoardFromTemplate(template, { name, profile, mode, skin }),
+            proposal
+              ? boardFromPlan(
+                  { ...proposal, cards: proposal.cards.filter((_, i) => !skipped.has(i)) },
+                  options,
+                )
+              : buildBoardFromTemplate(template, options),
           );
           onClose();
           onCreated(board.id);
@@ -94,7 +111,14 @@ function NewBoardForm({ onClose, onCreated }: Omit<NewBoardModalProps, 'open'>) 
         {t('newBoard.style')}
       </h3>
       <ProfilePicker value={profile} onChange={changeProfile} />
-      {mine.length > 0 && (
+      <AiBoardPlanner
+        profile={profile}
+        proposal={proposal}
+        skipped={skipped}
+        onProposal={takeProposal}
+        onSkipped={setSkipped}
+      />
+      {!proposal && mine.length > 0 && (
         <>
           <h3 className="-mb-3 text-xs font-semibold tracking-wide text-muted uppercase">
             {t('newBoard.mine')}
@@ -107,14 +131,18 @@ function NewBoardForm({ onClose, onCreated }: Omit<NewBoardModalProps, 'open'>) 
           />
         </>
       )}
-      <h3 className="-mb-3 text-xs font-semibold tracking-wide text-muted uppercase">
-        {t('newBoard.template')}
-      </h3>
-      <TemplatePicker
-        templates={templatesFor(profile)}
-        value={templateId}
-        onChange={pickTemplate}
-      />
+      {!proposal && (
+        <>
+          <h3 className="-mb-3 text-xs font-semibold tracking-wide text-muted uppercase">
+            {t('newBoard.template')}
+          </h3>
+          <TemplatePicker
+            templates={templatesFor(profile)}
+            value={templateId}
+            onChange={pickTemplate}
+          />
+        </>
+      )}
       <h3 className="-mb-3 text-xs font-semibold tracking-wide text-muted uppercase">
         {t('newBoard.skin')}
       </h3>
@@ -125,7 +153,7 @@ function NewBoardForm({ onClose, onCreated }: Omit<NewBoardModalProps, 'open'>) 
           required
           maxLength={80}
           placeholder={t('newBoard.placeholder', {
-            name: template?.name ?? t('newBoard.defaultName'),
+            name: proposal?.name ?? template?.name ?? t('newBoard.defaultName'),
           })}
           value={name}
           onChange={(e) => setName(e.target.value)}

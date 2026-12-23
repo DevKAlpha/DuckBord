@@ -155,7 +155,7 @@ export function CardActivity({
               </li>
             ) : (
               <li
-                key={`${item.entry.kind}-${item.at}-${item.entry.rule ?? ''}`}
+                key={`${item.entry.kind}-${item.at}-${item.entry.rule ?? ''}-${item.entry.ai}`}
                 className="flex items-baseline gap-2 px-1 text-xs text-muted"
               >
                 <span aria-hidden className="size-1.5 shrink-0 translate-y-[-1px] bg-line" />
@@ -167,6 +167,13 @@ export function CardActivity({
                     who(item.entry.by) && (
                       <strong className="text-ink">{who(item.entry.by)} · </strong>
                     )
+                  )}
+                  {/* Written with the AI assistant and accepted after review (story 46). */}
+                  {item.entry.ai && (
+                    <strong className="text-ink">
+                      <PixelIcon name="sparkle" size={10} className="mr-0.5 inline-block" />
+                      {t('ai.actor')} ·{' '}
+                    </strong>
                   )}
                   {describe(item.entry)}
                 </span>

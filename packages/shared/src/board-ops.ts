@@ -406,7 +406,7 @@ export function moveCards(
 
 /** What an activity entry says; `at` defaults to now. */
 export type ActivityInput = Pick<Activity, 'kind' | 'by'> &
-  Partial<Pick<Activity, 'at' | 'from' | 'to' | 'fields' | 'rule'>>;
+  Partial<Pick<Activity, 'at' | 'from' | 'to' | 'fields' | 'rule' | 'ai'>>;
 
 /** Adds an entry to the history of the given cards (the last ACTIVITY_SIZE are kept). */
 export function recordActivity(
@@ -420,6 +420,7 @@ export function recordActivity(
     to: null,
     fields: [],
     rule: null,
+    ai: false,
     at: nowIso(),
     ...input,
   };

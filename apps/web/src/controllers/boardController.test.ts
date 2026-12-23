@@ -289,3 +289,27 @@ describe('recurring cards (story 47)', () => {
     expect((await repo.get(board.id))!.columns[0]!.cards[0]!.id).toBe(back[0]!.id);
   });
 });
+
+describe('AI assistant edits (story 46)', () => {
+  it('marks the fields filled in with AI apart from the person’s own edits', async () => {
+    const { store } = setup();
+    const board = await store
+      .getState()
+      .createBoard({ name: 'B', profile: 'simple', columnTitles: ['A', 'B'] });
+    store.getState().addCard(board.id, board.columns[0]!.id, 'Tarea');
+    const cardId = store.getState().boards[0]!.columns[0]!.cards[0]!.id;
+
+    store
+      .getState()
+      .updateCard(
+        board.id,
+        cardId,
+        { title: 'Tarea clara', checklist: [{ id: 'x', text: 'Hacerlo', done: false }] },
+        ['checklist'],
+      );
+
+    const activity = findCard(store.getState().boards[0]!, cardId)!.card.activity;
+    expect(activity.at(-2)).toMatchObject({ kind: 'edited', fields: ['title'], ai: false });
+    expect(activity.at(-1)).toMatchObject({ kind: 'edited', fields: ['checklist'], ai: true });
+  });
+});

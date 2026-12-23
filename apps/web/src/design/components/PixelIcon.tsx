@@ -498,6 +498,16 @@ const ICONS = {
     [7, 6, 2, 4],
     [6, 7, 4, 2],
   ],
+  /** The AI assistant (story 46): a big four-point spark and a small one. */
+  sparkle: [
+    [6, 3, 2, 2],
+    [6, 11, 2, 2],
+    [5, 5, 4, 2],
+    [5, 9, 4, 2],
+    [2, 7, 10, 2],
+    [12, 1, 2, 4],
+    [11, 2, 4, 2],
+  ],
 } satisfies Record<string, readonly Rect[]>;
 
 export type IconName = keyof typeof ICONS;

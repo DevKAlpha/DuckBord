@@ -511,7 +511,7 @@ export function CalendarView({
         team={team}
         readOnly={readOnly}
         onClose={() => setOpenCardId(null)}
-        onSave={(cardId, patch) => ctrl().updateCard(board.id, cardId, patch)}
+        onSave={(cardId, patch, ai) => ctrl().updateCard(board.id, cardId, patch, ai)}
         onDelete={(cardId) => ctrl().removeCard(board.id, cardId)}
         onComment={(cardId, text) => ctrl().addComment(board.id, cardId, text)}
         onRemoveComment={(cardId, commentId) => ctrl().removeComment(board.id, cardId, commentId)}
