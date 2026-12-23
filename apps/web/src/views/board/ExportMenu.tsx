@@ -11,7 +11,14 @@ import { useT } from '../../i18n';
  * "Exportar" button with a small menu: JSON (re-importable), PNG (image), or
  * a template of the board for new ones (story 45).
  */
-export function ExportMenu({ board }: { board: Board }) {
+export function ExportMenu({
+  board,
+  compact = false,
+}: {
+  board: Board;
+  /** Icon only (laptops): the name is the label and the cursor hint. */
+  compact?: boolean;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -58,10 +65,12 @@ export function ExportMenu({ board }: { board: Board }) {
           size="sm"
           aria-haspopup="menu"
           aria-expanded={open}
+          aria-label={compact ? t('export.title') : undefined}
+          data-cursor-hint={compact ? t('export.title') : undefined}
           onClick={() => setOpen((o) => !o)}
         >
           <PixelIcon name="download" />
-          {t('export.title')}
+          {!compact && t('export.title')}
         </Button>
         {open && (
           <div
