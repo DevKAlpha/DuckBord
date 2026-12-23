@@ -57,6 +57,8 @@ export interface ColumnViewProps {
    * cannot be renamed, moved or deleted here. WIP and description stay editable.
    */
   locked?: boolean;
+  /** Watching a team board (story 43): nothing here edits it. */
+  readOnly?: boolean;
   /**
    * Cards that pass the board filter (story 31), in order. Undefined when no
    * filter is on: then every card shows. WIP, count and estimate stay on all cards.
@@ -87,7 +89,8 @@ function WipChip({
   onChange,
 }: {
   column: Column;
-  onChange: (limit: number | null) => void;
+  /** Missing when the board is only watched (story 43): the chip just shows. */
+  onChange?: (limit: number | null) => void;
 }) {
   const over = isOverWip(column);
   const count = column.cards.length;
@@ -101,19 +104,21 @@ function WipChip({
       style={over ? { background: 'var(--label-red)', color: 'var(--label-red-ink)' } : undefined}
     >
       {column.wipLimit === null ? count : `${count}/${column.wipLimit}`}
-      <select
-        aria-label={t(over ? 'column.wipOver' : 'column.wip', { name: column.title })}
-        className="absolute inset-0 cursor-pointer opacity-0"
-        value={column.wipLimit ?? ''}
-        onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
-      >
-        <option value="">{t('column.noWip')}</option>
-        {WIP_OPTIONS.map((n) => (
-          <option key={n} value={n}>
-            WIP {n}
-          </option>
-        ))}
-      </select>
+      {onChange && (
+        <select
+          aria-label={t(over ? 'column.wipOver' : 'column.wip', { name: column.title })}
+          className="absolute inset-0 cursor-pointer opacity-0"
+          value={column.wipLimit ?? ''}
+          onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
+        >
+          <option value="">{t('column.noWip')}</option>
+          {WIP_OPTIONS.map((n) => (
+            <option key={n} value={n}>
+              WIP {n}
+            </option>
+          ))}
+        </select>
+      )}
     </span>
   );
 }
@@ -139,6 +144,7 @@ export const ColumnView = memo(function ColumnView({
   isLastColumn = false,
   now,
   locked = false,
+  readOnly = false,
   visibleCards,
   dimmed = false,
   folded = false,
@@ -160,13 +166,15 @@ export const ColumnView = memo(function ColumnView({
     id: column.id,
     data: { type: 'column' },
     // A folded column still takes cards (they go to its end); unfold it to move it.
-    disabled: locked ? true : { draggable: folded, droppable: false },
+    disabled: locked || readOnly ? true : { draggable: folded, droppable: false },
     transition: SHIFT,
   });
   const shown = visibleCards ?? column.cards;
   const points = column.cards.reduce((sum, c) => sum + (c.storyPoints ?? 0), 0);
   const overWip = isOverWip(column);
   const kind = columnKind(column.title, isLastColumn);
+  // Name, order and the column itself stay as they are: owned by GitHub, or only watched.
+  const fixed = locked || readOnly;
   const t = useT();
 
   // Shake once when the column crosses its WIP limit (not on every render).
@@ -207,6 +215,15 @@ export const ColumnView = memo(function ColumnView({
           onClick={() => onFold(column.id)}
         >
           <StatusRing kind={kind} />
+          {/* Colorblind mode (story 49): the column color's pattern beside the ring. */}
+          {column.color && (
+            <span
+              className="cb-swatch"
+              data-color={column.color}
+              style={{ color: `var(--label-${column.color}-ink)` }}
+              aria-hidden="true"
+            />
+          )}
           <span className="grid h-5 min-w-5 place-items-center rounded-full bg-surface-3 px-1 text-[11px] font-semibold text-muted tabular-nums">
             {column.cards.length}
           </span>
@@ -249,7 +266,7 @@ export const ColumnView = memo(function ColumnView({
       {/* GitHub Projects-style header: status ring, name, count/WIP, estimate, then the column's sprite. */}
       <header ref={headerRef} className="flex flex-col gap-0.5 px-1">
         <div className="flex items-center gap-1.5">
-          {!locked && (
+          {!fixed && (
             <button
               ref={setActivatorNodeRef}
               {...attributes}
@@ -261,10 +278,19 @@ export const ColumnView = memo(function ColumnView({
             </button>
           )}
           <StatusRing kind={kind} />
-          {locked ? (
+          {/* Colorblind mode (story 49): the column color's pattern beside the ring. */}
+          {column.color && (
+            <span
+              className="cb-swatch"
+              data-color={column.color}
+              style={{ color: `var(--label-${column.color}-ink)` }}
+              aria-hidden="true"
+            />
+          )}
+          {fixed ? (
             <span
               className="min-w-0 truncate font-pixel text-base"
-              data-cursor-hint={t('column.githubStatus')}
+              data-cursor-hint={locked ? t('column.githubStatus') : undefined}
             >
               {column.title}
             </span>
@@ -278,7 +304,10 @@ export const ColumnView = memo(function ColumnView({
             />
           )}
           {features.agile ? (
-            <WipChip column={column} onChange={(limit) => onWipLimit(column.id, limit)} />
+            <WipChip
+              column={column}
+              onChange={readOnly ? undefined : (limit) => onWipLimit(column.id, limit)}
+            />
           ) : (
             // Count chip, as in the mockups ("To Do ④").
             <span className="grid h-5 min-w-5 place-items-center rounded-full bg-surface-3 px-1.5 text-[11px] font-semibold text-muted tabular-nums">
@@ -305,15 +334,17 @@ export const ColumnView = memo(function ColumnView({
           )}
           <span className="flex-1" />
           <ColumnSprite kind={kind} />
-          <ColumnMenu
-            column={column}
-            anyFolded={anyFolded}
-            onColor={(color) => onColor(column.id, color)}
-            onFold={() => onFold(column.id)}
-            onFoldAll={onFoldAll}
-            onAutomate={onAutomate && (() => onAutomate(column.id))}
-          />
-          {!locked && (
+          {!readOnly && (
+            <ColumnMenu
+              column={column}
+              anyFolded={anyFolded}
+              onColor={(color) => onColor(column.id, color)}
+              onFold={() => onFold(column.id)}
+              onFoldAll={onFoldAll}
+              onAutomate={onAutomate && (() => onAutomate(column.id))}
+            />
+          )}
+          {!fixed && (
             <IconButton
               icon="trash"
               // Quiet until the column is hovered or focused: less noise, same reach.
@@ -331,19 +362,23 @@ export const ColumnView = memo(function ColumnView({
             />
           )}
         </div>
-        <InlineEdit
-          value={column.description ?? ''}
-          placeholder={t('column.addDescription')}
-          label={t('column.description')}
-          maxLength={140}
-          onSave={(text) => onDescribe(column.id, text)}
-          className={cx(
-            'pl-5 text-xs text-muted',
-            // The empty placeholder only shows on hover: calm columns by default.
-            !column.description &&
-              'opacity-0 group-hover/col:opacity-100 focus-visible:opacity-100',
-          )}
-        />
+        {readOnly ? (
+          column.description && <p className="pl-5 text-xs text-muted">{column.description}</p>
+        ) : (
+          <InlineEdit
+            value={column.description ?? ''}
+            placeholder={t('column.addDescription')}
+            label={t('column.description')}
+            maxLength={140}
+            onSave={(text) => onDescribe(column.id, text)}
+            className={cx(
+              'pl-5 text-xs text-muted',
+              // The empty placeholder only shows on hover: calm columns by default.
+              !column.description &&
+                'opacity-0 group-hover/col:opacity-100 focus-visible:opacity-100',
+            )}
+          />
+        )}
       </header>
 
       <SortableContext items={shown.map((c) => c.id)} strategy={verticalListSortingStrategy}>
@@ -369,14 +404,16 @@ export const ColumnView = memo(function ColumnView({
         </ul>
       </SortableContext>
 
-      <Composer
-        triggerLabel={t('column.addCard')}
-        placeholder={t('column.cardPlaceholder')}
-        submitLabel={t('common.add')}
-        // A linked board's cards are GitHub issues, with GitHub's shorter title limit.
-        maxLength={locked ? GITHUB_TITLE_MAX : CARD_TITLE_MAX}
-        onSubmit={(title) => onAddCard(column.id, title)}
-      />
+      {!readOnly && (
+        <Composer
+          triggerLabel={t('column.addCard')}
+          placeholder={t('column.cardPlaceholder')}
+          submitLabel={t('common.add')}
+          // A linked board's cards are GitHub issues, with GitHub's shorter title limit.
+          maxLength={locked ? GITHUB_TITLE_MAX : CARD_TITLE_MAX}
+          onSubmit={(title) => onAddCard(column.id, title)}
+        />
+      )}
     </section>
   );
 });

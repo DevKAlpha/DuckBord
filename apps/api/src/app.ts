@@ -7,6 +7,7 @@ import cors from 'cors';
 import express, { type RequestHandler } from 'express';
 import { config, type GithubConfig } from './config';
 import { BoardController } from './controllers/BoardController';
+import { CalendarController } from './controllers/CalendarController';
 import { FakeGithub } from './github/FakeGithub';
 import { GithubClient, type Fetch } from './github/GithubClient';
 import { GithubController, githubRoutes, githubWebhookRoute } from './github/GithubController';
@@ -14,8 +15,11 @@ import { GithubService } from './github/GithubService';
 import { SessionStore } from './github/SessionStore';
 import { HttpError, errorHandler, notFound } from './middleware/errors';
 import { InMemoryBoardStore, type BoardStore } from './models/BoardStore';
+import { CalendarStore } from './models/CalendarStore';
 import { boardRoutes } from './routes/boards.routes';
+import { calendarRoutes } from './routes/calendar.routes';
 import { BoardService } from './services/BoardService';
+import { CalendarService } from './services/CalendarService';
 
 export interface AppOptions {
   store?: BoardStore;
@@ -23,6 +27,8 @@ export interface AppOptions {
   github?: GithubConfig | null;
   /** fetch used to reach GitHub (tests pass a FakeGithub's). */
   githubFetch?: Fetch;
+  /** SQLite file for public calendar links (story 50); ":memory:" keeps nothing. */
+  calendarDatabase?: string;
 }
 
 export function createApp(options: AppOptions | BoardStore = {}) {
@@ -57,6 +63,11 @@ export function createApp(options: AppOptions | BoardStore = {}) {
     res.json({ status: 'ok', github: Boolean(gh) });
   });
   app.use('/api/boards', boardRoutes(new BoardController(new BoardService(store))));
+  const calendar = new CalendarService(
+    new CalendarStore(opts.calendarDatabase ?? config.calendar.database),
+    config.calendar.maxFeeds,
+  );
+  app.use('/api/calendar', calendarRoutes(new CalendarController(calendar)));
 
   app.use(notFound);
   app.use(errorHandler);

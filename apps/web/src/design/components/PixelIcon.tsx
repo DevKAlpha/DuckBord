@@ -473,6 +473,76 @@ const ICONS = {
     [7, 13, 8, 2],
     [13, 7, 2, 6],
   ],
+  /** A tray with an arrow dropping in: the inbox of loose ideas (story 44). */
+  inbox: [
+    [7, 1, 2, 5],
+    [5, 4, 2, 2],
+    [9, 4, 2, 2],
+    [1, 7, 2, 6],
+    [13, 7, 2, 6],
+    [1, 13, 14, 2],
+    [3, 9, 3, 2],
+    [10, 9, 3, 2],
+    [6, 11, 4, 2],
+  ],
+  /** Watching without editing: read-only team boards (story 43). */
+  eye: [
+    [5, 3, 6, 2],
+    [3, 5, 2, 2],
+    [11, 5, 2, 2],
+    [1, 7, 2, 2],
+    [13, 7, 2, 2],
+    [3, 9, 2, 2],
+    [11, 9, 2, 2],
+    [5, 11, 6, 2],
+    [7, 6, 2, 4],
+    [6, 7, 4, 2],
+  ],
+  /** The AI assistant (story 46): a big four-point spark and a small one. */
+  /** Squares of different patterns: colorblind mode (story 49). */
+  pattern: [
+    [1, 1, 14, 2],
+    [1, 13, 14, 2],
+    [1, 3, 2, 10],
+    [13, 3, 2, 10],
+    [7, 3, 2, 10],
+    [3, 7, 4, 2],
+    [9, 7, 4, 2],
+    [3, 3, 4, 4],
+    [10, 10, 2, 2],
+  ],
+  // Rows and a column: the Table view (story 33).
+  table: [
+    [1, 2, 14, 3],
+    [1, 5, 2, 9],
+    [13, 5, 2, 9],
+    [1, 13, 14, 2],
+    [3, 8, 10, 1],
+    [3, 11, 10, 1],
+    [6, 5, 1, 8],
+  ],
+  // Staggered bars over time: the Timeline view (story 40).
+  timeline: [
+    [1, 2, 8, 3],
+    [5, 7, 9, 3],
+    [3, 12, 6, 3],
+  ],
+  // Columns on a baseline: the Dashboard (story 35).
+  chart: [
+    [1, 14, 14, 1],
+    [2, 9, 3, 5],
+    [6, 4, 3, 10],
+    [10, 7, 3, 7],
+  ],
+  sparkle: [
+    [6, 3, 2, 2],
+    [6, 11, 2, 2],
+    [5, 5, 4, 2],
+    [5, 9, 4, 2],
+    [2, 7, 10, 2],
+    [12, 1, 2, 4],
+    [11, 2, 4, 2],
+  ],
 } satisfies Record<string, readonly Rect[]>;
 
 export type IconName = keyof typeof ICONS;

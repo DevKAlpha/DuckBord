@@ -159,6 +159,11 @@ export const ActivitySchema = z.object({
   fields: z.array(z.string()).default([]),
   /** The automation (Rule.id) that did it (story 36); null: a person did. */
   rule: z.string().nullable().default(null),
+  /**
+   * Written by the AI assistant (story 46) and accepted by `by` after reviewing
+   * it: a card it proposed, or the fields it filled in.
+   */
+  ai: z.boolean().default(false),
 });
 export type Activity = z.infer<typeof ActivitySchema>;
 
@@ -204,6 +209,23 @@ export type CustomField = z.infer<typeof CustomFieldSchema>;
 export const FieldValueSchema = z.union([z.boolean(), z.number(), z.string().max(300)]);
 export type FieldValue = z.infer<typeof FieldValueSchema>;
 
+/**
+ * How a recurring card repeats (story 47): every day, Monday to Friday, every
+ * week, or every month by its date ("el día 15") or by its weekday ("el tercer
+ * martes"). Monthly ones keep the anchor taken from the due date when it was
+ * set, so a short month does not move it for good (the 31st becomes Feb 28,
+ * then Mar 31 again).
+ */
+export const RecurrenceSchema = z.object({
+  every: z.enum(['daily', 'weekdays', 'weekly', 'monthly-day', 'monthly-weekday']),
+  /** monthly-day: the day of the month, 1–31. */
+  day: z.number().int().min(1).max(31).nullable().default(null),
+  /** monthly-weekday: which one in the month, 1–4, or 5 for the last. */
+  week: z.number().int().min(1).max(5).nullable().default(null),
+});
+export type Recurrence = z.infer<typeof RecurrenceSchema>;
+export type RecurrenceEvery = Recurrence['every'];
+
 export const CardSchema = z.object({
   id: z.string().min(1),
   title: z.string().trim().min(1).max(CARD_TITLE_MAX),
@@ -219,6 +241,11 @@ export const CardSchema = z.object({
    * time, as due dates are days. Null: no reminder. One of REMINDER_DAYS.
    */
   reminder: z.number().int().min(0).max(7).nullable().default(null),
+  /**
+   * Repeats when done (story 47): reaching the last column brings a new card
+   * back to the first one, due on the next date. Needs a due date.
+   */
+  recurrence: RecurrenceSchema.nullable().default(null),
   type: CardTypeSchema.default('task'),
   priority: PrioritySchema.nullable().default(null),
   /** Relative size estimate (Scrum). Null means "not refined yet". */
@@ -363,6 +390,23 @@ export type Rule = z.infer<typeof RuleSchema>;
  * Boards are small, and this keeps moves atomic: one write, no ordering
  * fields to rebalance.
  */
+/** How many sprints with dates a board remembers (story 35). */
+export const SPRINTS_SIZE = 50;
+
+/**
+ * The dates of a sprint (story 35), so the dashboard draws its burndown. A
+ * card's sprint is still its name (`Card.sprint`); this only adds when that
+ * sprint runs. Days are YYYY-MM-DD, both included.
+ */
+export const SprintSchema = z
+  .object({
+    name: z.string().trim().min(1).max(30),
+    start: z.iso.date(),
+    end: z.iso.date(),
+  })
+  .refine((s) => s.start <= s.end, { message: 'The sprint ends before it starts' });
+export type Sprint = z.infer<typeof SprintSchema>;
+
 export const BoardSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1).max(80),
@@ -370,10 +414,18 @@ export const BoardSchema = z.object({
   mode: BoardModeSchema.default('personal'),
   skin: BoardSkinSchema.default('default'),
   /**
-   * Team boards only: secret shared through the invite link. It names and
-   * encrypts the real-time room, so only people with the link can join.
+   * Team boards only: the editors' secret, shared through the invite link.
+   * The room key and the signing key derive from it (models/collab/teamKeys),
+   * so only people with a link can join and only editors can change the
+   * board. Kept on this device, never inside the shared document.
    */
   shareKey: z.string().min(16).nullable().default(null),
+  /**
+   * Observer copy of a team board (story 43): the read-only key from a "watch"
+   * link, kept only on this device. Editors leave it null (they derive it from
+   * `shareKey`). See `isObserver`.
+   */
+  viewKey: z.string().min(16).nullable().default(null),
   /** Template the board was created from, kept for analytics / "reset to template". */
   templateId: z.string().nullable().default(null),
   labels: z.array(LabelSchema).default([]),
@@ -399,6 +451,11 @@ export const BoardSchema = z.object({
   members: z.array(MemberSchema).max(MEMBERS_SIZE).default([]),
   /** Custom fields (story 42). Not on boards linked to GitHub: their Project has its own. */
   fields: z.array(CustomFieldSchema).max(CUSTOM_FIELDS_SIZE).default([]),
+  /**
+   * Sprint dates (story 35), by sprint name. Boards linked to GitHub take them
+   * from the Project iterations instead.
+   */
+  sprints: z.array(SprintSchema).max(SPRINTS_SIZE).default([]),
   columns: z.array(ColumnSchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

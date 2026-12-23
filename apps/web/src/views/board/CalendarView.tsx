@@ -26,7 +26,6 @@ import {
 import {
   CARD_TITLE_MAX,
   PROFILE_FEATURES,
-  canMirror,
   findCard,
   type Board,
   type Card,
@@ -36,10 +35,9 @@ import { Button, IconButton, Input, PixelIcon, cx } from '../../design';
 import { useBoardController } from '../../controllers/boardController';
 import { cardMatches, isFilterActive, useBoardFilter } from '../../controllers/filterController';
 import { useIdentity } from '../../controllers/identityController';
-import { useFieldsPanel } from '../../controllers/fieldsController';
 import { dateFormat, useT } from '../../i18n';
-import { CardDetailModal } from './CardDetailModal';
-import { cardButtons } from './rules/describeRule';
+import { BoardCardDetail } from './BoardCardDetail';
+import { CalendarFeedModal } from './CalendarFeedModal';
 import {
   addDays,
   dateOf,
@@ -251,11 +249,22 @@ function DayCell({
   );
 }
 
-export function CalendarView({ board, team = false }: { board: Board; team?: boolean }) {
+/** `readOnly`: a watched team board (story 43): no moving, no creating, no editing. */
+export function CalendarView({
+  board,
+  team = false,
+  readOnly = false,
+}: {
+  board: Board;
+  team?: boolean;
+  readOnly?: boolean;
+}) {
   const t = useT();
   const now = useNow();
   const today = toDay(new Date(now));
   const [anchor, setAnchor] = useState<Day>(today);
+  // Subscribable link with the due dates (story 50).
+  const [subscribing, setSubscribing] = useState(false);
   const [mode, setMode] = useState<Mode>('month');
   const [openCardId, setOpenCardId] = useState<string | null>(null);
   const [creating, setCreating] = useState<Day | null>(null);
@@ -268,9 +277,9 @@ export function CalendarView({ board, team = false }: { board: Board; team?: boo
   const link = board.github;
   // Linked boards keep dates only if the Project has a date field, and their
   // new cards are GitHub issues (created from the board view).
-  const canDate = !link || link.fields.dueDate;
+  const canDate = !readOnly && (!link || link.fields.dueDate);
   const firstColumn = board.columns[0];
-  const canCreate = !link && Boolean(firstColumn);
+  const canCreate = !readOnly && !link && Boolean(firstColumn);
   const weekStart = weekStartFor(t.locale);
   const days = mode === 'month' ? monthDays(anchor, weekStart) : weekDays(anchor, weekStart);
   const filter = useBoardFilter(board.id);
@@ -337,7 +346,6 @@ export function CalendarView({ board, team = false }: { board: Board; team?: boo
         );
   const step = (n: number) =>
     setAnchor(mode === 'month' ? shiftMonth(anchor, n) : addDays(anchor, n * 7));
-  const openCard = openCardId ? findCard(board, openCardId) : null;
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 px-4 pt-2 pb-6">
@@ -366,6 +374,10 @@ export function CalendarView({ board, team = false }: { board: Board; team?: boo
             {t('calendarView.moveHint')}
           </p>
         )}
+        <Button size="sm" onClick={() => setSubscribing(true)}>
+          <PixelIcon name="calendar" />
+          {t('calendarFeed.subscribe')}
+        </Button>
         <div
           role="group"
           aria-label={t('calendarView.mode')}
@@ -492,27 +504,14 @@ export function CalendarView({ board, team = false }: { board: Board; team?: boo
         </DragOverlay>
       </DndContext>
 
-      <CardDetailModal
-        card={openCard?.card ?? null}
-        columnTitle={openCard?.column.title}
-        labels={board.labels}
-        features={features}
-        board={board.github ? board : undefined}
-        columns={board.columns}
+      <BoardCardDetail
+        board={board}
+        cardId={openCardId}
         team={team}
+        readOnly={readOnly}
         onClose={() => setOpenCardId(null)}
-        onSave={(cardId, patch) => ctrl().updateCard(board.id, cardId, patch)}
-        onDelete={(cardId) => ctrl().removeCard(board.id, cardId)}
-        onComment={(cardId, text) => ctrl().addComment(board.id, cardId, text)}
-        onRemoveComment={(cardId, commentId) => ctrl().removeComment(board.id, cardId, commentId)}
-        buttons={cardButtons(board)}
-        members={team ? board.members : undefined}
-        me={me}
-        customFields={board.github ? undefined : board.fields}
-        onManageFields={board.github ? undefined : () => useFieldsPanel.getState().open(board.id)}
-        mirrorBoardId={canMirror(board) ? board.id : undefined}
-        onButton={(cardId, ruleId, patch) => ctrl().runButton(board.id, cardId, ruleId, patch)}
       />
+      <CalendarFeedModal open={subscribing} board={board} onClose={() => setSubscribing(false)} />
     </div>
   );
 }

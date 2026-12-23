@@ -1,12 +1,23 @@
 /**
  * Search and filters of a board (story 31). View state: one filter per board,
  * kept in memory for the session (leaving a board and coming back keeps it),
- * never saved in the board.
+ * never saved in the board. It also lives in the address (story 51), so a
+ * view can be saved or sent as a link.
  *
  * `cardMatches` is pure so the board and the calendar filter the same way.
  */
+import { useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router';
 import { create } from 'zustand';
-import type { Card, CardType, CustomField, Label, Priority } from '@devbord/shared';
+import {
+  CardTypeSchema,
+  PrioritySchema,
+  type Card,
+  type CardType,
+  type CustomField,
+  type Label,
+  type Priority,
+} from '@devbord/shared';
 
 /** Due date window: overdue, the next 7 days, or no date at all. */
 export type DueFilter = 'any' | 'overdue' | 'week' | 'none';
@@ -133,3 +144,84 @@ export const useFilters = create<FilterState>((set, get) => ({
 /** The filter of one board (the empty filter when it has none). */
 export const useBoardFilter = (boardId: string): CardFilter =>
   useFilters((s) => s.byBoard[boardId] ?? EMPTY_FILTER);
+
+// ─── The filter in the address (story 51) ──────────────────────────────────
+
+const DUE_VALUES: readonly DueFilter[] = ['overdue', 'week', 'none'];
+/** Query names that belong to the filter; anything else in the address is left alone. */
+const FILTER_PARAMS = ['q', 'label', 'type', 'priority', 'due', 'mine', 'hide'] as const;
+
+/**
+ * The filter as query parameters: "q=beca&label=Urgente&due=week". Labels go
+ * by name, so the address reads well and works on every copy of the board.
+ */
+export function filterToParams(f: CardFilter, labels: readonly Label[]): URLSearchParams {
+  const params = new URLSearchParams();
+  if (f.text.trim()) params.set('q', f.text.trim());
+  for (const id of f.labelIds) {
+    const name = labels.find((l) => l.id === id)?.name;
+    if (name && !params.getAll('label').includes(name)) params.append('label', name);
+  }
+  for (const type of f.types) params.append('type', type);
+  for (const priority of f.priorities) params.append('priority', priority);
+  if (f.due !== 'any') params.set('due', f.due);
+  if (f.mine) params.set('mine', '1');
+  if (f.hideEmpty) params.set('hide', '1');
+  return params;
+}
+
+/**
+ * The filter a shared address asks for, or null when it asks for none. Values
+ * that do not fit (a label the board does not have, an unknown type) are left out.
+ */
+export function filterFromParams(
+  params: URLSearchParams,
+  labels: readonly Label[],
+): CardFilter | null {
+  if (!FILTER_PARAMS.some((name) => params.has(name))) return null;
+  const names = params.getAll('label').map(fold);
+  return {
+    text: params.get('q') ?? '',
+    labelIds: labels.filter((l) => names.includes(fold(l.name))).map((l) => l.id),
+    types: params.getAll('type').filter((v): v is CardType => CardTypeSchema.safeParse(v).success),
+    priorities: params
+      .getAll('priority')
+      .filter((v): v is Priority => PrioritySchema.safeParse(v).success),
+    due: DUE_VALUES.find((v) => v === params.get('due')) ?? 'any',
+    mine: params.get('mine') === '1',
+    hideEmpty: params.get('hide') === '1',
+  };
+}
+
+/**
+ * Keeps a board's filter and the address in step (story 51): a shared or
+ * reopened address brings its filter, and every filter change rewrites the
+ * address (replacing the history entry, so Back still leaves the board).
+ */
+export function useFilterInAddress(boardId: string | undefined, labels: readonly Label[]) {
+  const [params, setParams] = useSearchParams();
+  const filter = useFilters((s) => (boardId ? s.byBoard[boardId] : undefined)) ?? EMPTY_FILTER;
+  // The board and the query this hook last read or wrote: anything else came from outside.
+  const synced = useRef<{ boardId: string; query: string } | null>(null);
+
+  useEffect(() => {
+    if (!boardId) return;
+    const query = params.toString();
+    const outside = synced.current?.boardId !== boardId || synced.current.query !== query;
+    synced.current = { boardId, query };
+    if (outside) {
+      const asked = filterFromParams(params, labels);
+      if (asked) {
+        useFilters.getState().update(boardId, asked);
+        return;
+      }
+    }
+    const next = new URLSearchParams(params);
+    for (const name of FILTER_PARAMS) next.delete(name);
+    for (const [name, value] of filterToParams(filter, labels)) next.append(name, value);
+    if (next.toString() !== query) {
+      synced.current = { boardId, query: next.toString() };
+      setParams(next, { replace: true });
+    }
+  }, [boardId, filter, labels, params, setParams]);
+}

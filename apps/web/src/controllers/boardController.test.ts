@@ -8,6 +8,7 @@ import {
   type GithubOp,
   MAX_ACTIVE_BOARDS,
   MAX_ARCHIVED_BOARDS,
+  recurrenceFor,
 } from '@devbord/shared';
 import { IndexedDbBoardRepository } from '../models/repositories';
 import { BoardLimitError, createBoardController, setGithubSink } from './boardController';
@@ -125,6 +126,9 @@ describe('boardController on boards linked to GitHub', () => {
     s.updateCard(board.id, a.id, { title: 'A', description: 'nueva', links: [] });
     s.moveCard(board.id, a.id, done, 1);
     s.addColumn(board.id, 'Nueva');
+    expect(
+      s.editBoard(board.id, [{ type: 'addColumn', id: 'x', title: 'IA', index: 1 }]),
+    ).toBeNull();
     setGithubSink(null);
 
     expect(sent).toEqual([
@@ -224,5 +228,112 @@ describe('boardController mirror cards (story 41)', () => {
     await new Promise((r) => setTimeout(r, 10)); // let the async saves flush
     expect(findCard((await repo.get(mk.id))!, cardId)!.card.title).toBe('Lanzamiento v2');
     expect(findCard((await repo.get(sp.id))!, mirrorId)!.card.description).toBe('Detalle');
+  });
+});
+
+describe('watched team boards (story 43)', () => {
+  it('Gherkin: the observer sees the board but cannot edit it', async () => {
+    const { repo, store } = setup();
+    const team = createBoard({
+      name: 'Equipo',
+      profile: 'simple',
+      mode: 'team',
+      columnTitles: ['A'],
+    });
+    // As it arrives from the room through a watch link: the view key, no secret.
+    const watched = {
+      ...addCard(team, team.columns[0]!.id, createCard('Uno')),
+      shareKey: null,
+      viewKey: 'v'.repeat(43),
+    };
+    store.getState().receiveBoard(watched);
+    expect(store.getState().boards[0]!.columns[0]!.cards).toHaveLength(1);
+
+    store.getState().addCard(team.id, team.columns[0]!.id, 'Dos');
+    store.getState().renameBoard(team.id, 'Otro');
+    expect(store.getState().boards[0]).toBe(watched);
+
+    // Teammates' changes still arrive.
+    const renamed = { ...watched, name: 'Equipo 2' };
+    store.getState().receiveBoard(renamed);
+    expect(store.getState().boards[0]!.name).toBe('Equipo 2');
+
+    // An edit link makes this device an editor.
+    store.getState().setTeamKeys(team.id, { shareKey: team.shareKey, viewKey: null });
+    store.getState().addCard(team.id, team.columns[0]!.id, 'Dos');
+    expect(store.getState().boards[0]!.columns[0]!.cards).toHaveLength(2);
+    await new Promise((r) => setTimeout(r, 0));
+    expect((await repo.get(team.id))!.viewKey).toBeNull();
+  });
+});
+
+describe('recurring cards (story 47)', () => {
+  it('a weekly card done comes back to the first column, due a week later, and is saved', async () => {
+    const { repo, store } = setup();
+    const board = await store
+      .getState()
+      .createBoard({ name: 'B', profile: 'simple', columnTitles: ['To do', 'Doing', 'Done'] });
+    const [todo, , done] = board.columns;
+    // Due far ahead, so "never come back overdue" does not move it.
+    store.getState().addCard(board.id, todo!.id, 'Informe', { dueDate: '2099-01-05' });
+    const cardId = store.getState().boards[0]!.columns[0]!.cards[0]!.id;
+    store.getState().updateCard(board.id, cardId, {
+      recurrence: recurrenceFor('weekly', '2099-01-05'),
+    });
+
+    store.getState().moveCard(board.id, cardId, done!.id, 0);
+
+    const state = store.getState().boards[0]!;
+    const back = state.columns[0]!.cards;
+    expect(back).toHaveLength(1);
+    expect(back[0]!.dueDate).toBe('2099-01-12');
+    expect(findCard(state, cardId)?.card.recurrence).toBeNull();
+    await new Promise((r) => setTimeout(r, 10));
+    expect((await repo.get(board.id))!.columns[0]!.cards[0]!.id).toBe(back[0]!.id);
+  });
+});
+
+describe('AI assistant edits (story 46)', () => {
+  it('marks the fields filled in with AI apart from the person’s own edits', async () => {
+    const { store } = setup();
+    const board = await store
+      .getState()
+      .createBoard({ name: 'B', profile: 'simple', columnTitles: ['A', 'B'] });
+    store.getState().addCard(board.id, board.columns[0]!.id, 'Tarea');
+    const cardId = store.getState().boards[0]!.columns[0]!.cards[0]!.id;
+
+    store
+      .getState()
+      .updateCard(
+        board.id,
+        cardId,
+        { title: 'Tarea clara', checklist: [{ id: 'x', text: 'Hacerlo', done: false }] },
+        ['checklist'],
+      );
+
+    const activity = findCard(store.getState().boards[0]!, cardId)!.card.activity;
+    expect(activity.at(-2)).toMatchObject({ kind: 'edited', fields: ['title'], ai: false });
+    expect(activity.at(-1)).toMatchObject({ kind: 'edited', fields: ['checklist'], ai: true });
+  });
+});
+
+describe('board changes described in words (story 48)', () => {
+  it('applies them as one change, saved, and reverts it', async () => {
+    const { repo, store } = setup();
+    const board = await store
+      .getState()
+      .createBoard({ name: 'S', profile: 'technical', columnTitles: ['To do', 'Doing', 'Done'] });
+    const undo = store
+      .getState()
+      .editBoard(board.id, [{ type: 'addColumn', id: 'blocked', title: 'Bloqueado', index: 2 }]);
+    const titles = () => store.getState().boards[0]!.columns.map((c) => c.title);
+    expect(titles()).toEqual(['To do', 'Doing', 'Bloqueado', 'Done']);
+    await new Promise((r) => setTimeout(r, 10));
+    expect((await repo.get(board.id))!.columns).toHaveLength(4);
+
+    expect(store.getState().editBoard(board.id, undo!)).not.toBeNull();
+    expect(titles()).toEqual(['To do', 'Doing', 'Done']);
+    // Nothing left to change: no step to revert.
+    expect(store.getState().editBoard(board.id, undo!)).toBeNull();
   });
 });

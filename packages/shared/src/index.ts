@@ -6,4 +6,8 @@ export * from './board-ops';
 export * from './automation';
 export * from './fields';
 export * from './mirror';
+export * from './recurrence';
+export * from './boardEdits';
+export * from './calendarFeed';
+export * from './sprints';
 export type * from './desktop';

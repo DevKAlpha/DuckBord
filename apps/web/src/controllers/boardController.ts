@@ -15,6 +15,7 @@ import type {
   Card,
   CardPatch,
   CustomField,
+  Sprint,
   GithubOp,
   LabelColor,
   NewBoardInput,
@@ -123,6 +124,12 @@ export interface BoardState {
    * layer): inserts or replaces it and persists it locally.
    */
   receiveBoard: (board: Board) => void;
+  /**
+   * This device's access to a team board (story 43): a new secret after the
+   * links are regenerated, an edit link opened by an observer, or a new watch
+   * link. Outside the edit path on purpose: an observer may become an editor.
+   */
+  setTeamKeys: (boardId: string, keys: { shareKey: string | null; viewKey: string | null }) => void;
   /** Adds an already-built board (e.g. one created from a template). */
   addBoard: (board: Board) => Promise<Board>;
   deleteBoard: (boardId: string) => Promise<void>;
@@ -146,14 +153,21 @@ export interface BoardState {
   /** Tints a column with a label color (null: plain). */
   setColumnColor: (boardId: string, columnId: string, color: LabelColor | null) => void;
 
-  /** `extra.dueDate`: the calendar creates cards on a day (not offered on linked boards). */
+  /**
+   * `extra.dueDate`: the calendar creates cards on a day (not offered on linked boards).
+   * `extra.index`: where in the column (the inbox drops ideas there, story 44); default last.
+   */
   addCard: (
     boardId: string,
     columnId: string,
     title: string,
-    extra?: Pick<CardPatch, 'dueDate' | 'reminder'>,
+    extra?: Pick<CardPatch, 'dueDate' | 'reminder'> & { index?: number },
   ) => void;
-  updateCard: (boardId: string, cardId: string, patch: CardPatch) => void;
+  /**
+   * Edits a card. `ai`: fields the person filled in with the AI assistant
+   * (story 46); the activity marks them apart from their own edits.
+   */
+  updateCard: (boardId: string, cardId: string, patch: CardPatch, ai?: string[]) => void;
   /** Sends the card to the board's trash (deletes it for good on linked boards). */
   removeCard: (boardId: string, cardId: string) => void;
   /** Takes a card out of the trash, back into its column. */
@@ -186,6 +200,10 @@ export interface BoardState {
   /** Adds or changes a custom field (story 42). Not on boards linked to GitHub. */
   saveField: (boardId: string, field: CustomField) => void;
   removeField: (boardId: string, fieldId: string) => void;
+  /** Saves the dates of a sprint (story 35); linked boards use their GitHub iterations. */
+  saveSprint: (boardId: string, sprint: Sprint) => void;
+  /** Forgets them: the dashboard works them out from the cards again. */
+  removeSprint: (boardId: string, name: string) => void;
   /**
    * Shows a card of `sourceBoardId` also in a column of `targetBoardId` (story 41):
    * a mirror, edited from either board. Personal boards only.
@@ -201,6 +219,12 @@ export interface BoardState {
   runButton: (boardId: string, cardId: string, ruleId: string, patch?: CardPatch) => void;
   /** Runs the scheduled automations whose time has come (once each). */
   runSchedules: (boardId: string) => void;
+  /**
+   * Applies a change described in words (story 48) as one step. Returns the
+   * steps that revert it, or null when nothing changed or the board takes no
+   * structure edits (linked to GitHub, archived, watched).
+   */
+  editBoard: (boardId: string, edits: ops.BoardEdit[]) => ops.BoardEdit[] | null;
 }
 
 /**
@@ -224,9 +248,12 @@ export function createBoardController(repo: BoardRepository) {
       toGithub?: (next: Board) => GithubOp[],
     ) => {
       const current = get().boards.find((b) => b.id === boardId);
-      // Archived boards are read-only: every edit stops here.
-      if (!current || current.archivedAt) return;
-      const next = op(current);
+      // Archived boards are read-only, and so are watched team boards (story 43):
+      // every edit stops here.
+      if (!current || current.archivedAt || ops.isObserver(current)) return;
+      // Recurring cards (story 47) come back when any change takes them to the
+      // last column: a drag, the keyboard, an automation or a card button.
+      const next = ops.applyRecurrence(current, op(current), ops.localDay(), actor(current));
       if (next === current) return; // no-op operations return the same reference
       set({ boards: get().boards.map((b) => (b.id === boardId ? next : b)) });
       void persist(next);
@@ -293,6 +320,15 @@ export function createBoardController(repo: BoardRepository) {
         void persist(board);
       },
 
+      setTeamKeys: (boardId, keys) => {
+        const local = get().boards.find((b) => b.id === boardId);
+        if (!local || local.mode !== 'team' || local.archivedAt) return;
+        if (local.shareKey === keys.shareKey && local.viewKey === keys.viewKey) return;
+        const next = { ...local, ...keys };
+        set({ boards: get().boards.map((b) => (b.id === boardId ? next : b)) });
+        void persist(next);
+      },
+
       deleteBoard: async (boardId) => {
         set({ boards: get().boards.filter((b) => b.id !== boardId) });
         await repo.remove(boardId);
@@ -329,14 +365,16 @@ export function createBoardController(repo: BoardRepository) {
       setColumnColor: (id, columnId, color) =>
         mutate(id, (b) => ops.setColumnColor(b, columnId, color)),
 
-      addCard: (id, columnId, title, extra = {}) =>
+      addCard: (id, columnId, title, { index, ...extra } = {}) =>
         title.trim() &&
         mutate(
           id,
           (b) => {
             // New cards start from the board template (e.g. the Scrum user story).
             const card = ops.createCard(title, { description: b.cardTemplate ?? '', ...extra });
-            const created = ops.recordActivity(ops.addNewCard(b, columnId, card), [card.id], {
+            // GitHub places new items last, so a linked board does too.
+            const placed = ops.addNewCard(b, columnId, card, b.github ? undefined : index);
+            const created = ops.recordActivity(placed, [card.id], {
               kind: 'created',
               at: card.createdAt,
               by: actor(b),
@@ -353,7 +391,7 @@ export function createBoardController(repo: BoardRepository) {
             },
           ],
         ),
-      updateCard: (id, cardId, patch) => {
+      updateCard: (id, cardId, patch, ai = []) => {
         const board = get().boards.find((b) => b.id === id);
         const before = board ? ops.findCard(board, cardId)?.card : undefined;
         mutate(
@@ -361,9 +399,22 @@ export function createBoardController(repo: BoardRepository) {
           (b) => {
             const next = ops.updateCard(b, cardId, patch);
             const fields = changedFields(before, patch);
-            const edited = fields.length
-              ? ops.recordActivity(next, [cardId], { kind: 'edited', by: actor(b), fields })
-              : next;
+            const own = fields.filter((f) => !ai.includes(f));
+            const assisted = fields.filter((f) => ai.includes(f));
+            let edited = next;
+            if (own.length)
+              edited = ops.recordActivity(edited, [cardId], {
+                kind: 'edited',
+                by: actor(b),
+                fields: own,
+              });
+            if (assisted.length)
+              edited = ops.recordActivity(edited, [cardId], {
+                kind: 'edited',
+                by: actor(b),
+                fields: assisted,
+                ai: true,
+              });
             return automate(b, edited);
           },
           () => {
@@ -430,6 +481,8 @@ export function createBoardController(repo: BoardRepository) {
       removeRule: (id, ruleId) => mutate(id, (b) => ops.removeRule(b, ruleId)),
       saveField: (id, field) => !linked(id) && mutate(id, (b) => ops.saveField(b, field)),
       removeField: (id, fieldId) => mutate(id, (b) => ops.removeField(b, fieldId)),
+      saveSprint: (id, sprint) => !linked(id) && mutate(id, (b) => ops.saveSprint(b, sprint)),
+      removeSprint: (id, name) => mutate(id, (b) => ops.removeSprint(b, name)),
       mirrorCard: (sourceBoardId, cardId, targetBoardId, columnId) => {
         const source = get().boards.find((b) => b.id === sourceBoardId);
         if (source) mutate(targetBoardId, (b) => ops.mirrorInto(b, columnId, source, cardId));
@@ -442,6 +495,18 @@ export function createBoardController(repo: BoardRepository) {
         // The detail's unsaved edits first, so the button works on what the person sees.
         if (patch) get().updateCard(id, cardId, patch);
         mutate(id, (b) => ops.runButton(b, cardId, ruleId, ops.localDay(), actor(b)));
+      },
+      editBoard: (id, edits) => {
+        // A linked board's columns are the Project's Status field, edited on GitHub.
+        if (linked(id)) return null;
+        let undo: ops.BoardEdit[] | null = null;
+        mutate(id, (b) => {
+          const result = ops.applyEdits(b, edits, actor(b));
+          if (result.board === b) return b;
+          undo = result.undo;
+          return automate(b, result.board);
+        });
+        return undo;
       },
       runSchedules: (id) =>
         mutate(id, (b) => {

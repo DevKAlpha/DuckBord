@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import './design/tokens.css';
 import './design/skins.css';
 import './design/pixel.css';
+import './design/colorblind.css';
 import { initMotion, installSkinSprites } from './design';
 import { initLocale } from './i18n';
 import { logErrorsToDesktop } from './models/desktop';

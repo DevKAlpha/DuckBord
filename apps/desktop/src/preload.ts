@@ -19,6 +19,11 @@ const bridge: DesktopBridge = {
     put: (key, state) => ipcRenderer.invoke('docs:put', key, state),
     remove: (key) => ipcRenderer.invoke('docs:remove', key),
   },
+  calendar: {
+    get: (boardId) => ipcRenderer.invoke('calendar:get', boardId),
+    create: (boardId) => ipcRenderer.invoke('calendar:create', boardId),
+    remove: (boardId) => ipcRenderer.invoke('calendar:remove', boardId),
+  },
   setLocale: (locale) => ipcRenderer.send('app:locale', locale),
   log: (level, message, detail) => ipcRenderer.send('app:log', level, message, detail),
 };

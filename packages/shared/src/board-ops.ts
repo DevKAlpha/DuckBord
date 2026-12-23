@@ -85,6 +85,7 @@ export function createBoard(input: NewBoardInput): Board {
     mode: input.mode ?? 'personal',
     skin: input.skin ?? 'default',
     shareKey: input.mode === 'team' ? newShareKey() : null,
+    viewKey: null,
     templateId: input.templateId ?? null,
     labels: (input.labels ?? []).map((l) => ({ ...l, id: newId() })),
     cardTemplate: input.cardTemplate ?? null,
@@ -95,6 +96,7 @@ export function createBoard(input: NewBoardInput): Board {
     rules: [],
     members: [],
     fields: [],
+    sprints: [],
     columns: (input.columnTitles ?? []).map((title, i) => ({
       id: newId(),
       title,
@@ -116,6 +118,7 @@ export function createCard(title: string, patch: CardPatch = {}): Card {
     dueDate: null,
     startDate: null,
     reminder: null,
+    recurrence: null,
     assignees: [],
     fieldValues: {},
     mirror: null,
@@ -404,7 +407,7 @@ export function moveCards(
 
 /** What an activity entry says; `at` defaults to now. */
 export type ActivityInput = Pick<Activity, 'kind' | 'by'> &
-  Partial<Pick<Activity, 'at' | 'from' | 'to' | 'fields' | 'rule'>>;
+  Partial<Pick<Activity, 'at' | 'from' | 'to' | 'fields' | 'rule' | 'ai'>>;
 
 /** Adds an entry to the history of the given cards (the last ACTIVITY_SIZE are kept). */
 export function recordActivity(
@@ -418,6 +421,7 @@ export function recordActivity(
     to: null,
     fields: [],
     rule: null,
+    ai: false,
     at: nowIso(),
     ...input,
   };
@@ -666,6 +670,7 @@ export function mergeSnapshot(local: Board | undefined, remote: Board): Board {
     mode: local.mode,
     skin: local.skin,
     shareKey: local.shareKey,
+    viewKey: local.viewKey,
     templateId: local.templateId,
     cardTemplate: local.cardTemplate,
     createdAt: local.createdAt,
@@ -689,3 +694,11 @@ export function upsertMember(board: Board, member: Member): Board {
     : [...board.members, member];
   return { ...board, members, updatedAt: nowIso() };
 }
+
+/**
+ * A team board this person only watches (story 43): they opened a read-only
+ * link, so they have the view key but not the editors' secret. Nothing they
+ * do changes the board; their app never sends changes to the team.
+ */
+export const isObserver = (board: Pick<Board, 'mode' | 'shareKey' | 'viewKey'>) =>
+  board.mode === 'team' && board.shareKey === null && board.viewKey !== null;

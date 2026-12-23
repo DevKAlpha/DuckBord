@@ -20,6 +20,8 @@ export interface Presence {
   pen?: { x: number; y: number; laser?: boolean } | null;
   /** Sticky note this person is typing in, so others see who is writing where. */
   editingNote?: string | null;
+  /** Team boards (story 43): this person only watches (read-only link). */
+  viewer?: boolean;
   /** Lobby only: a person or an agent (AI helper, integration). Absent means person. */
   kind?: 'user' | 'agent';
   /** Lobby only: theme of the person's last board (their duck's costume). Nothing else of it. */
@@ -41,7 +43,8 @@ export interface CollabChannel {
 
 export interface CollabTransport {
   /**
-   * Joins the room of one team board. `secret` comes from the invite link:
+   * Joins the room of one team board. `secret` is the room key (the board's
+   * view key, see teamKeys), from an invite or watch link:
    * only people who have it can connect or read the traffic.
    */
   join(roomId: string, secret: string): CollabChannel;

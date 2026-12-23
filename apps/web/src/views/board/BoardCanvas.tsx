@@ -7,6 +7,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
   DndContext,
   DragOverlay,
@@ -35,6 +36,7 @@ import { getEventCoordinates } from '@dnd-kit/utilities';
 import {
   PROFILE_FEATURES,
   canMirror,
+  createCard,
   findCard,
   moveCard,
   type Board,
@@ -70,11 +72,14 @@ import { cardButtons } from './rules/describeRule';
 import { CardFace } from './CardView';
 import { ColumnView } from './ColumnView';
 import { mirrorSources } from './mirrorText';
+import { InboxPanel } from '../components/InboxPanel';
+import { useInbox, type Idea } from '../../controllers/inboxController';
 import { Composer } from './Composer';
 import { SelectionBar } from './SelectionBar';
 import { useT } from '../../i18n';
 
-type DragKind = 'card' | 'column';
+/** `idea`: a loose idea lifted from the inbox (story 44) onto a column. */
+type DragKind = 'card' | 'column' | 'idea';
 const kindOf = (data: { current?: Record<string, unknown> } | undefined): DragKind | undefined =>
   data?.current?.type as DragKind | undefined;
 
@@ -143,6 +148,8 @@ const flipNode = (id: string) => document.querySelector(`[data-flip-id="${CSS.es
 /** The pixel cursor shows the grabbing hand and the destination column during drags. */
 const cursor = () => useCursorController.getState();
 const selection = () => useSelection.getState();
+/** Stable "do nothing" for memoized columns of a watched board. */
+const NOOP = () => {};
 
 /** Where a lasso can start: empty board or column background, never on a card or control. */
 const NOT_LASSO =
@@ -153,12 +160,29 @@ const LASSO_SLOP = 4;
 const intersects = (a: DOMRect, b: { left: number; top: number; right: number; bottom: number }) =>
   a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
-export function BoardCanvas({ board, team = false }: { board: Board; team?: boolean }) {
+/** `readOnly`: a watched team board (story 43), shown without anything that edits it. */
+export function BoardCanvas({
+  board,
+  team = false,
+  readOnly = false,
+}: {
+  board: Board;
+  team?: boolean;
+  readOnly?: boolean;
+}) {
   const t = useT();
   const [draft, setDraft] = useState<Board | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   /** Cards moved together with the dragged one (multi-select), in board order. */
   const [group, setGroup] = useState<string[] | null>(null);
+  /** The inbox idea being dragged onto a column (story 44). */
+  const [idea, setIdea] = useState<Idea | null>(null);
+  const inboxOpen = useInbox((s) => s.open);
+  // This canvas draws the inbox, inside its drag context, while it is on screen.
+  useEffect(() => {
+    useInbox.getState().setHosted(true);
+    return () => useInbox.getState().setHosted(false);
+  }, []);
   /** Lasso rectangle in board-content coordinates (scroll included). */
   const [lasso, setLasso] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const lassoStart = useRef<{ x: number; y: number; base: string[] } | null>(null);
@@ -199,6 +223,8 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
   const view = draft ?? board;
   const features = PROFILE_FEATURES[board.profile];
 
+  // A watched board (story 43) has no sensors: nothing can be picked up.
+  const noSensors = useSensors();
   const sensors = useSensors(
     // Small distance so a click still opens the card.
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -220,6 +246,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
   const onDragStart = ({ active }: DragStartEvent) => {
     const id = String(active.id);
     setActiveId(id);
+    if (kindOf(active.data) === 'idea') setIdea(active.data.current?.idea as Idea);
     if (kindOf(active.data) === 'card') {
       const ids = selection().ids;
       if (ids.has(id) && ids.size > 1) {
@@ -245,6 +272,10 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
   };
 
   const onDragOver = ({ active, over }: DragOverEvent) => {
+    if (over && kindOf(active.data) === 'idea') {
+      cursor().drag(columnOf(board, String(over.id))?.title ?? null);
+      return;
+    }
     if (!over || kindOf(active.data) !== 'card') return;
     cursor().drag(columnOf(draft ?? board, String(over.id))?.title ?? null);
     setDraft((current) => {
@@ -263,6 +294,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
     setDraft(null);
     setActiveId(null);
     setGroup(null);
+    setIdea(null);
     cursor().endDrag();
   };
 
@@ -270,6 +302,17 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
     measure();
     const id = String(active.id);
     if (!over) return reset();
+
+    // An inbox idea becomes a card where it is dropped: before the card under
+    // it, or last in the column.
+    if (kindOf(active.data) === 'idea') {
+      const to = columnOf(board, String(over.id));
+      if (to && idea) {
+        const at = to.cards.findIndex((c) => c.id === over.id);
+        useInbox.getState().send(idea.id, board.id, to.id, at === -1 ? undefined : at);
+      }
+      return reset();
+    }
 
     if (kindOf(active.data) === 'column') {
       const toIndex = board.columns.findIndex((c) => c.id === over.id);
@@ -315,6 +358,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
   };
 
   const activeCard = activeId ? findCard(view, activeId)?.card : undefined;
+  const ideaCard = useMemo(() => (idea ? createCard(idea.text) : null), [idea]);
   const openCard = openCardId ? findCard(board, openCardId) : null;
   // Search and filters (story 31): which cards of each column show. The drag
   // logic keeps working on the whole board, so moving a card while filtering
@@ -458,7 +502,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
   return (
     <>
       <DndContext
-        sensors={sensors}
+        sensors={readOnly ? noSensors : sensors}
         collisionDetection={collisionDetection}
         onDragStart={onDragStart}
         onDragOver={onDragOver}
@@ -474,7 +518,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
           ref={scrollRef}
           className="relative flex h-full snap-x snap-mandatory items-start gap-4 overflow-x-auto px-4 pt-2 pb-6 sm:snap-none"
           // Team boards share the pointer position (content coordinates, scroll included).
-          onPointerDown={onLassoDown}
+          onPointerDown={readOnly ? undefined : onLassoDown}
           onPointerUp={onLassoUp}
           onPointerCancel={onLassoUp}
           onPointerMove={(e) => {
@@ -528,7 +572,7 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                 onRemove={onRemove}
                 onAddCard={onAddCard}
                 onOpenCard={setOpenCardId}
-                onSelectCard={onSelectCard}
+                onSelectCard={readOnly ? NOOP : onSelectCard}
                 onWipLimit={onWipLimit}
                 onColor={onColor}
                 onFold={onFold}
@@ -538,32 +582,35 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
                 anyFolded={anyFolded}
                 onDescribe={onDescribe}
                 locked={Boolean(board.github)}
+                readOnly={readOnly}
               />
             ))}
           </SortableContext>
 
-          <div className="w-[min(300px,85vw)] shrink-0 snap-start">
-            {board.github ? (
-              // Columns are the Project's Status options, edited on GitHub.
-              <a
-                href={board.github.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block rounded-xl border border-dashed border-line p-3 text-sm text-muted hover:text-ink"
-              >
-                {t('canvas.githubColumns')}
-              </a>
-            ) : (
-              <Composer
-                triggerLabel={t('canvas.addColumn')}
-                placeholder={t('column.name')}
-                submitLabel={t('canvas.createColumn')}
-                // Same limit as renaming a column (ColumnSchema.title).
-                maxLength={60}
-                onSubmit={(title) => ctrl().addColumn(board.id, title)}
-              />
-            )}
-          </div>
+          {!readOnly && (
+            <div className="w-[min(300px,85vw)] shrink-0 snap-start">
+              {board.github ? (
+                // Columns are the Project's Status options, edited on GitHub.
+                <a
+                  href={board.github.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block rounded-xl border border-dashed border-line p-3 text-sm text-muted hover:text-ink"
+                >
+                  {t('canvas.githubColumns')}
+                </a>
+              ) : (
+                <Composer
+                  triggerLabel={t('canvas.addColumn')}
+                  placeholder={t('column.name')}
+                  submitLabel={t('canvas.createColumn')}
+                  // Same limit as renaming a column (ColumnSchema.title).
+                  maxLength={60}
+                  onSubmit={(title) => ctrl().addColumn(board.id, title)}
+                />
+              )}
+            </div>
+          )}
         </div>
 
         <DragOverlay modifiers={[holdByCorner]} dropAnimation={isMotionLite() ? null : DROP}>
@@ -604,10 +651,26 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
               </div>
             </div>
           )}
+          {ideaCard && (
+            // An inbox idea travels as the card it is about to become.
+            <div
+              className="drag-jitter relative"
+              style={{
+                ['--grip-x' as string]: `${GRIP.x}px`,
+                ['--grip-y' as string]: `${GRIP.y}px`,
+              }}
+            >
+              <div className="kb-card-lifted relative w-72">
+                <CardFace card={ideaCard} labels={[]} features={features} overlay />
+              </div>
+            </div>
+          )}
         </DragOverlay>
+        {/* The inbox (story 44): in this drag context, so ideas drop onto columns. */}
+        {inboxOpen && createPortal(<InboxPanel draggable />, document.body)}
       </DndContext>
 
-      <SelectionBar board={board} />
+      {!readOnly && <SelectionBar board={board} />}
       <CardDetailModal
         card={openCard?.card ?? null}
         columnTitle={openCard?.column.title}
@@ -625,8 +688,9 @@ export function BoardCanvas({ board, team = false }: { board: Board; team?: bool
         onManageFields={board.github ? undefined : () => useFieldsPanel.getState().open(board.id)}
         mirrorBoardId={canMirror(board) ? board.id : undefined}
         onButton={(cardId, ruleId, patch) => ctrl().runButton(board.id, cardId, ruleId, patch)}
+        readOnly={readOnly}
         onClose={() => setOpenCardId(null)}
-        onSave={(cardId, patch) => ctrl().updateCard(board.id, cardId, patch)}
+        onSave={(cardId, patch, ai) => ctrl().updateCard(board.id, cardId, patch, ai)}
         onDelete={(cardId) =>
           void animateOut(flipNode(cardId)).then(() => ctrl().removeCard(board.id, cardId))
         }

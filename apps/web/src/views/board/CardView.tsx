@@ -15,6 +15,7 @@ import {
   PRIORITY_META,
   SHIFT,
   describeDates,
+  recurrenceText,
   previewText,
   shortDay,
 } from './cardMeta';
@@ -237,6 +238,13 @@ export const CardFace = memo(function CardFace({
             >
               <PixelIcon name="calendar" size={12} />
               {due.text}
+              {card.recurrence && card.dueDate && (
+                <PixelIcon
+                  name="iteration"
+                  size={12}
+                  label={t('card.repeats', { rule: recurrenceText(card.recurrence, card.dueDate) })}
+                />
+              )}
             </span>
           )}
           {assigned.length > 0 && (

@@ -6,6 +6,7 @@
  *   (store.ts), never cleared like browser storage.
  * - An error log (log.ts) with errors of the app, the database and the page.
  * - Native spellchecker in the app's language, with suggestions on right click.
+ * - Subscribable calendar links on 127.0.0.1 (calendarServer.ts, story 50).
  *
  * The app files are served from a private scheme (duckbord://app) instead of
  * file://: a real origin keeps localStorage, modules and fetch working as on
@@ -31,6 +32,7 @@ import path from 'node:path';
 // Bundled by esbuild: the public version (0.1A), not the numeric one npm needs.
 import pkg from '../package.json';
 import { pathToFileURL } from 'node:url';
+import { createCalendarServer, newFeedToken, type CalendarServer } from './calendarServer';
 import { createLog, describe, type Level } from './log';
 import { openStore, type Store } from './store';
 import { fill, langOf, SPELL_LANGUAGES, TEXTS, type Lang, type Texts } from './texts';
@@ -60,6 +62,7 @@ const log = createLog(path.join(dataDir, 'logs'));
 const webRoot = path.join(__dirname, '..', 'web');
 
 let store: Store | null = null;
+let calendar: CalendarServer | null = null;
 let win: BrowserWindow | null = null;
 let lang: Lang = langOf(app.getLocale());
 const texts = (): Texts => TEXTS[lang];
@@ -109,6 +112,21 @@ function bridge() {
   handle('docs:get', (db, key) => db.getDoc(key));
   handle('docs:put', (db, key, state) => db.putDoc(key, state));
   handle('docs:remove', (db, key) => db.removeDoc(key));
+  // Calendar links (story 50): the page asks, the main process keeps the token.
+  handle('calendar:get', async (db, boardId) => {
+    const token = db.getFeed(boardId);
+    return token && calendar ? { url: calendar.url(token), serving: await calendar.start() } : null;
+  });
+  handle('calendar:create', async (db, boardId) => {
+    if (!calendar) throw new Error('Not available');
+    const token = newFeedToken();
+    db.setFeed(boardId, token);
+    return { url: calendar.url(token), serving: await calendar.start() };
+  });
+  handle('calendar:remove', async (db, boardId) => {
+    db.removeFeed(boardId);
+    if (!db.hasFeeds()) await calendar?.stop();
+  });
   ipcMain.on('app:locale', (event, locale: unknown) => {
     if (fromApp(event) && typeof locale === 'string') applyLanguage(langOf(locale));
   });
@@ -380,6 +398,13 @@ if (!app.requestSingleInstanceLock()) {
       ),
     );
     serveApp();
+    const db = store;
+    calendar = createCalendarServer(
+      { boardForFeed: (token) => db.boardForFeed(token) },
+      (message, detail) => log.write('warn', 'calendar', message, detail),
+    );
+    // Calendar apps keep asking for their links: serve them as soon as DuckBord opens.
+    if (store.hasFeeds()) void calendar.start();
     bridge();
     applyLanguage(lang);
     createWindow();
@@ -392,6 +417,7 @@ if (!app.requestSingleInstanceLock()) {
     if (!isMac) app.quit();
   });
   app.on('will-quit', () => {
+    void calendar?.stop();
     store?.close();
     log.write('info', 'app', 'DuckBord closed');
   });

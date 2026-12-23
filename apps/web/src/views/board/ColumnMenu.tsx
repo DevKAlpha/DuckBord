@@ -96,7 +96,11 @@ export function ColumnMenu({
               onClick={pick(() => onColor(color))}
             >
               {color ? (
-                <span className="size-2.5" style={{ background: `var(--label-${color}-ink)` }} />
+                <span
+                  className="cb-fill size-2"
+                  data-color={color}
+                  style={{ background: `var(--label-${color}-ink)` }}
+                />
               ) : (
                 <PixelIcon name="close" size={10} className="text-faint" />
               )}

@@ -22,12 +22,13 @@ export function serializeBoard(board: Board): string {
       format: BOARD_FILE_FORMAT,
       version: BOARD_FILE_VERSION,
       exportedAt: new Date().toISOString(),
-      // Never export the team invite secret: a shared file must not grant room access.
+      // Never export the team keys: a shared file must not grant room access.
       // Nor the trash: a shared file should not carry cards that were deleted.
       // Nor mirror links (story 41): they point to boards the reader does not have.
       board: {
         ...board,
         shareKey: null,
+        viewKey: null,
         trash: [],
         columns: board.columns.map((c) => ({
           ...c,
@@ -83,6 +84,7 @@ export function parseBoardFile(text: string, profile: Profile = 'simple'): Board
     id: newId(),
     // An imported team board starts its own room (new link), it never joins the original one.
     shareKey: board.mode === 'team' ? newShareKey() : null,
+    viewKey: null,
     // A downloaded archived board comes back as a new, editable board.
     archivedAt: null,
     createdAt: now,
