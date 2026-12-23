@@ -215,6 +215,15 @@ export const ColumnView = memo(function ColumnView({
           onClick={() => onFold(column.id)}
         >
           <StatusRing kind={kind} />
+          {/* Colorblind mode (story 49): the column color's pattern beside the ring. */}
+          {column.color && (
+            <span
+              className="cb-swatch"
+              data-color={column.color}
+              style={{ color: `var(--label-${column.color}-ink)` }}
+              aria-hidden="true"
+            />
+          )}
           <span className="grid h-5 min-w-5 place-items-center rounded-full bg-surface-3 px-1 text-[11px] font-semibold text-muted tabular-nums">
             {column.cards.length}
           </span>
@@ -269,6 +278,15 @@ export const ColumnView = memo(function ColumnView({
             </button>
           )}
           <StatusRing kind={kind} />
+          {/* Colorblind mode (story 49): the column color's pattern beside the ring. */}
+          {column.color && (
+            <span
+              className="cb-swatch"
+              data-color={column.color}
+              style={{ color: `var(--label-${column.color}-ink)` }}
+              aria-hidden="true"
+            />
+          )}
           {fixed ? (
             <span
               className="min-w-0 truncate font-pixel text-base"

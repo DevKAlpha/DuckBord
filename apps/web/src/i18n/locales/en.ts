@@ -30,6 +30,8 @@ export const en: Messages = {
   'shell.language': 'Language',
   'shell.spellOn': 'Turn on autocorrect',
   'shell.spellOff': 'Turn off autocorrect',
+  'shell.colorblindOn': 'Turn on colorblind mode',
+  'shell.colorblindOff': 'Turn off colorblind mode',
   'spell.aria': 'Spelling suggestion',
   'spell.title': '"{word}" changes meaning with an accent:',
   'spell.ignore': "Don't suggest this word again",
