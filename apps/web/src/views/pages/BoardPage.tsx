@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { isObserver } from '@devbord/shared';
+import { isObserver, type Label } from '@devbord/shared';
 import { Button, IconButton, PixelIcon, confirm, cx } from '../../design';
 import { useBoard, useBoardController } from '../../controllers/boardController';
 import { removeBoard } from '../../controllers/boardLifecycle';
@@ -16,6 +16,7 @@ import { FieldsModal } from '../board/fields/FieldsModal';
 import { AiEditModal } from '../components/AiEditModal';
 import { useFieldsPanel } from '../../controllers/fieldsController';
 import { useRulesPanel, useScheduledRules } from '../../controllers/rulesController';
+import { useFilterInAddress } from '../../controllers/filterController';
 import { CalendarView } from '../board/CalendarView';
 import { ConnectionsModal } from '../connections/ConnectionsModal';
 import { GithubBadge } from '../connections/GithubBadge';
@@ -37,6 +38,9 @@ import { useT } from '../../i18n';
 /** The whiteboard ships in its own chunk, loaded the first time it opens. */
 const Whiteboard = lazy(() => import('../sketch/Whiteboard'));
 
+/** Stable empty list while the board loads, so the address sync does not rerun. */
+const NO_LABELS: Label[] = [];
+
 /** A single board: page header (name, card count, profile, delete) + Kanban canvas. */
 export function BoardPage() {
   const { boardId } = useParams();
@@ -56,6 +60,8 @@ export function BoardPage() {
   // Opened with a read-only link (story 43): the board is shown, nothing is edited.
   const watching = Boolean(board && isObserver(board));
   const sketchOpen = useSketch((s) => s.open && s.boardId === boardId);
+  // The filter rides in the address (story 51): "#/b/<id>?q=beca" opens filtered.
+  useFilterInAddress(board?.id, board?.labels ?? NO_LABELS);
 
   // Team boards go live while they are on screen; leaving the page disconnects.
   useEffect(() => {
