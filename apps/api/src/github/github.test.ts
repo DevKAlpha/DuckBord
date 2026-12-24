@@ -5,6 +5,7 @@ import { createApp } from '../app';
 import type { GithubConfig } from '../config';
 import { decrypt, encrypt, signPayload } from './crypto';
 import { FakeGithub } from './FakeGithub';
+import { createGithubApp } from './localApp';
 import { labelColor } from './ProjectMapper';
 
 const CONFIG: GithubConfig = {
@@ -21,7 +22,7 @@ const CONFIG: GithubConfig = {
 };
 const PROJECT = 'PVT_fake1';
 
-const apps: ReturnType<typeof createApp>[] = [];
+const apps: { github: { hub: { stop(): void } } | null }[] = [];
 
 /** App wired to a fresh fake GitHub, plus a signed-in session. */
 async function setup() {
@@ -82,6 +83,42 @@ describe('github api', () => {
     const list = await request(app).get('/api/github/projects').set(auth);
     expect(list.body.projects[0]).toMatchObject({ id: PROJECT, owner: 'devbord-demo' });
     expect(list.body.installUrl).toBe('https://github.com/apps/devbord-test/installations/new');
+  });
+
+  it('signs in with the Device Flow, without a client secret (desktop app)', async () => {
+    const fake = new FakeGithub();
+    // The desktop app runs only the GitHub module (localApp), without the secret.
+    const app = createGithubApp({ ...CONFIG, clientSecret: '' }, fake.fetch);
+    apps.push(app);
+    const start = await request(app).post('/api/github/device');
+    expect(start.body).toMatchObject({
+      userCode: 'FAKE-1234',
+      verificationUri: 'https://github.com/login/device',
+    });
+    const poll = () => request(app).post(`/api/github/device/${start.body.flow}`);
+    // The user has not typed the code yet, then approves.
+    expect((await poll()).body).toEqual({ status: 'pending' });
+    const done = await poll();
+    expect(done.body.status).toBe('done');
+    const auth = { Authorization: `Bearer ${done.body.session}` };
+    expect((await request(app).get('/api/github/me').set(auth)).body.login).toBe('octocat');
+    // No secret ever left the app, and the finished flow cannot be reused.
+    expect(fake.tokenRequests.every((b) => !('client_secret' in b))).toBe(true);
+    expect((await poll()).status).toBe(410);
+    // Nothing else of the server: no webhooks, no boards API.
+    expect((await request(app).post('/api/github/webhooks')).status).toBe(404);
+    expect((await request(app).get('/api/boards')).status).toBe(404);
+  });
+
+  it('reports a device sign-in cancelled on GitHub', async () => {
+    const fake = new FakeGithub();
+    fake.deviceAnswer = 'denied';
+    const app = createApp({ github: { ...CONFIG, clientSecret: '' }, githubFetch: fake.fetch });
+    apps.push(app);
+    const { flow } = (await request(app).post('/api/github/device')).body as { flow: string };
+    const res = await request(app).post(`/api/github/device/${flow}`);
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('device_denied');
   });
 
   it('maps the Project into a board', async () => {
