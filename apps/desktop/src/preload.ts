@@ -8,6 +8,7 @@ import type { DesktopBridge } from '@devbord/shared';
 
 const bridge: DesktopBridge = {
   platform: process.platform,
+  github: ipcRenderer.sendSync('app:github') === true,
   boards: {
     list: () => ipcRenderer.invoke('boards:list'),
     get: (id) => ipcRenderer.invoke('boards:get', id),
