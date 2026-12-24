@@ -57,7 +57,8 @@ export function App() {
   const ready = status !== 'idle' && status !== 'loading';
   useEffect(() => {
     if (!ready) return;
-    const timer = window.setTimeout(() => void loadBoardPage(), PREFETCH_AFTER_MS);
+    // A failed prefetch is harmless: opening a board fetches it again.
+    const timer = window.setTimeout(() => loadBoardPage().catch(() => {}), PREFETCH_AFTER_MS);
     return () => window.clearTimeout(timer);
   }, [ready]);
 
