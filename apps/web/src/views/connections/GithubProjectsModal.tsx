@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, Modal, PixelIcon } from '../../design';
 import { useGithub } from '../../controllers/githubController';
+import { GithubCodeSignIn } from './GithubCodeSignIn';
 import { MAX_ACTIVE_BOARDS } from '@devbord/shared';
 import { activeBoards, useBoardController } from '../../controllers/boardController';
 import type { GithubProjectSummary } from '../../integrations/github/client';
@@ -73,6 +74,7 @@ function ProjectPicker({ onClose }: { onClose: () => void }) {
           <PixelIcon name="issue" />
           {busy ? t('common.connecting') : t('github.connect')}
         </Button>
+        <GithubCodeSignIn />
         {error && (
           <p role="alert" className="text-sm text-danger">
             {error}

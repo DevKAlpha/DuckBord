@@ -14,6 +14,12 @@ export interface CalendarLink {
 export interface DesktopBridge {
   /** Operating system: 'win32', 'darwin' or 'linux'. */
   platform: string;
+  /**
+   * True when this build connects to GitHub by itself (story 19): the desktop
+   * app runs the GitHub module and answers at duckbord://app/api/github, with
+   * sign-in by code (Device Flow). False without a GitHub App client ID.
+   */
+  github: boolean;
   /** Boards in the local SQLite database. */
   boards: {
     /** Most recently updated first. */

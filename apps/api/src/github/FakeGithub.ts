@@ -136,11 +136,35 @@ export class FakeGithub {
     ];
   }
 
+  /** Bodies sent to the OAuth token endpoint, oldest first. */
+  readonly tokenRequests: Record<string, unknown>[] = [];
+  /** Device Flow: how many checks answer "still waiting" before the user approves. */
+  devicePending = 1;
+  /** Device Flow: 'denied' makes the user cancel on GitHub. */
+  deviceAnswer: 'approve' | 'denied' = 'approve';
+
   /** Drop-in `fetch` for GithubClient. */
   readonly fetch: Fetch = async (input, init) => {
     const url = String(input);
     const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+    if (url.endsWith('/login/device/code')) {
+      return json({
+        device_code: 'fake-device',
+        user_code: 'FAKE-1234',
+        verification_uri: 'https://github.com/login/device',
+        expires_in: 900,
+        interval: 0,
+      });
+    }
     if (url.endsWith('/login/oauth/access_token')) {
+      this.tokenRequests.push(body);
+      if (body.grant_type === 'urn:ietf:params:oauth:grant-type:device_code') {
+        if (this.deviceAnswer === 'denied') return json({ error: 'access_denied' });
+        if (this.devicePending > 0) {
+          this.devicePending--;
+          return json({ error: 'authorization_pending' });
+        }
+      }
       return json({
         access_token: 'fake-token',
         expires_in: 28_800,

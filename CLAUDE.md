@@ -81,8 +81,14 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   - `ProjectOps` valida las ops con zod y las escribe por GraphQL como el usuario.
   - `LiveHub` avisa por SSE. Lo disparan los webhooks firmados y un sondeo de los Projects abiertos.
   - `GITHUB_FAKE=1` levanta un GitHub en memoria para tests y pruebas locales.
+  - Inicio de sesión con código (Device Flow, `POST /api/github/device` y `/device/:flow`): sin Client secret. GitHub se consulta como mucho una vez por su intervalo.
+- **Escritorio sin servidor** (historia 19):
+  - `apps/desktop/src/githubServer.ts` corre solo el módulo de GitHub (`localApp.ts`) en 127.0.0.1. `main.ts` le reenvía `duckbord://app/api/github/…` (mismo origen, sin CORS). El puerto exige una clave aleatoria y el Host exacto.
+  - Client ID en `apps/desktop/package.json` (`githubApp`), o `DUCKBORD_GITHUB_CLIENT_ID`; `DUCKBORD_GITHUB_FAKE=1` usa el GitHub falso. Sin Client ID, GitHub sale sin configurar.
+  - Tokens en `github.db`, cifrados con una clave que guarda `safeStorage` (`github.key`). Sondeo cada 30 s, sin webhooks.
+  - La web lo detecta con `window.duckbord.github` (`GITHUB_API` = su origen) y entra con código (`views/connections/GithubCodeSignIn`) en vez de popup.
 - Web:
-  - `controllers/githubController` hace el sign-in en popup, encola las ops en orden y aplica los snapshots con `mergeSnapshot` (shared), que conserva lo que solo existe en DuckBord.
+  - `controllers/githubController` hace el sign-in (popup en la web, código en escritorio), encola las ops en orden y aplica los snapshots con `mergeSnapshot` (shared), que conserva lo que solo existe en DuckBord.
   - `boardController` le pasa las ops de cada intent mediante `setGithubSink`. Solo manda los campos que cambiaron.
   - Las columnas de un tablero vinculado no se editan en DuckBord (son el campo Status y se editan en GitHub).
 - Guía de configuración (GitHub App, variables, despliegue): `docs/github.md`.

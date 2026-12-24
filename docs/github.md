@@ -10,8 +10,12 @@ GitHub es la fuente de verdad.
 **No hace falta ningún README, archivo ni configuración dentro de tu repositorio.** Solo hace falta:
 
 1. Una **GitHub App**: la creas una vez.
-2. La **API de DuckBord** (`apps/api`) desplegada con HTTPS, por ejemplo en Dokploy.
+2. Una de estas dos:
+   - la **API de DuckBord** (`apps/api`) desplegada con HTTPS, por ejemplo en Dokploy, para la web;
+   - la **app de escritorio**, que no necesita servidor (ver [Escritorio sin servidor](#escritorio-sin-servidor)).
 3. Un **Project v2** con el campo **Status**. Lo tienen todos por defecto.
+
+Solo ves los Projects de las organizaciones y repositorios donde instalaste la App: tú eliges a qué tiene acceso, y lo cambias cuando quieras desde el enlace "¿Falta un Project?".
 
 ## Qué se sincroniza
 
@@ -103,6 +107,21 @@ Luego, en DuckBord:
 
 1. Pulsa **Conectar Project de GitHub** en el inicio, o ve a **Conexiones › GitHub**.
 2. Inicia sesión y elige el Project.
+
+## Escritorio sin servidor
+
+La app de escritorio trae el módulo de GitHub de la API dentro (`apps/desktop/src/githubServer.ts`). La página lo usa igual que la API de un servidor, en su propio origen (`duckbord://app/api/github`).
+
+- **Inicio de sesión con código** (Device Flow de GitHub): DuckBord muestra un código, lo escribes en `github.com/login/device` con tu cuenta y listo. Solo necesita el Client ID de la App, que es público. El Client secret nunca va dentro del instalador.
+- **Tokens**: cifrados en `github.db`, en la carpeta de datos del usuario, con una clave que guarda el sistema (Llavero en macOS, DPAPI en Windows, el llavero de Linux). Sin llavero, la clave dura hasta cerrar DuckBord y GitHub pide entrar otra vez.
+- **Tiempo real**: los webhooks no llegan a un ordenador, así que revisa los Projects abiertos cada 30 s.
+
+Para activarlo:
+
+1. En la GitHub App, marca **Enable Device Flow** (_Identifying and authorizing users_). Para el escritorio no hacen falta Callback URL ni webhook.
+2. Copia el **Client ID** en `apps/desktop/package.json`, en `githubApp.clientId`, y el nombre público en `githubApp.slug`. Los siguientes instaladores ya lo traen.
+
+Para probar: `DUCKBORD_GITHUB_CLIENT_ID=<id>` usa otra App sin tocar el archivo, y `DUCKBORD_GITHUB_FAKE=1` usa el GitHub falso en memoria.
 
 ## Tiempo real
 

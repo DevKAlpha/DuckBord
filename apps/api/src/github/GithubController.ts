@@ -39,6 +39,16 @@ export class GithubController {
     res.redirect(await this.service.callback(code, state));
   };
 
+  /** Device Flow (desktop app): starts a sign-in and returns the code to show. */
+  deviceStart = async (_req: Request, res: Response) => {
+    res.json(await this.service.startDevice());
+  };
+
+  /** Device Flow: `{ status: 'pending' }` until the user approves, then the session id. */
+  devicePoll = async (req: Request<{ flow: string }>, res: Response) => {
+    res.json(await this.service.pollDevice(req.params.flow));
+  };
+
   me = async (req: Request, res: Response) => {
     res.json(await this.service.me(sessionOf(req)));
   };
@@ -103,6 +113,8 @@ export function githubRoutes(controller: GithubController): Router {
   return Router()
     .get('/login', controller.login)
     .get('/callback', controller.callback)
+    .post('/device', controller.deviceStart)
+    .post('/device/:flow', controller.devicePoll)
     .get('/me', controller.me)
     .post('/logout', controller.logout)
     .get('/projects', controller.projects)

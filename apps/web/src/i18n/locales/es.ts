@@ -824,6 +824,13 @@ export const es = {
   'github.connectAccount': 'Conecta tu cuenta de GitHub.',
   'github.noConnection': 'No hay conexión con el servidor de DuckBord.',
   'github.noSession': 'GitHub no devolvió la sesión.',
+  // Desktop app: sign in with a code typed on github.com (story 19).
+  'github.codeIntro': 'Escribe este código en GitHub para conectar tu cuenta:',
+  'github.codeOpen': 'Copiar código y abrir GitHub',
+  'github.codeWaiting': 'Esperando a que lo apruebes en GitHub…',
+  'github.codeExpired': 'El código caducó. Vuelve a conectar para pedir otro.',
+  'github.codeDenied': 'Se canceló el inicio de sesión en GitHub.',
+  'github.codeCancelled': 'Inicio de sesión cancelado.',
 
   // --- whiteboard (story 24) ----------------------------------------------------
   'sketch.title': 'Pizarra',
