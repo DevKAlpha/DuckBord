@@ -185,5 +185,6 @@ describe('the door of AI agents', () => {
 
   it('keeps the text of a dialog in one honest line', () => {
     expect(plain('a\r\nb\u200bc\u202ed', 5)).toBe('a  b ');
+    expect(plain('ok\u{e0064}\u{e0065}', 9)).toBe('ok');
   });
 });

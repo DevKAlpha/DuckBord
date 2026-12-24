@@ -63,8 +63,10 @@ export interface AgentDoor {
 /** One line of text for a dialog, without the characters that hide or reorder it. */
 export const plain = (s: string, max: number) =>
   s
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ')
+    .replace(
+      /[\p{Cc}\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\u{e0000}-\u{e0fff}]/gu,
+      ' ',
+    )
     .trim()
     .slice(0, max);
 

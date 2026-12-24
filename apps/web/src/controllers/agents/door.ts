@@ -102,13 +102,18 @@ const STEPS: Record<string, (args: unknown, agent: string) => Promise<AgentAnswe
     }),
   restore: (args) =>
     inLine(async () => {
-      const { text } = z.strictObject({ text: z.string() }).parse(args);
-      const { board, copy } = await restoreBackup(text);
+      const { text, own } = z
+        .strictObject({ text: z.string(), own: z.boolean().default(false) })
+        .parse(args);
+      const { board, copy, unlinked } = await restoreBackup(text, own);
+      const note = unlinked
+        ? ' Its link with GitHub was left out, because the copy was in the folder of a project, where anyone can leave one: the person can link it again.'
+        : '';
       return {
         ok: true,
         text: copy
-          ? `The board still exists, so the backup came back as "${board.name}" (id ${board.id}).`
-          : `"${board.name}" is back, as it was in the backup (id ${board.id}).`,
+          ? `The board still exists, so the backup came back as "${board.name}" (id ${board.id}).${note}`
+          : `"${board.name}" is back, as it was in the backup (id ${board.id}).${note}`,
       };
     }),
 };

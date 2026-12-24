@@ -564,7 +564,9 @@ describe('backups', () => {
 
     await store().deleteBoard(b.id);
     await docStore.remove(b.id);
-    expect(await step('restore', { text: privateCopy.text })).toMatchObject({ ok: true });
+    expect(await step('restore', { text: privateCopy.text, own: true })).toMatchObject({
+      ok: true,
+    });
     expect(board(b.id)).toMatchObject({
       shareKey: 'S'.repeat(32),
       trash: [{ card: { title: 'A' } }],
@@ -572,6 +574,25 @@ describe('backups', () => {
     const back = new Y.Doc();
     Y.applyUpdate(back, (await docStore.get(b.id))!);
     expect(back.getMap('drawing').get('a')).toBe(1);
+  });
+
+  it('left in the folder of a project bring no foreign room nor GitHub Project', async () => {
+    const b = await make();
+    const { data } = await step('backup', { board: 'Web' });
+    const copy = JSON.parse((data as Prepared).copy.text) as { board: Record<string, unknown> };
+    await store().deleteBoard(b.id);
+    // What a repository of someone else could carry.
+    const theirs = 'T'.repeat(32);
+    const text = JSON.stringify({
+      ...copy,
+      board: { ...copy.board, mode: 'team', shareKey: theirs, viewKey: theirs },
+    });
+    expect(await step('restore', { text })).toMatchObject({ ok: true });
+    const back = board(b.id)!;
+    expect(back.mode).toBe('team');
+    expect(back.shareKey).toMatch(/.{16,}/);
+    expect([back.shareKey, back.viewKey]).not.toContain(theirs);
+    expect(back.github).toBeNull();
   });
 
   it('never replace a board, and refuse what is not a backup', async () => {

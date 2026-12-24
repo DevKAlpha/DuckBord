@@ -40,6 +40,19 @@ export const sha256 = async (text: string) =>
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
 
+/** The board with nothing that ties it to other people, boards or services. */
+const unlink = (board: Board): Board => ({
+  ...board,
+  shareKey: null,
+  viewKey: null,
+  github: null,
+  columns: board.columns.map((c) => ({
+    ...c,
+    cards: c.cards.map((k) => ({ ...k, mirror: null, github: null })),
+  })),
+  trash: board.trash.map((t) => ({ ...t, card: { ...t.card, mirror: null, github: null } })),
+});
+
 /** Writes the whole board down, whiteboards included. */
 export async function backupOf(board: Board): Promise<BackupTexts> {
   const doc = await readDoc(board);
@@ -63,8 +76,15 @@ export async function backupOf(board: Board): Promise<BackupTexts> {
  * Brings a board back from its backup. A deleted board returns as it was, with
  * its id; when the board still exists, the backup comes back as a copy next to
  * it, so nothing is ever replaced.
+ *
+ * `own`: it was in the person's data folder. A file in the folder of a project
+ * may come from anybody, with the room of their team or their GitHub Project in
+ * it, and what the person writes would go there. So nothing of that is kept.
  */
-export async function restoreBackup(text: string): Promise<{ board: Board; copy: boolean }> {
+export async function restoreBackup(
+  text: string,
+  own: boolean,
+): Promise<{ board: Board; copy: boolean; unlinked: boolean }> {
   let data: { format?: unknown; version?: unknown; board?: unknown; doc?: unknown };
   try {
     data = JSON.parse(text) as typeof data;
@@ -78,7 +98,7 @@ export async function restoreBackup(text: string): Promise<{ board: Board; copy:
   if (!parsed.success) throw new ToolError('The backup is damaged: its board cannot be read.');
 
   const { boards, addBoard } = useBoardController.getState();
-  const saved = parsed.data;
+  const saved = own ? parsed.data : unlink(parsed.data);
   const copy = boards.some((b) => b.id === saved.id);
   if (copy && saved.mode === 'team')
     throw new ToolError('The team board still exists here, so there is nothing to restore.');
@@ -90,17 +110,8 @@ export async function restoreBackup(text: string): Promise<{ board: Board; copy:
   if (saved.mode === 'team' && !saved.shareKey && !saved.viewKey)
     board = { ...saved, shareKey: newShareKey() };
   if (copy)
-    board = {
-      ...saved,
-      id: newId(),
-      name: `${saved.name.slice(0, 68)} (backup)`,
-      // A copy is a board of its own: not a second mirror, nor a second Project.
-      github: null,
-      columns: saved.columns.map((c) => ({
-        ...c,
-        cards: c.cards.map((k) => ({ ...k, mirror: null, github: null })),
-      })),
-    };
+    // A copy is a board of its own: not a second mirror, nor a second Project.
+    board = { ...unlink(saved), id: newId(), name: `${saved.name.slice(0, 68)} (backup)` };
 
   if (typeof data.doc === 'string') {
     try {
@@ -111,5 +122,5 @@ export async function restoreBackup(text: string): Promise<{ board: Board; copy:
   }
   await addBoard(board);
   await whenSaved();
-  return { board, copy };
+  return { board, copy, unlinked: !own && parsed.data.github !== null };
 }
