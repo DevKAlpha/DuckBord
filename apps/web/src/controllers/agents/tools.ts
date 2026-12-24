@@ -737,7 +737,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
     name: 'duckbord_guide',
     title: 'How to work with DuckBord',
     description:
-      'How each kind of board works and what is expected in its cards. Read the guide of the template of a board before you change it for the first time. Without a topic, lists the topics.',
+      'How each kind of board works and what is expected in its cards. Read the guide of the template of a board before you change it for the first time. Also the steps of each command, by its name. Without a topic, lists them.',
     input: z.strictObject({ topic: z.string().max(60).optional() }),
     reads: true,
     server: true,

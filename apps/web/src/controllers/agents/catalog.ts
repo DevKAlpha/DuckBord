@@ -5,7 +5,7 @@
  * keeps `catalog.json` equal to this.
  */
 import { z } from 'zod';
-import { GUIDES, INSTRUCTIONS, PROMPTS, type Guide, type Prompt } from './guides';
+import { GUIDES, INSTRUCTIONS, PROMPTS, TRACKING, type Guide, type Prompt } from './guides';
 import { AGENT_TOOLS } from './tools';
 
 /** Grows when an old MCP server could no longer understand the answers. */
@@ -24,6 +24,8 @@ interface CatalogTool {
 export interface Catalog {
   format: number;
   instructions: string;
+  /** More of them, for the projects that keep their board up to date. */
+  tracking: string;
   tools: CatalogTool[];
   guides: Record<string, Guide>;
   prompts: Prompt[];
@@ -40,6 +42,7 @@ export function agentCatalog(): Catalog {
   return {
     format: CATALOG_FORMAT,
     instructions: INSTRUCTIONS,
+    tracking: TRACKING,
     guides: GUIDES,
     prompts: PROMPTS,
     tools: AGENT_TOOLS.map((tool) => {

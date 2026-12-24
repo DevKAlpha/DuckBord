@@ -17,7 +17,7 @@ import { useInbox } from '../inboxController';
 import { sha256 } from './backup';
 import { agentCatalog } from './catalog';
 import { answerAgent } from './door';
-import { GUIDES } from './guides';
+import { GUIDES, INSTRUCTIONS, PROMPTS, TRACKING } from './guides';
 import { AGENT_TOOLS } from './tools';
 
 const store = () => useBoardController.getState();
@@ -66,6 +66,26 @@ describe('catalog', () => {
 
   it('has a guide for every template', () => {
     expect(TEMPLATES_ES.filter((t) => !GUIDES[t.id]).map((t) => t.id)).toEqual([]);
+  });
+
+  it('has commands that agents can find and follow', () => {
+    const names = PROMPTS.map((p) => p.name);
+    expect(new Set(names).size).toBe(names.length);
+    const tools = AGENT_TOOLS.map((t) => t.name);
+    for (const p of PROMPTS) {
+      expect(p.name).toMatch(/^[a-z]+(-[a-z]+)*$/);
+      // duckbord_guide finds both by name: one would hide the other.
+      expect(Object.keys(GUIDES), p.name).not.toContain(p.name);
+      expect(INSTRUCTIONS).toContain(`  ${p.name}: ${p.when}`);
+      for (const [tool] of p.text.matchAll(/\b[a-z]+_[a-z_]+\b/g))
+        expect([...tools, 'card_template'], p.name).toContain(tool);
+      for (const [other] of p.text.matchAll(/(?<=follow )[a-z-]+/g)) expect(names).toContain(other);
+    }
+  });
+
+  it('sends instructions that no agent cuts', () => {
+    // Claude Code keeps 4096 characters; the server adds one line of its own.
+    expect(INSTRUCTIONS.length + TRACKING.length).toBeLessThan(3_900);
   });
 
   it('covers every action a person has on a board, or says why not', () => {
