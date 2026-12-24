@@ -381,7 +381,12 @@ export const ColumnView = memo(function ColumnView({
         )}
       </header>
 
-      <SortableContext items={shown.map((c) => c.id)} strategy={verticalListSortingStrategy}>
+      {/* The column's id names its cards' container: the board finds collisions column by column. */}
+      <SortableContext
+        id={column.id}
+        items={shown.map((c) => c.id)}
+        strategy={verticalListSortingStrategy}
+      >
         <ul className="-mx-1 flex min-h-8 flex-col gap-2.5 overflow-y-auto px-1 py-1">
           {shown.map((card) => {
             const mood = cardMood(card, column, isLastColumn, now);

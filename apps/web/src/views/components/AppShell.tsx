@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Suspense, lazy, type ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { Button, IconButton, PixelIcon } from '../../design';
 import { useInbox } from '../../controllers/inboxController';
@@ -7,10 +7,12 @@ import { useMotion } from '../../controllers/motionController';
 import { useSpelling } from '../../controllers/spellingController';
 import { useThemeController } from '../../controllers/themeController';
 import { useT } from '../../i18n';
-import { InboxPanel } from './InboxPanel';
 import { LanguageMenu } from './LanguageMenu';
 import { Logo } from './Logo';
 import { ReminderToasts } from './ReminderToasts';
+
+/** Loaded when first opened (story 11): it brings drag and drop, which the start screen does not need. */
+const InboxPanel = lazy(() => import('./InboxPanel').then((m) => ({ default: m.InboxPanel })));
 
 /**
  * Animations on or reduced. For machines where DuckBord feels heavy: lite mode
@@ -138,7 +140,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
       <ReminderToasts />
-      {inbox && <InboxPanel />}
+      {inbox && (
+        <Suspense fallback={null}>
+          <InboxPanel />
+        </Suspense>
+      )}
     </div>
   );
 }

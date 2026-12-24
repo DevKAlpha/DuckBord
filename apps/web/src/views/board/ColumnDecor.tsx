@@ -1,16 +1,17 @@
 /**
  * Column decorations: a GitHub-style status ring and an animated pixel sprite
  * per column kind (sparkle, snowflake + snowfall, box stack, flag, gear,
- * magnifier, trophy). Sprites are tiny grids rendered once as SVG <rect>s;
+ * magnifier, trophy). Sprites are tiny grids drawn as one SVG path per color;
  * motion is CSS (transform/opacity, steps()) and stops in lite mode.
  */
-import { memo, type ReactElement } from 'react';
+import { memo } from 'react';
+import { gridPaths } from '../../design/pixelPath';
 import { KIND_COLOR, type ColumnKind } from './columnKind';
 import './columns.css';
 
 type Palette = Record<string, string>;
 
-/** Merges horizontal runs of the same color into one rect (fewer DOM nodes). */
+/** One path per color, with horizontal runs merged (fewer DOM nodes). */
 function Sprite({
   grid,
   palette,
@@ -21,18 +22,6 @@ function Sprite({
   size?: number;
 }) {
   const w = Math.max(...grid.map((r) => r.length));
-  const rects: ReactElement[] = [];
-  grid.forEach((row, y) => {
-    for (let x = 0; x < row.length;) {
-      const ch = row[x]!;
-      let end = x + 1;
-      while (row[end] === ch) end++;
-      const fill = palette[ch];
-      if (fill)
-        rects.push(<rect key={`${x},${y}`} x={x} y={y} width={end - x} height={1} fill={fill} />);
-      x = end;
-    }
-  });
   return (
     <svg
       width={w * size}
@@ -40,7 +29,9 @@ function Sprite({
       viewBox={`0 0 ${w} ${grid.length}`}
       shapeRendering="crispEdges"
     >
-      {rects}
+      {gridPaths(grid, palette).map((p) => (
+        <path key={p.fill} d={p.d} fill={p.fill} />
+      ))}
     </svg>
   );
 }

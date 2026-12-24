@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { useBoardController } from '../controllers/boardController';
 import { useLobby } from '../controllers/lobbyController';
@@ -9,10 +9,19 @@ import { ConfirmHost } from '../design';
 import { useT } from '../i18n';
 import { SpellAssist } from './components/SpellAssist';
 import { PixelCursor } from './cursor/PixelCursor';
-import { BoardPage } from './pages/BoardPage';
 import { BoardsPage } from './pages/BoardsPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { JoinPage } from './pages/JoinPage';
+
+/**
+ * The board screen (and the board views, drag and drop, connections) is its own
+ * chunk (story 11): the start screen no longer downloads and runs it first.
+ * It is fetched in the background once the start screen is up, so opening a
+ * board does not wait for the network.
+ */
+const loadBoardPage = () => import('./pages/BoardPage');
+const BoardPage = lazy(() => loadBoardPage().then((m) => ({ default: m.BoardPage })));
+const PREFETCH_AFTER_MS = 2000;
 
 /** First-time visitors with no boards land on onboarding instead of an empty home. */
 function HomeRoute() {
@@ -45,13 +54,19 @@ export function App() {
     };
   }, []);
 
-  if (status === 'idle' || status === 'loading') {
-    return (
-      <div className="grid h-full place-items-center font-pixel text-muted" role="status">
-        {t('common.loading')}
-      </div>
-    );
-  }
+  const ready = status !== 'idle' && status !== 'loading';
+  useEffect(() => {
+    if (!ready) return;
+    const timer = window.setTimeout(() => void loadBoardPage(), PREFETCH_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [ready]);
+
+  const loading = (
+    <div className="grid h-full place-items-center font-pixel text-muted" role="status">
+      {t('common.loading')}
+    </div>
+  );
+  if (!ready) return loading;
 
   return (
     <HashRouter>
@@ -63,14 +78,16 @@ export function App() {
           {error}
         </div>
       )}
-      <Routes>
-        <Route path="/" element={<HomeRoute />} />
-        <Route path="/welcome" element={<OnboardingPage />} />
-        <Route path="/b/:boardId" element={<BoardPage />} />
-        <Route path="/join/:boardId/:key" element={<JoinPage />} />
-        <Route path="/watch/:boardId/:key" element={<JoinPage watch />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={loading}>
+        <Routes>
+          <Route path="/" element={<HomeRoute />} />
+          <Route path="/welcome" element={<OnboardingPage />} />
+          <Route path="/b/:boardId" element={<BoardPage />} />
+          <Route path="/join/:boardId/:key" element={<JoinPage />} />
+          <Route path="/watch/:boardId/:key" element={<JoinPage watch />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </HashRouter>
   );
 }

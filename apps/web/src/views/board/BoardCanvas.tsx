@@ -88,6 +88,9 @@ const kindOf = (data: { current?: Record<string, unknown> } | undefined): DragKi
  *  - columns: nearest column center (horizontal reorder),
  *  - cards: what is under the pointer, preferring cards over their column,
  *    falling back to the closest corners (keyboard drags have no pointer).
+ *    The column under the pointer is found first and then only its cards are
+ *    checked: testing every card on each move read the scroll position of
+ *    their containers hundreds of times per frame (story 11).
  */
 const collisionDetection: CollisionDetection = (args) => {
   if (kindOf(args.active.data) === 'column') {
@@ -96,12 +99,17 @@ const collisionDetection: CollisionDetection = (args) => {
       droppableContainers: args.droppableContainers.filter((c) => kindOf(c.data) === 'column'),
     });
   }
-  const hits = pointerWithin(args);
-  if (hits.length) {
-    const cardHits = hits.filter(
-      (h) => kindOf(args.droppableContainers.find((c) => c.id === h.id)?.data) === 'card',
+  const columns = args.droppableContainers.filter((c) => kindOf(c.data) === 'column');
+  const [column] = pointerWithin({ ...args, droppableContainers: columns });
+  if (column) {
+    const cards = args.droppableContainers.filter(
+      (c) =>
+        kindOf(c.data) === 'card' &&
+        (c.data.current?.sortable as { containerId?: unknown } | undefined)?.containerId ===
+          column.id,
     );
-    return cardHits.length ? cardHits : hits;
+    const cardHits = pointerWithin({ ...args, droppableContainers: cards });
+    return cardHits.length ? cardHits : [column];
   }
   return closestCorners(args);
 };
@@ -210,8 +218,20 @@ export function BoardCanvas({
   const scrollRef = useRef<HTMLDivElement>(null);
   const positions = useRef<FlipPositions>(new Map());
   useLayoutEffect(() => {
-    if (!scrollRef.current || activeId !== null) return;
-    positions.current = flip(scrollRef.current, positions.current, { animate: true });
+    const el = scrollRef.current;
+    if (!el || activeId !== null) return;
+    if (positions.current.size === 0) {
+      // First render: nothing to animate yet. Measuring here forced the whole
+      // board's first layout inside React's commit, one long task (story 11).
+      // Two frames later the layout is done and the reads are cheap.
+      let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          positions.current = flip(el, positions.current, { animate: false });
+        });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    positions.current = flip(el, positions.current, { animate: true });
   });
   /** Where everything sits right now (the drag preview included): the FLIP starting point. */
   const measure = () => {

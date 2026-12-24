@@ -3,12 +3,14 @@
 DuckBord es una app de tableros Kanban (tipo Trello o Jira) para usuarios **técnicos y no técnicos**. La entrada debe ser muy fácil: un onboarding por perfil y plantilla. La app debe sentirse bien de usar. Más adelante se integrará con agentes de IA, GitHub, suites de Google y Microsoft, y herramientas DevOps.
 
 **Nombre**: el nombre oficial es **DuckBord** (repo `DevKAlpha/DuckBord`, web `https://devkalpha.github.io/DuckBord/`). Antes se llamaba Devbord. Los identificadores internos siguen como `devbord` a propósito y **no se renombran**:
+
 - los paquetes `@devbord/*`;
 - las claves `devbord:*` de localStorage y la base IndexedDB, porque cambiarlas pierde los tableros y preferencias guardados;
 - el formato de archivo `devbord.board`, para que se sigan importando las exportaciones viejas;
 - la sala del estanque y el canal OAuth `devbord-oauth`.
 
 ## Reglas de arquitectura (del usuario, no negociables)
+
 1. Stack: **React + Node.js + Tailwind CSS + TypeScript**.
 2. Acceso actual: **GitHub Pages** (solo estático). El backend Node no corre en Pages.
 3. Patrón **MVC** en web y en API.
@@ -20,6 +22,7 @@ DuckBord es una app de tableros Kanban (tipo Trello o Jira) para usuarios **téc
 9. Compatibilidad futura con las APIs de **GitHub, Google y Microsoft** (y sus suites).
 
 ## Estructura
+
 ```
 apps/web        React SPA (Vite). Se publica en GitHub Pages.
 apps/api        Node + Express. Corre en Docker/Dokploy, no en Pages.
@@ -29,6 +32,7 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
 ```
 
 ### MVC en `apps/web/src`
+
 - `models/`: entidades y **repositorios**. `BoardRepository` es la interfaz. Hoy se usa `IndexedDbBoardRepository`. `HttpBoardRepository` reemplazará al anterior cuando la API esté desplegada (se cambia en `models/repositories/index.ts`).
 - `controllers/`: stores Zustand y hooks. Toda la lógica de negocio va aquí.
 - `views/`: componentes React **presentacionales**. Nunca importan repositorios ni Dexie.
@@ -61,12 +65,15 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   - campos "Story points" y "Priority" (con `snapPoints`/`priorityOf` de shared).
 
   La fecha de inicio y el recordatorio (`dueReminder`, al valor de `REMINDER_DAYS` más cercano) también se importan. Lo archivado, los miembros y los comentarios no. El tablero toma el perfil preferido, o técnico si trae puntos o prioridad.
+
 - **Guardar como plantilla** (historia 45): "Exportar → Guardar como plantilla…" (`views/board/SaveTemplateModal`, con "Deshacer" al guardar). `templates/fromBoard.ts` (puro, con tests) convierte el tablero en un `BoardTemplate`: columnas (WIP, descripción y color), etiquetas, campos, `cardTemplate` y hasta 100 tarjetas modelo, con las fechas relativas (`dueInDays`, `startInDays`) y las subtareas sin marcar. No guarda comentarios, actividad, personas, espejos ni automatizaciones. Se guardan en este dispositivo (`models/userTemplates`, `devbord:templates`, máx. 10) y salen en "Mis plantillas" de `NewBoardModal` (`controllers/templatesController`), con su perfil bloqueado y botón para eliminarlas.
 
 ### MVC en `apps/api/src`
+
 `routes → controllers → services → models`. La validación usa los schemas de `@devbord/shared`.
 
 ### GitHub Projects (estilo Zenhub)
+
 - Un tablero con `Board.github` es **espejo de un Project v2**, y GitHub es la fuente de verdad. Los ids se reutilizan: `Column.id` = opción de Status (`none` = sin estado), `Card.id` = item del Project, `Label.id` = etiqueta del repo.
 - API (`apps/api/src/github`):
   - Inicia sesión con la GitHub App (OAuth de usuario). La web solo guarda un id de sesión opaco; los tokens se guardan cifrados en SQLite (`node:sqlite`, `DATA_DIR`).
@@ -81,20 +88,21 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
 - Guía de configuración (GitHub App, variables, despliegue): `docs/github.md`.
 
 ## Git
+
 - Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, `ci:`).
 - **Ramas por apartado** (permanentes, una por área de la app). Todo cambio se hace en la rama de su área y **se hace push a esa rama directamente**, sin preguntar:
-  | Rama | Apartado |
-  |---|---|
-  | `area/shared` | `packages/shared`: modelo de dominio, schemas, operaciones puras |
-  | `area/design` | `apps/web/src/design` + `views/cursor`: tokens, componentes base, animaciones, cursor pixel |
-  | `area/board` | `views/board`, `controllers/boardController`: tablero, columnas, tarjetas, DnD, estados |
-  | `area/boards` | `views/pages`, `views/components`, `templates`, `models/boardFile`: inicio, onboarding, plantillas, importar/exportar |
-  | `area/collab` | `models/collab`, `views/team`, `controllers/collab*`, `controllers/identity*`: tableros de equipo en tiempo real |
-  | `area/sketch` | `views/sketch`, `models/sketch`, `controllers/sketchController`: pizarra y notas adhesivas |
-  | `area/integrations` | `integrations/`, `controllers/connections*`, `views/connections`: Google, Microsoft, Slack |
-  | `area/api` | `apps/api` (incluye el módulo GitHub `apps/api/src/github`) |
-  | `area/desktop` | `apps/desktop`, `models/desktop.ts`, `models/repositories/DesktopBoardRepository.ts`: app de escritorio e instaladores |
-  | `area/infra` | Docker, CI/CD, configuración, documentación |
+  | Rama                | Apartado                                                                                                               |
+  | ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+  | `area/shared`       | `packages/shared`: modelo de dominio, schemas, operaciones puras                                                       |
+  | `area/design`       | `apps/web/src/design` + `views/cursor`: tokens, componentes base, animaciones, cursor pixel                            |
+  | `area/board`        | `views/board`, `controllers/boardController`: tablero, columnas, tarjetas, DnD, estados                                |
+  | `area/boards`       | `views/pages`, `views/components`, `templates`, `models/boardFile`: inicio, onboarding, plantillas, importar/exportar  |
+  | `area/collab`       | `models/collab`, `views/team`, `controllers/collab*`, `controllers/identity*`: tableros de equipo en tiempo real       |
+  | `area/sketch`       | `views/sketch`, `models/sketch`, `controllers/sketchController`: pizarra y notas adhesivas                             |
+  | `area/integrations` | `integrations/`, `controllers/connections*`, `views/connections`: Google, Microsoft, Slack                             |
+  | `area/api`          | `apps/api` (incluye el módulo GitHub `apps/api/src/github`)                                                            |
+  | `area/desktop`      | `apps/desktop`, `models/desktop.ts`, `models/repositories/DesktopBoardRepository.ts`: app de escritorio e instaladores |
+  | `area/infra`        | Docker, CI/CD, configuración, documentación                                                                            |
 - Un cambio que toca varias áreas va en la rama del área principal y se menciona en el commit.
 - Flujo: `area/*` (push directo) → merge `--no-ff` a **`develop`** (integración; el CI corre en cada push) → **`main` = producción**.
 - Antes de empezar en un área: `git switch area/<x> && git merge develop`, para partir de lo último integrado.
@@ -103,11 +111,17 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
 - **Sin atribución de IA**: nunca añadir `Co-Authored-By` ni "Generated with Claude Code" en commits o PRs. El único autor es la cuenta del usuario (DevKAlpha).
 
 ## Código
+
 - TypeScript `strict`. Nada de `any` salvo con un comentario que lo justifique.
 - JSDoc en los exports públicos. Los comentarios explican el **por qué**, no el qué.
 - Accesibilidad: todo lo arrastrable también se opera con teclado (dnd-kit KeyboardSensor). Usar labels y foco visible.
 - Mobile-first. Pantallas de portátil: el inicio y el Calendario hacen un solo scroll bajo la barra superior; el Kanban deja la cabecera fija y cada columna con su scroll; la Tabla y el Timeline, la cabecera fija y su propio scroll; el Dashboard, un solo scroll como el Calendario. Por debajo de 1800 px de ancho, la barra del tablero solo muestra iconos (`ToolButton` en `BoardPage`, `compact` en `ExportMenu`; el nombre queda como `aria-label` y pista del cursor). La variante `short:` de Tailwind (`tokens.css`, ≤820 px de alto) ajusta los rellenos. En el móvil, el logo de la barra superior es solo el pato (`Logo compact`).
 - Animaciones: usar los helpers de `design/motion.ts` (`animateIn/Out/Land/Flash/Shake`, `flip`). Solo `transform`/`opacity`/`clip-path` y `steps()`. **Todo efecto queda dentro de la caja de su elemento** (las listas hacen scroll y recortan): nada de escalar hacia fuera, brillos ni sombras difusas; para chispas o destellos usar `pixelBurst`/`animateFlash`, que dibujan en una capa recortada a la tarjeta. Sombras pixel duras (`shadow-pixel`, `shadow-lift`). Respetar `html[data-motion="lite"]` (solo hardware modesto; el ajuste "reducir movimiento" del SO no las apaga, decisión de producto): nada de bucles decorativos ni filtros en lite. Lite se activa solo para la sesión si se miden menos de ~40 fps (`watchMotion` en `controllers/motionController`). Los bucles decorativos se pausan con la Web Animations API cuando no se ven: detrás de un modal y al arrastrar (`holdLoops`), y en columnas fuera de pantalla (`pauseLoopsOffscreen`). Medir antes de optimizar: coste de main thread con Edge headless y CDP (`Performance.getMetrics`).
+- **Rendimiento** (historia 11): `node scripts/perf/measure.mjs` (tras `npm run build -w @devbord/web`) sirve la compilación y la abre en Edge o Chrome headless con la CPU 4× más lenta. Mide el JS hasta que se ve el inicio, el chunk principal, abrir un tablero de 200 tarjetas (tiempo, tarea más larga y nodos del DOM), arrastrar una tarjeta (fps) y el inicio en reposo y con la pestaña oculta. `--cpu 1` mide sin ralentizar, `--profile` guarda perfiles de CPU y `--trace` el tiempo de estilo, layout y pintado. Con otras cargas en la máquina los tiempos varían mucho: comparar alternando antes y después, y fiarse de los nodos y los kB, que no dependen de la carga.
+  - Los sprites pixel se dibujan con un `<path>` por color (`design/pixelPath.ts`), nunca un `<rect>` por píxel: las telarañas llevaban el tablero de prueba a 25 600 nodos (hoy 5 300).
+  - La pantalla del tablero (`BoardPage`, con las vistas y dnd-kit) y la bandeja se cargan bajo demanda; `App` descarga `BoardPage` 2 s después de mostrar el inicio, así abrir un tablero no espera a la red.
+  - Las colisiones del arrastre buscan primero la columna bajo el puntero y luego solo sus tarjetas (`SortableContext id={column.id}`). FLIP no mide en el primer render del tablero: espera dos fotogramas.
+  - Probado y descartado: `content-visibility: auto` en las tarjetas abre antes, pero alarga el inicio del arrastre (de ~100 a ~600 ms).
 - **Recorrido** (botón en el tablero): cada tarjeta guarda las columnas por las que pasa (`Card.trail`, últimas 50; `cardTrail` en shared rellena las antiguas). `views/board/journey.ts` calcula los movimientos (puro, con tests) y `JourneyModal` dibuja el diagrama pixel (adelante arriba, atrás abajo) y el recorrido de cada tarjeta.
 - **Favicon por tema**: `themeController` pone el pato con sombrero del tema (`duckFaviconUri` en `design/duck.ts`) y vuelve a `favicon.svg` en el tema por defecto.
 - Estados de tarjeta (telaraña, caliente, congelada): lógica pura en `views/board/cardMood.ts`, sprites en `MoodDecor.tsx`.
@@ -126,6 +140,7 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   `views/board/CardActivity` muestra la línea de tiempo (`activity.ts`, pura; las tarjetas antiguas cuentan sus movimientos desde `Card.trail`). `TrashModal` restaura o vacía.
 
   En equipo, los comentarios van como `Y.Array` dentro de la tarjeta (`yBoard.ts`), para que dos comentarios simultáneos no se pisen; la papelera es un valor más del tablero. La exportación JSON sale sin papelera.
+
 - **Vista Calendario** (historia 34): el selector de vista de la cabecera (Tablero, Calendario, Tabla, Timeline, Dashboard; estado de la página, no se guarda; en portátiles solo la vista abierta lleva su nombre) cambia `BoardCanvas` por `views/board/CalendarView`. Hay vista de mes (6 semanas, 3 tarjetas por día y "+n más", que abre esa semana) y de semana. Los días son `YYYY-MM-DD` locales (`calendarGrid.ts`, puro, con tests); la semana empieza el lunes en español y el domingo en inglés y coreano.
   - Mover: arrastrar una tarjeta a otro día (dnd-kit) o Alt+flechas (un día o una semana), que cambia `dueDate`.
   - Crear: "+" crea en la primera columna con esa fecha (`addCard(..., { dueDate })`). No se ofrece en tableros vinculados a GitHub, que solo mueven si el Project tiene campo de fecha.
@@ -190,6 +205,7 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   - Los recordatorios (#38) avisan una vez por familia. La exportación JSON sale con `mirror: null`, y una copia entre tableros (`copyCardsInto`) no es espejo.
 
 ## Comandos
+
 ```
 npm install
 npm run dev        # web en http://localhost:5173
@@ -202,6 +218,7 @@ npm run dist -w @devbord/desktop    # instalador del sistema actual (apps/deskto
 ```
 
 ## Skills / MCP en uso
+
 - `ponytail`: cambio mínimo, sin sobre-ingeniería.
 - `graphify`: grafo de conocimiento del código (`graphify-out/`, ignorado en git).
 - `caveman`: estilo de respuesta en chat. No afecta al código ni a los commits.
