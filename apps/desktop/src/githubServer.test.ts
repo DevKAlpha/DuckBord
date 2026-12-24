@@ -10,7 +10,8 @@ afterEach(async () => {
 async function setup() {
   const server = await startGithubServer({
     clientId: 'desktop-client',
-    appSlug: 'duckbord-test',
+    // An OAuth App, like the one in package.json: no slug.
+    appSlug: '',
     database: ':memory:',
     sessionSecret: 'test-secret',
     fake: true,
@@ -44,10 +45,12 @@ describe('desktop GitHub server', () => {
     });
     const list = (await (await page('/projects', { headers: auth })).json()) as {
       projects: { id: string }[];
-      installUrl: string;
+      accessUrl: string;
     };
     expect(list.projects[0]?.id).toBe('PVT_fake1');
-    expect(list.installUrl).toBe('https://github.com/apps/duckbord-test/installations/new');
+    expect(list.accessUrl).toBe(
+      'https://github.com/settings/connections/applications/desktop-client',
+    );
   });
 
   it('writes to the Project as the signed-in user', async () => {

@@ -96,6 +96,15 @@ export interface GithubProjectSummary {
   owner: string;
 }
 
+/** The Projects the user can bring, and where they decide what DuckBord reaches. */
+export interface GithubProjectList {
+  projects: GithubProjectSummary[];
+  /** The GitHub App's install page, or the OAuth App's page in the user's settings. */
+  accessUrl: string;
+  /** OAuth App (personal Projects): access is granted per organization, not installed. */
+  oauthApp: boolean;
+}
+
 export const githubApi = {
   /** Signs in through the GitHub App (popup) and keeps the session id. */
   async signIn() {
@@ -146,8 +155,7 @@ export const githubApi = {
     setSession(null);
   },
   me: () => call<{ login: string; avatarUrl: string }>('GET', '/me'),
-  projects: () =>
-    call<{ projects: GithubProjectSummary[]; installUrl: string }>('GET', '/projects'),
+  projects: () => call<GithubProjectList>('GET', '/projects'),
   board: (projectId: string) =>
     call<Board>('GET', `/projects/${encodeURIComponent(projectId)}/board`),
   op: (projectId: string, op: GithubOp) =>

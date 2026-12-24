@@ -821,6 +821,7 @@ export const es = {
   'github.bringMany': 'Traer {n} Projects',
   'github.bringOne': 'Traer Project',
   'github.install': '¿Falta un Project? Instala la App en otra organización o repositorio',
+  'github.access': '¿Falta un Project? Revisa en GitHub a qué organizaciones llega DuckBord',
   'github.connectAccount': 'Conecta tu cuenta de GitHub.',
   'github.noConnection': 'No hay conexión con el servidor de DuckBord.',
   'github.noSession': 'GitHub no devolvió la sesión.',
