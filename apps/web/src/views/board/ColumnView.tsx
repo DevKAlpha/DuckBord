@@ -166,7 +166,9 @@ export const ColumnView = memo(function ColumnView({
     id: column.id,
     data: { type: 'column' },
     // A folded column still takes cards (they go to its end); unfold it to move it.
-    disabled: locked || readOnly ? true : { draggable: folded, droppable: false },
+    // A linked column (its Status, owned by GitHub) never moves but takes cards
+    // too: the drag finds the column under the pointer first, then its cards.
+    disabled: readOnly ? true : { draggable: locked || folded, droppable: false },
     transition: SHIFT,
   });
   const shown = visibleCards ?? column.cards;
