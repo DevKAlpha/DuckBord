@@ -904,7 +904,7 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
     name: 'board_restore',
     title: 'Restore a board',
     description:
-      'Brings a board back from a backup. If the board still exists, the backup comes as a copy; nothing is replaced.',
+      'Brings a board back from a backup. If the board still exists, the backup comes as a copy; nothing is replaced. To take a board from the app to the browser, or back: board_backup in one place, board_restore in the other.',
     input: z.strictObject({
       backup: z.string().max(200).describe('File name shown by backups_list.'),
     }),
