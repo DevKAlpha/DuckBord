@@ -84,6 +84,7 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   - Inicio de sesión con código (Device Flow, `POST /api/github/device` y `/device/:flow`): sin Client secret. GitHub se consulta como mucho una vez por su intervalo.
 - **Escritorio sin servidor** (historia 19):
   - `apps/desktop/src/githubServer.ts` corre solo el módulo de GitHub (`localApp.ts`) en 127.0.0.1. `main.ts` le reenvía `duckbord://app/api/github/…` (mismo origen, sin CORS). El puerto exige una clave aleatoria y el Host exacto.
+  - Usa una **OAuth App** (`Ov23lizo0fxxX37iVIvA`, slug vacío), no una GitHub App: solo la OAuth App llega a los Projects de una cuenta personal. Permisos `repo read:org project`; el enlace "¿Falta un Project?" lleva a su página en los ajustes del usuario (`accessUrl`, `oauthApp`).
   - Client ID en `apps/desktop/package.json` (`githubApp`), o `DUCKBORD_GITHUB_CLIENT_ID`; `DUCKBORD_GITHUB_FAKE=1` usa el GitHub falso. Sin Client ID, GitHub sale sin configurar.
   - Tokens en `github.db`, cifrados con una clave que guarda `safeStorage` (`github.key`). Sondeo cada 30 s, sin webhooks.
   - La web lo detecta con `window.duckbord.github` (`GITHUB_API` = su origen) y entra con código (`views/connections/GithubCodeSignIn`) en vez de popup.

@@ -113,13 +113,16 @@ Luego, en DuckBord:
 La app de escritorio trae el módulo de GitHub de la API dentro (`apps/desktop/src/githubServer.ts`). La página lo usa igual que la API de un servidor, en su propio origen (`duckbord://app/api/github`).
 
 - **Inicio de sesión con código** (Device Flow de GitHub): DuckBord muestra un código, lo escribes en `github.com/login/device` con tu cuenta y listo. Solo necesita el Client ID de la App, que es público. El Client secret nunca va dentro del instalador.
+- **OAuth App, no GitHub App**: una GitHub App solo llega a Projects de organizaciones. El escritorio usa una OAuth App (permisos `repo`, `read:org` y `project`), que también llega a los Projects de tu cuenta personal. El acceso se revisa o se revoca en _Settings › Applications › Authorized OAuth Apps_; ahí también se autoriza cada organización.
 - **Tokens**: cifrados en `github.db`, en la carpeta de datos del usuario, con una clave que guarda el sistema (Llavero en macOS, DPAPI en Windows, el llavero de Linux). Sin llavero, la clave dura hasta cerrar DuckBord y GitHub pide entrar otra vez.
 - **Tiempo real**: los webhooks no llegan a un ordenador, así que revisa los Projects abiertos cada 30 s.
 
 Para activarlo:
 
-1. En la GitHub App, marca **Enable Device Flow** (_Identifying and authorizing users_). Para el escritorio no hacen falta Callback URL ni webhook.
-2. Copia el **Client ID** en `apps/desktop/package.json`, en `githubApp.clientId`, y el nombre público en `githubApp.slug`. Los siguientes instaladores ya lo traen.
+1. Crea una OAuth App: **Settings › Developer settings › OAuth Apps › New OAuth App**. Callback URL: `https://devkalpha.github.io/DuckBord/oauth.html` (GitHub la exige, pero el código no la usa). Marca **Enable Device Flow**. No hace falta Client secret.
+2. Copia el **Client ID** en `apps/desktop/package.json`, en `githubApp.clientId`, con `githubApp.slug` vacío. Los siguientes instaladores ya lo traen.
+
+La OAuth App de DuckBord ya está creada (`Ov23lizo0fxxX37iVIvA`). Con una GitHub App (solo Projects de organización), activa su Device Flow y pon su nombre público en `githubApp.slug`.
 
 Para probar: `DUCKBORD_GITHUB_CLIENT_ID=<id>` usa otra App sin tocar el archivo, y `DUCKBORD_GITHUB_FAKE=1` usa el GitHub falso en memoria.
 

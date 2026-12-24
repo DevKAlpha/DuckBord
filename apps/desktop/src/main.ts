@@ -67,9 +67,11 @@ const log = createLog(path.join(dataDir, 'logs'));
 const webRoot = path.join(__dirname, '..', 'web');
 
 /**
- * GitHub App the desktop app signs in with (Device Flow). Its client ID is
- * public; DUCKBORD_GITHUB_CLIENT_ID overrides it, and DUCKBORD_GITHUB_FAKE=1
- * uses an in-memory GitHub. Without a client ID, GitHub shows as not set up.
+ * GitHub app the desktop app signs in with (Device Flow). An OAuth App (no
+ * slug): a GitHub App would only reach Projects of organizations. Its client
+ * ID is public; DUCKBORD_GITHUB_CLIENT_ID overrides it, and
+ * DUCKBORD_GITHUB_FAKE=1 uses an in-memory GitHub. Without a client ID,
+ * GitHub shows as not set up.
  */
 const GITHUB_APP = {
   clientId: process.env.DUCKBORD_GITHUB_CLIENT_ID || pkg.githubApp.clientId,

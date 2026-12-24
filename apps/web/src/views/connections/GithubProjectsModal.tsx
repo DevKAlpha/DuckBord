@@ -10,7 +10,7 @@ import { useGithub } from '../../controllers/githubController';
 import { GithubCodeSignIn } from './GithubCodeSignIn';
 import { MAX_ACTIVE_BOARDS } from '@devbord/shared';
 import { activeBoards, useBoardController } from '../../controllers/boardController';
-import type { GithubProjectSummary } from '../../integrations/github/client';
+import type { GithubProjectList } from '../../integrations/github/client';
 import { useT } from '../../i18n';
 
 export function GithubProjectsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -26,9 +26,7 @@ function ProjectPicker({ onClose }: { onClose: () => void }) {
   const { configured, user, busy, error } = useGithub();
   const navigate = useNavigate();
   const t = useT();
-  const [list, setList] = useState<{ projects: GithubProjectSummary[]; installUrl: string } | null>(
-    null,
-  );
+  const [list, setList] = useState<GithubProjectList | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   /** Progress while bringing the Projects: done of total. */
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -203,12 +201,12 @@ function ProjectPicker({ onClose }: { onClose: () => void }) {
       )}
       {list && (
         <a
-          href={list.installUrl}
+          href={list.accessUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="text-xs text-muted underline"
         >
-          {t('github.install')}
+          {t(list.oauthApp ? 'github.access' : 'github.install')}
         </a>
       )}
     </div>

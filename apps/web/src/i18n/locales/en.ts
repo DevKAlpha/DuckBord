@@ -816,6 +816,7 @@ export const en: Messages = {
   'github.bringMany': 'Bring {n} Projects',
   'github.bringOne': 'Bring Project',
   'github.install': 'Missing a Project? Install the App in another organization or repository',
+  'github.access': 'Missing a Project? Check on GitHub which organizations DuckBord can reach',
   'github.connectAccount': 'Connect your GitHub account.',
   'github.noConnection': 'No connection to the DuckBord server.',
   'github.noSession': 'GitHub did not return the session.',

@@ -136,6 +136,8 @@ export class FakeGithub {
     ];
   }
 
+  /** Bodies sent to start a Device Flow, oldest first. */
+  readonly deviceRequests: Record<string, unknown>[] = [];
   /** Bodies sent to the OAuth token endpoint, oldest first. */
   readonly tokenRequests: Record<string, unknown>[] = [];
   /** Device Flow: how many checks answer "still waiting" before the user approves. */
@@ -148,6 +150,7 @@ export class FakeGithub {
     const url = String(input);
     const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
     if (url.endsWith('/login/device/code')) {
+      this.deviceRequests.push(body);
       return json({
         device_code: 'fake-device',
         user_code: 'FAKE-1234',

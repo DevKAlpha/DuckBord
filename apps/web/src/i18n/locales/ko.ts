@@ -810,6 +810,7 @@ export const ko: Messages = {
   'github.bringMany': 'Project {n}개 가져오기',
   'github.bringOne': 'Project 가져오기',
   'github.install': 'Project가 없나요? 다른 조직이나 저장소에 App을 설치하세요',
+  'github.access': 'Project가 없나요? GitHub에서 DuckBord가 접근할 수 있는 조직을 확인하세요',
   'github.connectAccount': 'GitHub 계정을 연결하세요.',
   'github.noConnection': 'DuckBord 서버에 연결할 수 없어요.',
   'github.noSession': 'GitHub가 세션을 돌려주지 않았어요.',

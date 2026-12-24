@@ -19,7 +19,7 @@ import {
   SIGN_IN_WITH_CODE,
   watchProject,
   type DeviceSignIn,
-  type GithubProjectSummary,
+  type GithubProjectList,
 } from '../integrations/github/client';
 import { setGithubSink, useBoardController } from './boardController';
 import { t } from '../i18n';
@@ -43,7 +43,7 @@ interface GithubState {
   /** Gives up a sign-in by code. */
   cancelSignIn: () => void;
   signOut: () => Promise<void>;
-  listProjects: () => Promise<{ projects: GithubProjectSummary[]; installUrl: string }>;
+  listProjects: () => Promise<GithubProjectList>;
   /** Opens a Project as a board (creates it the first time). Returns the board id. */
   openProject: (projectId: string) => Promise<string>;
   /** Keeps a linked board in sync while it is on screen. Returns the stop function. */
