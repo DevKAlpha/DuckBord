@@ -15,10 +15,12 @@
  * Units are pixel-art cells and fixed steps (60 per second). No DOM here.
  */
 
+import type { DuckHat } from '../../design/duck';
+
 export type DuckKind = 'user' | 'agent';
 
-/** Costume of a duck: the hat of its owner's board theme (see design/duck.ts). */
-export type DuckHatName = 'witch' | 'santa' | null;
+/** Costume of a duck: the one of its owner's board theme (see design/duck.ts). */
+export type DuckHatName = DuckHat | null;
 
 export interface BathDuck {
   id: string;
