@@ -8,7 +8,7 @@ Claude Code, Codex, Gemini CLI y otros agentes con MCP pueden leer y gestionar t
 - **Lo que cambia un agente** queda en la actividad de la tarjeta con su nombre.
 - **Eliminar o archivar un tablero**: el agente solo puede pedirlo. Se guarda antes una copia completa y decides tú.
 - **Lo que verán otras personas** (GitHub, Slack, invitados de un calendario): DuckBord te lo enseña antes de enviarlo.
-- **Abrir en Terminal_Duck**: un botón en cada tarjeta. Abre el proyecto enlazado al tablero con tu agente listo. En el escritorio sale si Terminal_Duck está instalado; en la web, si enlazaste ese navegador con los agentes.
+- **Abrir en Terminal_Duck**: un botón en cada tarjeta. Abre el proyecto enlazado al tablero, o el que tiene su mismo repositorio de GitHub, con tu agente listo. En el escritorio sale si Terminal_Duck está instalado; en la web, si enlazaste ese navegador con los agentes.
 
 ## Escritorio y web
 

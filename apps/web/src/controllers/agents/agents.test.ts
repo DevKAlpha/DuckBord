@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { createBoard, newId, type Board } from '@devbord/shared';
+import {
+  CardGithubSchema,
+  createBoard,
+  GithubLinkSchema,
+  newId,
+  type Board,
+} from '@devbord/shared';
 import { confirm, isAsking } from '../../design';
 import { settle, useConfirmStore } from '../../design/confirm';
 import { docStore } from '../../models/collab/docStore';
@@ -536,6 +542,41 @@ describe('the panel of Terminal_Duck', () => {
     expect(JSON.stringify(data)).not.toContain('S'.repeat(32));
     expect(await step('view')).toMatchObject({ data: { board: null } });
     expect(await call('view')).toMatchObject({ ok: false });
+  });
+
+  it('knows the repositories of a board linked to GitHub', async () => {
+    const b = await make();
+    expect(await step('view')).toMatchObject({ data: { boards: [{ github: null }] } });
+    await call('cards_edit', {
+      board: 'Web',
+      changes: ['A', 'B'].map((title) => ({ do: 'create', title, to: 'To do' })),
+    });
+    const now = board(b.id)!;
+    const issue = (repo: string) =>
+      CardGithubSchema.parse({
+        issueId: 'i',
+        repo,
+        number: 1,
+        url: 'https://github.com/x',
+        state: 'open',
+      });
+    useBoardController.getState().receiveBoard({
+      ...now,
+      github: GithubLinkSchema.parse({
+        projectId: 'P',
+        number: 1,
+        owner: 'me',
+        url: 'https://github.com/x',
+        defaultRepo: 'me/web',
+      }),
+      columns: now.columns.map((c) => ({
+        ...c,
+        cards: c.cards.map((card) => ({ ...card, github: issue('me/api') })),
+      })),
+    });
+    expect(await step('view')).toMatchObject({
+      data: { boards: [{ github: { repo: 'me/web', repos: ['me/api'] } }] },
+    });
   });
 });
 

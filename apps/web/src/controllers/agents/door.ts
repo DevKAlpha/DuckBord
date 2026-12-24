@@ -8,7 +8,7 @@
  * board must not cross. Questions to the person wait outside of the line, so
  * they do not stop the rest.
  */
-import { localDay, type AgentAnswer, type AgentCall } from '@devbord/shared';
+import { localDay, type AgentAnswer, type AgentCall, type Board } from '@devbord/shared';
 import { z } from 'zod';
 import { desktop } from '../../models/desktop';
 import { boardRepository } from '../../models/repositories';
@@ -36,13 +36,27 @@ const Ref = z.strictObject({ board: z.string().max(200).optional() });
 /** Most cards of each column in `view`. */
 const VIEW_CARDS = 60;
 
+/** Most repositories of a board in `view`. */
+const VIEW_REPOS = 20;
+
+/**
+ * The repositories ("owner/name") of a board linked to a GitHub Project, so
+ * Terminal_Duck finds the board of a folder by its repository: the one where new
+ * cards become issues, and the ones of its cards.
+ */
+function githubOf(board: Board) {
+  if (!board.github) return null;
+  const cards = board.columns.flatMap((c) => c.cards.flatMap((card) => card.github?.repo ?? []));
+  return { repo: board.github.defaultRepo, repos: [...new Set(cards)].slice(0, VIEW_REPOS) };
+}
+
 /** A board as Terminal_Duck draws it in its side panel; the list without one. */
 function view(ref: string | undefined) {
   const { boards } = useBoardController.getState();
   const board = ref === undefined ? null : boardOf(ref);
   const today = localDay();
   return {
-    boards: activeBoards(boards).map(({ id, name }) => ({ id, name })),
+    boards: activeBoards(boards).map((b) => ({ id: b.id, name: b.name, github: githubOf(b) })),
     board: board && {
       id: board.id,
       name: board.name,
