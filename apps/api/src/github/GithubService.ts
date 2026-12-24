@@ -7,7 +7,7 @@ import type { Board } from '@devbord/shared';
 import type { GithubConfig } from '../config';
 import { HttpError } from '../middleware/errors';
 import { randomId } from './crypto';
-import type { GithubClient, TokenSet } from './GithubClient';
+import type { GithubClient, GraphqlError, TokenSet } from './GithubClient';
 import { LiveHub } from './LiveHub';
 import { mapProject, type ProjectMeta, type RawItem, type RawProject } from './ProjectMapper';
 import { applyOp } from './ProjectOps';
@@ -23,6 +23,13 @@ const LOGIN_TTL = 10 * 60_000;
 const REFRESH_MARGIN = 5 * 60_000;
 /** Item pages read per Project (100 each). */
 const MAX_PAGES = 10;
+/** Device Flow answers that end a sign-in for good (the others mean: keep waiting). */
+const DEVICE_FINAL = new Set([
+  'incorrect_device_code',
+  'incorrect_client_credentials',
+  'device_flow_disabled',
+  'unsupported_grant_type',
+]);
 
 export interface ProjectSummary {
   id: string;
@@ -154,20 +161,24 @@ export class GithubService {
       tokens = await this.gh.token({ deviceCode: device.deviceCode });
     } catch (e) {
       const code = e instanceof HttpError ? e.code : '';
-      if (code === 'authorization_pending' || code === 'slow_down') {
-        // slow_down: GitHub wants 5 s more between checks from now on.
-        if (code === 'slow_down') device.intervalMs += 5000;
-        device.next = Date.now() + device.intervalMs;
-        return { status: 'pending' };
-      }
-      this.devices.delete(flow);
       if (code === 'access_denied') {
+        this.devices.delete(flow);
         throw new HttpError(403, 'device_denied', 'The sign-in was cancelled on GitHub');
       }
       if (code === 'expired_token') {
+        this.devices.delete(flow);
         throw new HttpError(410, 'device_expired', 'The sign-in code expired');
       }
-      throw e;
+      if (DEVICE_FINAL.has(code)) {
+        this.devices.delete(flow);
+        throw e;
+      }
+      // Still waiting (authorization_pending, slow_down) or a passing failure
+      // (no network, a GitHub 5xx page): the code still stands on GitHub, so
+      // keep waiting until it expires. slow_down: 5 s more between checks.
+      if (code === 'slow_down') device.intervalMs += 5000;
+      device.next = Date.now() + device.intervalMs;
+      return { status: 'pending' };
     }
     this.devices.delete(flow);
     return { status: 'done', session: await this.createSession(tokens) };
@@ -202,15 +213,20 @@ export class GithubService {
 
   async projects(sessionId: string) {
     const { token } = await this.token(sessionId);
+    // An organization that has not approved DuckBord (OAuth App access
+    // restrictions, SAML SSO) answers FORBIDDEN for its own Projects only: the
+    // rest still shows, and accessUrl is where the user asks it for access.
+    const orgBlocked = (e: GraphqlError) =>
+      e.type === 'FORBIDDEN' && e.path?.[0] === 'viewer' && e.path[1] === 'organizations';
     const data = await this.gh.graphql<{
       viewer: {
         projectsV2: { nodes: RawSummary[] };
-        organizations: { nodes: { projectsV2: { nodes: RawSummary[] } }[] };
+        organizations: { nodes: ({ projectsV2: { nodes: RawSummary[] } | null } | null)[] };
       };
-    }>(token, q.PROJECTS);
+    }>(token, q.PROJECTS, {}, orgBlocked);
     const all = [
       ...data.viewer.projectsV2.nodes,
-      ...data.viewer.organizations.nodes.flatMap((o) => o.projectsV2.nodes),
+      ...data.viewer.organizations.nodes.flatMap((o) => o?.projectsV2?.nodes ?? []),
     ];
     const projects: ProjectSummary[] = all
       .filter((p) => p && !p.closed)

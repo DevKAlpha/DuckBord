@@ -109,12 +109,16 @@ export class GithubController {
 export const githubWebhookRoute = (controller: GithubController) =>
   Router().post('/', express.raw({ type: '*/*', limit: '5mb' }), controller.webhook);
 
-export function githubRoutes(controller: GithubController): Router {
-  return Router()
-    .get('/login', controller.login)
-    .get('/callback', controller.callback)
-    .post('/device', controller.deviceStart)
-    .post('/device/:flow', controller.devicePoll)
+/**
+ * GitHub routes. `device`: sign-in by code (Device Flow), only for the desktop
+ * app's local server. The public server signs in by redirect, and nobody can
+ * start flows with its App and fill its memory with them.
+ */
+export function githubRoutes(controller: GithubController, { device = false } = {}): Router {
+  const router = Router().get('/login', controller.login).get('/callback', controller.callback);
+  if (device)
+    router.post('/device', controller.deviceStart).post('/device/:flow', controller.devicePoll);
+  return router
     .get('/me', controller.me)
     .post('/logout', controller.logout)
     .get('/projects', controller.projects)
