@@ -4,8 +4,11 @@
  *
  * Purely decorative (aria-hidden, pointer-events none); the meaning is also
  * given as text by the card's title/aria description. Sprites are generated
- * once at module load, so rendering is just a few cached <rect>s.
+ * once at module load as one path per color (design/pixelPath.ts): a stale
+ * card used to carry ~300 <rect>s, and the whole board's style and layout
+ * paid for them.
  */
+import { gridPaths, pixelsPath, type SpritePath } from '../../design/pixelPath';
 import type { CardMood } from './cardMood';
 import './moods.css';
 
@@ -39,10 +42,14 @@ function cobwebPixels(size: number): Px[] {
   return [...set].map((k) => k.split(',').map(Number) as unknown as Px);
 }
 
-const WEB_SMALL = cobwebPixels(14);
-const WEB_LARGE = cobwebPixels(22);
+const WEB_SMALL = pixelsPath(cobwebPixels(14));
+const WEB_LARGE = pixelsPath(cobwebPixels(22));
 
-function Cobweb({ pixels, size, className }: { pixels: Px[]; size: number; className: string }) {
+/** Draws a sprite's colored paths. */
+const Paths = ({ paths }: { paths: SpritePath[] }) =>
+  paths.map((p) => <path key={p.fill} d={p.d} fill={p.fill} />);
+
+function Cobweb({ path, size, className }: { path: string; size: number; className: string }) {
   return (
     <svg
       className={className}
@@ -51,28 +58,20 @@ function Cobweb({ pixels, size, className }: { pixels: Px[]; size: number; class
       viewBox={`0 0 ${size} ${size}`}
       shapeRendering="crispEdges"
     >
-      {pixels.map(([x, y]) => (
-        <rect key={`${x},${y}`} x={x} y={y} width={1} height={1} fill="var(--mood-web)" />
-      ))}
+      <path d={path} fill="var(--mood-web)" />
     </svg>
   );
 }
 
 /** 5×4 spider hanging from a thread (only on very stale cards). */
-const SPIDER = ['.o.o.', 'ooooo', '.ooo.', 'o.o.o'];
+const SPIDER = gridPaths(['.o.o.', 'ooooo', '.ooo.', 'o.o.o'], { o: 'var(--ink)' });
 
 function Spider() {
   return (
     <span className="mood-spider">
       <span className="mood-spider-thread" />
       <svg width={10} height={8} viewBox="0 0 5 4" shapeRendering="crispEdges">
-        {SPIDER.flatMap((row, y) =>
-          [...row].map((ch, x) =>
-            ch === 'o' ? (
-              <rect key={`${x}${y}`} x={x} y={y} width={1} height={1} fill="var(--ink)" />
-            ) : null,
-          ),
-        )}
+        <Paths paths={SPIDER} />
       </svg>
     </span>
   );
@@ -106,16 +105,13 @@ const FLAME_COLOR: Record<string, string> = {
   Y: '#fff3b0',
 };
 
-function FlameFrame({ grid, className }: { grid: string[]; className: string }) {
+const FLAME_PATHS_A = gridPaths(FLAME_A, FLAME_COLOR);
+const FLAME_PATHS_B = gridPaths(FLAME_B, FLAME_COLOR);
+
+function FlameFrame({ paths, className }: { paths: SpritePath[]; className: string }) {
   return (
     <g className={className}>
-      {grid.flatMap((row, y) =>
-        [...row].map((ch, x) =>
-          FLAME_COLOR[ch] ? (
-            <rect key={`${x}${y}`} x={x} y={y} width={1} height={1} fill={FLAME_COLOR[ch]} />
-          ) : null,
-        ),
-      )}
+      <Paths paths={paths} />
     </g>
   );
 }
@@ -130,14 +126,16 @@ function Flame({ delay }: { delay: number }) {
       viewBox="0 0 7 8"
       shapeRendering="crispEdges"
     >
-      <FlameFrame grid={FLAME_A} className="mood-flame-a" />
-      <FlameFrame grid={FLAME_B} className="mood-flame-b" />
+      <FlameFrame paths={FLAME_PATHS_A} className="mood-flame-a" />
+      <FlameFrame paths={FLAME_PATHS_B} className="mood-flame-b" />
     </svg>
   );
 }
 
 /** Frost crystal (pixel snowflake) used in corners and as twinkles. */
-const FLAKE = ['..w..', 'w.w.w', '.www.', 'w.w.w', '..w..'];
+const FLAKE = gridPaths(['..w..', 'w.w.w', '.www.', 'w.w.w', '..w..'], {
+  w: 'var(--mood-ice-ink)',
+});
 
 function Flake({ className, style }: { className: string; style?: React.CSSProperties }) {
   return (
@@ -149,19 +147,17 @@ function Flake({ className, style }: { className: string; style?: React.CSSPrope
       viewBox="0 0 5 5"
       shapeRendering="crispEdges"
     >
-      {FLAKE.flatMap((row, y) =>
-        [...row].map((ch, x) =>
-          ch === 'w' ? (
-            <rect key={`${x}${y}`} x={x} y={y} width={1} height={1} fill="var(--mood-ice-ink)" />
-          ) : null,
-        ),
-      )}
+      <Paths paths={FLAKE} />
     </svg>
   );
 }
 
 /** Icicle (3 px wide) hanging from the top edge of a frozen card. */
 const ICICLE = ['iii', 'iii', '.i.', '.i.', '.i.'];
+/** The icicle cut to each length (1–5 px), as paths. */
+const ICICLES = [1, 2, 3, 4, 5].map((len) =>
+  gridPaths(ICICLE.slice(0, len), { i: 'var(--mood-ice-ink)' }),
+);
 
 function Icicles() {
   // Fixed positions/lengths: deterministic, so the card never "re-rolls" its look.
@@ -184,20 +180,7 @@ function Icicles() {
           viewBox={`0 0 3 ${len}`}
           shapeRendering="crispEdges"
         >
-          {ICICLE.slice(0, len).flatMap((row, y) =>
-            [...row].map((ch, x) =>
-              ch === 'i' ? (
-                <rect
-                  key={`${x}${y}`}
-                  x={x}
-                  y={y}
-                  width={1}
-                  height={1}
-                  fill="var(--mood-ice-ink)"
-                />
-              ) : null,
-            ),
-          )}
+          <Paths paths={ICICLES[len - 1]!} />
         </svg>
       ))}
     </span>
@@ -211,13 +194,13 @@ export function MoodDecor({ mood }: { mood: CardMood }) {
       {(mood === 'stale' || mood === 'stale2') && (
         <>
           <Cobweb
-            pixels={mood === 'stale2' ? WEB_LARGE : WEB_SMALL}
+            path={mood === 'stale2' ? WEB_LARGE : WEB_SMALL}
             size={mood === 'stale2' ? 22 : 14}
             className="mood-web mood-web-tr"
           />
           {mood === 'stale2' && (
             <>
-              <Cobweb pixels={WEB_SMALL} size={14} className="mood-web mood-web-bl" />
+              <Cobweb path={WEB_SMALL} size={14} className="mood-web mood-web-bl" />
               <Spider />
             </>
           )}

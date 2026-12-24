@@ -38,5 +38,10 @@ export default tseslint.config(
     files: ['apps/api/**/*.ts', 'apps/desktop/**/*.ts', '**/*.config.{js,ts}'],
     languageOptions: { globals: globals.node },
   },
+  {
+    // Node scripts; the perf check also sends functions to run inside the page.
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
   prettier,
 );
