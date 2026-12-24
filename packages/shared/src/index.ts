@@ -11,3 +11,4 @@ export * from './boardEdits';
 export * from './calendarFeed';
 export * from './sprints';
 export type * from './desktop';
+export * from './terminalLink';

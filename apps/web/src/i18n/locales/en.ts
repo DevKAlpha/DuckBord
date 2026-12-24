@@ -254,6 +254,9 @@ export const en: Messages = {
 
   // --- card detail --------------------------------------------------------------------------
   'cardDetail.title': 'Card details',
+  'cardDetail.openInTerminal': 'Open in Terminal_Duck',
+  'cardDetail.openInTerminalHint':
+    "Opens this board's project with your agent ready. You press Enter.",
   'cardDetail.missingField': 'Add this field to the Project on GitHub',
   'cardDetail.in': 'In',
   'cardDetail.titleField': 'Title',
@@ -1013,6 +1016,30 @@ export const en: Messages = {
   'dashboard.summary': '{sprint}: {remaining} of {total} story points remain.',
   'dashboard.asTable': 'Show as a table',
   'dashboard.day': 'Day',
+  // AI agents (controllers/agents)
+  'agents.askDelete': '{agent} asks to delete the board "{board}" ({n} cards). Delete it?',
+  'agents.askDeleteDetail':
+    'A complete copy was saved in:\n{paths}\n\nIf you did not ask for this, cancel.',
+  'agents.delete': 'Delete board',
+  'agents.askArchive': '{agent} asks to archive the board "{board}" ({n} cards). Archive it?',
+  'agents.askArchiveDetail':
+    'An archived board can no longer be edited or brought back from the archive. A complete copy was saved in:\n{paths}\n\nIf you did not ask for this, cancel.',
+  'agents.archive': 'Archive board',
+  'agents.askPublish': '{agent} wants to publish on {where}. Allow it?',
+  'agents.askPublishDetail':
+    'Other people will be able to see it, and it cannot be undone from here:\n\n{what}\n\nIf you did not ask for this, cancel.',
+  'agents.publish': 'Publish',
+  'agents.pairTitle': 'AI agents',
+  'agents.pairAsk':
+    'The AI agents on this computer will be able to read and change the boards of this browser. They will always ask you here before deleting or archiving one. Accept only if you just ran "duckbord web pair".',
+  'agents.pairAccept': 'Allow',
+  'agents.pairDone':
+    'Done. If the browser asks to connect to this device, allow it. Keep DuckBord open while the agents use it.',
+  'agents.paired': 'The AI agents on this computer can use the boards of this browser.',
+  'agents.pairHow':
+    'To let the AI agents on this computer use these boards, run "duckbord web pair" in a terminal.',
+  'agents.unpair': 'Stop allowing it',
+  'agents.goBoards': 'Go to my boards',
 };
 
 export const pack: LocalePack = { messages: en, templates: TEMPLATES_EN };

@@ -7,7 +7,8 @@ Tableros Kanban para equipos técnicos y no técnicos. Estética pixel art moder
 - **Individual o en equipo**: los tableros de equipo se editan a la vez entre varias personas (cursores en vivo, como Figma) con solo compartir un enlace.
 - **Pizarra**: una hoja cuadriculada sobre el tablero para explicar y bocetar con el ratón (lápiz, marcador, flechas, formas, texto) y pegar notas adhesivas con observaciones. Varias pizarras por tablero individual; en equipo, una pizarra compartida donde todos dibujan a la vez, con puntero láser y aviso de quién escribe en cada nota.
 - **Importar y exportar**: JSON para mover tableros y PNG para compartir una imagen.
-- **Preparado para crecer**: integraciones con GitHub, Google, Microsoft y agentes de IA en el roadmap.
+- **Agentes de IA**: Claude Code, Codex y otros usan tus tableros desde la terminal, sin abrir DuckBord. Ver [`docs/agentes.md`](./docs/agentes.md).
+- **Conexiones**: GitHub Projects, Google, Microsoft y Slack.
 
 ## Desarrollo
 

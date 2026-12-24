@@ -37,6 +37,12 @@ const es = {
   copyLink: 'Copiar enlace',
   dbError: 'DuckBord no puede abrir sus datos',
   dbErrorDetail: 'Los detalles están en el registro de errores:\n{log}',
+  agents: 'Permitir agentes de IA',
+  agentsAsk: 'Un agente de IA ({agent}) quiere usar DuckBord',
+  agentsAskDetail:
+    'Los agentes de IA de este equipo podrán leer y cambiar tus tableros, también con DuckBord cerrado. Para eliminar o archivar un tablero, siempre te preguntarán a ti.\n\nPuedes cambiarlo cuando quieras en el menú Archivo.',
+  agentsYes: 'Permitir',
+  agentsNo: 'No permitir',
 };
 
 export type Texts = typeof es;
@@ -76,6 +82,12 @@ const en: Texts = {
   copyLink: 'Copy link',
   dbError: 'DuckBord cannot open its data',
   dbErrorDetail: 'The details are in the error log:\n{log}',
+  agents: 'Allow AI agents',
+  agentsAsk: 'An AI agent ({agent}) wants to use DuckBord',
+  agentsAskDetail:
+    'The AI agents on this computer will be able to read and change your boards, also while DuckBord is closed. They will always ask you before deleting or archiving a board.\n\nYou can change this at any time in the File menu.',
+  agentsYes: 'Allow',
+  agentsNo: 'Do not allow',
 };
 
 const ko: Texts = {
@@ -113,6 +125,12 @@ const ko: Texts = {
   copyLink: '링크 복사',
   dbError: 'DuckBord가 데이터를 열 수 없습니다',
   dbErrorDetail: '자세한 내용은 오류 기록에 있습니다:\n{log}',
+  agents: 'AI 에이전트 허용',
+  agentsAsk: 'AI 에이전트({agent})가 DuckBord를 사용하려고 합니다',
+  agentsAskDetail:
+    '이 컴퓨터의 AI 에이전트가 DuckBord가 닫혀 있을 때도 보드를 읽고 변경할 수 있게 됩니다. 보드를 삭제하거나 보관하기 전에는 항상 직접 확인을 받습니다.\n\n파일 메뉴에서 언제든지 바꿀 수 있습니다.',
+  agentsYes: '허용',
+  agentsNo: '허용 안 함',
 };
 
 export const TEXTS = { es, en, ko } as const;

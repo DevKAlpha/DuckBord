@@ -29,6 +29,7 @@ export function BoardCardDetail({
   const open = cardId ? findCard(board, cardId) : null;
   return (
     <CardDetailModal
+      boardId={board.id}
       card={open?.card ?? null}
       columnTitle={open?.column.title}
       labels={board.labels}

@@ -707,6 +707,7 @@ export function BoardCanvas({
 
       {!readOnly && <SelectionBar board={board} />}
       <CardDetailModal
+        boardId={board.id}
         card={openCard?.card ?? null}
         columnTitle={openCard?.column.title}
         labels={board.labels}

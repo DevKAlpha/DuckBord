@@ -2,3 +2,5 @@ node_modules
 dist
 coverage
 package-lock.json
+# Written by a test, byte for byte the copy of DuckBord_MCP
+apps/web/src/controllers/agents/catalog.json
