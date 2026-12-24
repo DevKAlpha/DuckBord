@@ -87,6 +87,9 @@ let win: BrowserWindow | null = null;
 let lang: Lang = langOf(app.getLocale());
 const texts = (): Texts => TEXTS[lang];
 
+/** Linux password stores that do not protect anything (see githubSecret). */
+const WEAK_STORES = new Set(['basic_text', 'unknown']);
+
 process.on('uncaughtException', (err) => log.write('error', 'main', ...describe(err)));
 process.on('unhandledRejection', (err) => log.write('error', 'main', ...describe(err)));
 
@@ -98,6 +101,10 @@ process.on('unhandledRejection', (err) => log.write('error', 'main', ...describe
 async function githubSecret() {
   const fresh = () => randomBytes(32).toString('base64url');
   if (!(await safeStorage.isAsyncEncryptionAvailable())) return fresh();
+  // Linux without a keyring (basic_text) still "encrypts", with a fixed
+  // password everyone knows: as good as plain text, so it counts as none.
+  if (process.platform === 'linux' && WEAK_STORES.has(safeStorage.getSelectedStorageBackend()))
+    return fresh();
   const file = path.join(dataDir, 'github.key');
   try {
     const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(readFileSync(file));
