@@ -7,12 +7,15 @@ import type { Board } from '@devbord/shared';
 import type { GithubConfig } from '../config';
 import { HttpError } from '../middleware/errors';
 import { randomId } from './crypto';
-import type { GithubClient } from './GithubClient';
+import type { GithubClient, TokenSet } from './GithubClient';
 import { LiveHub } from './LiveHub';
 import { mapProject, type ProjectMeta, type RawItem, type RawProject } from './ProjectMapper';
 import { applyOp } from './ProjectOps';
 import * as q from './queries';
 import type { GithubSession, SessionStore } from './SessionStore';
+
+/** A device sign-in that GitHub has not answered yet. */
+export type DeviceStatus = { status: 'pending' } | { status: 'done'; session: string };
 
 /** Sign-ins not finished after this long are dropped. */
 const LOGIN_TTL = 10 * 60_000;
@@ -41,6 +44,11 @@ interface RawSummary {
 export class GithubService {
   readonly hub: LiveHub;
   private readonly logins = new Map<string, { clientState: string; expires: number }>();
+  /** Device sign-ins in progress (desktop app), by an id of our own. */
+  private readonly devices = new Map<
+    string,
+    { deviceCode: string; intervalMs: number; next: number; expires: number }
+  >();
 
   constructor(
     private readonly cfg: GithubConfig,
@@ -87,13 +95,82 @@ export class GithubService {
       return back({ error: 'La sesión de inicio caducó. Inténtalo otra vez.' });
     }
     const tokens = await this.gh.token({ code, redirectUri: this.callbackUrl });
+    const id = await this.createSession(tokens);
+    return back({ state: pending.clientState, devbord_session: id });
+  }
+
+  /** Stores the tokens with who they belong to; returns the opaque session id. */
+  private async createSession(tokens: TokenSet) {
     const { viewer } = await this.gh.graphql<{ viewer: { login: string; avatarUrl: string } }>(
       tokens.accessToken,
       q.VIEWER,
     );
     const id = randomId();
     this.sessions.save(id, { ...tokens, login: viewer.login, avatarUrl: viewer.avatarUrl });
-    return back({ state: pending.clientState, devbord_session: id });
+    return id;
+  }
+
+  /**
+   * Device Flow, for the desktop app: GitHub gives a code that the user types
+   * at github.com/login/device, in their own browser. Returns our id for it.
+   */
+  async startDevice() {
+    const now = Date.now();
+    for (const [k, v] of this.devices) if (v.expires < now) this.devices.delete(k);
+    const code = await this.gh.deviceCode();
+    const flow = randomId(16);
+    this.devices.set(flow, {
+      deviceCode: code.deviceCode,
+      intervalMs: code.interval * 1000,
+      next: now + code.interval * 1000,
+      expires: now + code.expiresIn * 1000,
+    });
+    return {
+      flow,
+      userCode: code.userCode,
+      verificationUri: code.verificationUri,
+      expiresIn: code.expiresIn,
+      interval: code.interval,
+    };
+  }
+
+  /**
+   * Checks a device sign-in. GitHub is asked at most once per its interval,
+   * however often the app polls; when the user has approved, the session is
+   * created and its id returned.
+   */
+  async pollDevice(flow: string): Promise<DeviceStatus> {
+    const device = this.devices.get(flow);
+    const now = Date.now();
+    if (!device || device.expires < now) {
+      this.devices.delete(flow);
+      throw new HttpError(410, 'device_expired', 'The sign-in code expired');
+    }
+    if (now < device.next) return { status: 'pending' };
+    // Before asking: a second check meanwhile must not ask GitHub too.
+    device.next = now + device.intervalMs;
+    let tokens: TokenSet;
+    try {
+      tokens = await this.gh.token({ deviceCode: device.deviceCode });
+    } catch (e) {
+      const code = e instanceof HttpError ? e.code : '';
+      if (code === 'authorization_pending' || code === 'slow_down') {
+        // slow_down: GitHub wants 5 s more between checks from now on.
+        if (code === 'slow_down') device.intervalMs += 5000;
+        device.next = Date.now() + device.intervalMs;
+        return { status: 'pending' };
+      }
+      this.devices.delete(flow);
+      if (code === 'access_denied') {
+        throw new HttpError(403, 'device_denied', 'The sign-in was cancelled on GitHub');
+      }
+      if (code === 'expired_token') {
+        throw new HttpError(410, 'device_expired', 'The sign-in code expired');
+      }
+      throw e;
+    }
+    this.devices.delete(flow);
+    return { status: 'done', session: await this.createSession(tokens) };
   }
 
   /** The session's GitHub token, refreshed when it is about to expire. */

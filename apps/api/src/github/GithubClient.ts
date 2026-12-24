@@ -13,7 +13,24 @@ export interface TokenSet {
   refreshExpiresAt: number | null;
 }
 
+/**
+ * A device sign-in waiting for the user (GitHub's Device Flow): they type
+ * `userCode` at `verificationUri`. The desktop app signs in this way, with
+ * the App's client ID only: no client secret travels inside the installer.
+ */
+export interface DeviceCode {
+  deviceCode: string;
+  userCode: string;
+  verificationUri: string;
+  /** Seconds the code lasts. */
+  expiresIn: number;
+  /** Seconds to wait between checks. */
+  interval: number;
+}
+
 interface TokenResponse {
+  /** Device Flow: authorization_pending, slow_down, expired_token, access_denied… */
+  error?: string;
   access_token?: string;
   expires_in?: number;
   refresh_token?: string;
@@ -66,26 +83,72 @@ export class GithubClient {
     return (res.status === 204 ? undefined : await res.json()) as T;
   }
 
-  /** OAuth: swaps the callback code (or a refresh token) for user tokens. */
+  /** Device Flow, step 1: asks GitHub for a code the user will type. */
+  async deviceCode(): Promise<DeviceCode> {
+    const res = await this.fetchFn('https://github.com/login/device/code', {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ client_id: this.clientId }),
+    });
+    const body = (await res.json()) as {
+      device_code?: string;
+      user_code?: string;
+      verification_uri?: string;
+      expires_in?: number;
+      interval?: number;
+      error_description?: string;
+    };
+    if (!body.device_code || !body.user_code) {
+      throw new HttpError(
+        502,
+        'github_device',
+        body.error_description ?? 'GitHub did not start the sign-in',
+      );
+    }
+    return {
+      deviceCode: body.device_code,
+      userCode: body.user_code,
+      verificationUri: body.verification_uri ?? 'https://github.com/login/device',
+      expiresIn: body.expires_in ?? 900,
+      interval: body.interval ?? 5,
+    };
+  }
+
+  /**
+   * OAuth: swaps the callback code, a device code (Device Flow, step 2) or a
+   * refresh token for user tokens. A device sign-in the user has not finished
+   * yet throws an HttpError whose code is GitHub's (`authorization_pending`…).
+   */
   async token(
-    grant: { code: string; redirectUri: string } | { refreshToken: string },
+    grant:
+      { code: string; redirectUri: string } | { deviceCode: string } | { refreshToken: string },
   ): Promise<TokenSet> {
     const params: Record<string, string> =
       'code' in grant
         ? { code: grant.code, redirect_uri: grant.redirectUri }
-        : { refresh_token: grant.refreshToken, grant_type: 'refresh_token' };
+        : 'deviceCode' in grant
+          ? {
+              device_code: grant.deviceCode,
+              grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+            }
+          : { refresh_token: grant.refreshToken, grant_type: 'refresh_token' };
     const res = await this.fetchFn('https://github.com/login/oauth/access_token', {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      // Tokens from the Device Flow refresh without the secret (the desktop app has none).
       body: JSON.stringify({
         client_id: this.clientId,
-        client_secret: this.clientSecret,
+        ...(this.clientSecret ? { client_secret: this.clientSecret } : {}),
         ...params,
       }),
     });
     const body = (await res.json()) as TokenResponse;
     if (!body.access_token) {
-      throw new HttpError(401, 'github_oauth', body.error_description ?? 'GitHub sign-in failed');
+      throw new HttpError(
+        401,
+        body.error ?? 'github_oauth',
+        body.error_description ?? 'GitHub sign-in failed',
+      );
     }
     const now = Date.now();
     return {
