@@ -254,6 +254,9 @@ export const en: Messages = {
 
   // --- card detail --------------------------------------------------------------------------
   'cardDetail.title': 'Card details',
+  'cardDetail.openInTerminal': 'Open in Terminal_Duck',
+  'cardDetail.openInTerminalHint':
+    "Opens this board's project with your agent ready. You press Enter.",
   'cardDetail.missingField': 'Add this field to the Project on GitHub',
   'cardDetail.in': 'In',
   'cardDetail.titleField': 'Title',

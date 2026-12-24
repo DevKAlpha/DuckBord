@@ -37,6 +37,10 @@ const bridge: DesktopBridge = {
     show: () => ipcRenderer.send('agents:show'),
     ask: (question) => ipcRenderer.invoke('agents:ask', question),
   },
+  terminal: {
+    installed: () => ipcRenderer.invoke('terminal:installed'),
+    openCard: (boardId, card) => ipcRenderer.send('terminal:open-card', boardId, card),
+  },
   setLocale: (locale) => ipcRenderer.send('app:locale', locale),
   log: (level, message, detail) => ipcRenderer.send('app:log', level, message, detail),
 };

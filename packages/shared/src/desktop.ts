@@ -80,6 +80,13 @@ export interface DesktopBridge {
     /** Asks the person. False when they cancel or close the dialog. */
     ask(question: PersonQuestion): Promise<boolean>;
   };
+  /** Terminal_Duck, the terminal that works with DuckBord. */
+  terminal: {
+    /** Whether this computer has it. */
+    installed(): Promise<boolean>;
+    /** Opens a card there, by its number or its id. */
+    openCard(boardId: string, card: string): void;
+  };
   /** The app's language: the menus and the spellchecker follow it. */
   setLocale(locale: string): void;
   /** Writes to DuckBord's error log (the `logs` folder in the user's data). */

@@ -46,6 +46,7 @@ import { SystemNotices } from '../components/ReminderToasts';
 import { CardCalendar } from '../connections/CardCalendar';
 import { CardLinks } from '../connections/CardLinks';
 import { GithubCardPanel } from '../connections/GithubCardPanel';
+import { OpenInTerminal } from '../connections/OpenInTerminal';
 import { useT } from '../../i18n';
 
 /** Drops subtasks left empty, so the card always saves a valid checklist. */
@@ -54,6 +55,7 @@ const cleanChecklist = (items: ChecklistItem[]): ChecklistItem[] =>
 
 export interface CardDetailModalProps {
   card: Card | null;
+  boardId: string;
   columnTitle?: string;
   labels: Label[];
   features: ProfileFeatures;
@@ -103,6 +105,7 @@ export function CardDetailModal({ card, ...rest }: CardDetailModalProps) {
 
 function CardForm({
   card,
+  boardId,
   columnTitle,
   labels,
   features,
@@ -581,7 +584,8 @@ function CardForm({
           >
             {t('common.delete')}
           </Button>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
+            <OpenInTerminal boardId={boardId} card={card} />
             <Button onClick={onClose}>{t('common.cancel')}</Button>
             <Button type="submit" variant="primary" disabled={!canSave}>
               {t('common.save')}

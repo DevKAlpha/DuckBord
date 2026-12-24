@@ -34,7 +34,7 @@ import path from 'node:path';
 // Bundled by esbuild: the public version (0.1A), not the numeric one npm needs.
 import pkg from '../package.json';
 import { pathToFileURL } from 'node:url';
-import type { AgentAnswer, AgentCall } from '@devbord/shared';
+import { TERMINAL_SCHEME, terminalLink, type AgentAnswer, type AgentCall } from '@devbord/shared';
 import catalog from '../../web/src/controllers/agents/catalog.json';
 import { createAgentDoor, plain, type AgentDoor } from './agentDoor';
 import { createCalendarServer, newFeedToken, type CalendarServer } from './calendarServer';
@@ -268,6 +268,15 @@ function openAgentDoor() {
     if (!fromApp(event) || typeof id !== 'number') return;
     const { ok, text, data } = (answer ?? {}) as Partial<AgentAnswer>;
     calls.get(id)?.({ ok: ok === true, text: String(text ?? ''), data });
+  });
+  ipcMain.handle(
+    'terminal:installed',
+    (event) => fromApp(event) && app.getApplicationNameForProtocol(`${TERMINAL_SCHEME}://`) !== '',
+  );
+  // The page gives two ids, never an address: the link is written here.
+  ipcMain.on('terminal:open-card', (event, boardId: unknown, card: unknown) => {
+    const link = fromApp(event) ? terminalLink(boardId, card) : null;
+    if (link) void shell.openExternal(link).catch(() => undefined);
   });
   ipcMain.on('agents:show', (event) => {
     if (fromApp(event)) showWindow();

@@ -257,6 +257,9 @@ export const es = {
 
   // --- card detail ------------------------------------------------------------------
   'cardDetail.title': 'Detalle de la tarjeta',
+  'cardDetail.openInTerminal': 'Abrir en Terminal_Duck',
+  'cardDetail.openInTerminalHint':
+    'Abre el proyecto de este tablero con tu agente listo. Tú pulsas Enter.',
   'cardDetail.missingField': 'Añade este campo al Project en GitHub',
   'cardDetail.in': 'En',
   'cardDetail.titleField': 'Título',

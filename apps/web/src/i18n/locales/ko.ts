@@ -255,6 +255,9 @@ export const ko: Messages = {
 
   // --- card detail --------------------------------------------------------------------------
   'cardDetail.title': '카드 상세',
+  'cardDetail.openInTerminal': 'Terminal_Duck에서 열기',
+  'cardDetail.openInTerminalHint':
+    '이 보드의 프로젝트를 열고 에이전트를 준비합니다. Enter는 직접 누르세요.',
   'cardDetail.missingField': 'GitHub의 Project에 이 필드를 추가하세요',
   'cardDetail.in': '위치:',
   'cardDetail.titleField': '제목',

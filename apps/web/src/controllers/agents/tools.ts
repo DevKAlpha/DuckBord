@@ -95,7 +95,7 @@ const CardChange = z.strictObject({
       'press_button',
     ])
     .describe(
-      'create: title, to (column), plus any field. update: card, plus the fields to change. move: card or cards, to, position. trash / restore: card. comment: card, text. delete_comment: card, comment. check: card, item (its text), done. copy_from: from_board, cards, to, move. mirror_to: card, to_board, to. press_button: card, button (an automation of the board).',
+      'create: title, to (column; the first one without it), plus any field. update: card, plus the fields to change. move: card or cards, to, position. trash / restore: card. comment: card, text. delete_comment: card, comment. check: card, item (its text), done. copy_from: from_board, cards, to, move. mirror_to: card, to_board, to. press_button: card, button (an automation of the board).',
     ),
   card: cardRef.optional().describe('"#12" or the id.'),
   cards: z.array(cardRef).min(1).max(100).optional(),
@@ -237,7 +237,8 @@ function changeCard(boardId: string, c: CardChange): string {
   };
   switch (c.do) {
     case 'create': {
-      const column = columnOf(b, need(c, 'to'));
+      const column = c.to === undefined ? b.columns[0] : columnOf(b, c.to);
+      if (!column) throw new ToolError('The board has no columns.');
       const before = idsIn(b);
       act.addCard(boardId, column.id, need(c, 'title'), {
         index: indexOf(c.position, column.cards.length),
