@@ -16,7 +16,14 @@ import { useLobby } from '../../controllers/lobbyController';
 import { useMotion } from '../../controllers/motionController';
 import { useThemeController } from '../../controllers/themeController';
 import { useCursorController } from '../../controllers/cursorController';
-import { DUCK_COLORS, DUCK_GRID, SKIN_HAT, hatRects, type DuckHat } from '../../design/duck';
+import {
+  DUCK_COLORS,
+  DUCK_GRID,
+  DUCK_HATS,
+  SKIN_HAT,
+  hatRects,
+  type DuckHat,
+} from '../../design/duck';
 import { usePreferences } from '../../controllers/preferencesController';
 import { useT } from '../../i18n';
 import {
@@ -109,13 +116,14 @@ function sprite(kind: DuckKind, facing: 1 | -1): HTMLCanvasElement {
 const HAT_LIFT = 4;
 
 /**
- * Pre-renders a hat on a canvas as wide as the duck sprite, with its brim on
- * the head: drawn at the duck's position, HAT_LIFT cells higher.
+ * Pre-renders a costume on a canvas as wide as the duck sprite and as tall as
+ * the duck plus HAT_LIFT: drawn at the duck's position, HAT_LIFT cells higher,
+ * so the head part sits on the head and the marks (a red nose) on the duck.
  */
 function hatSprite(hat: DuckHat, facing: 1 | -1): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = 16;
-  canvas.height = HAT_LIFT + 2;
+  canvas.height = HAT_LIFT + 16;
   const ctx = canvas.getContext('2d')!;
   for (const r of hatRects(hat, facing)) {
     ctx.fillStyle = r.fill;
@@ -218,10 +226,12 @@ export function BathScene() {
       user: { 1: sprite('user', 1), [-1]: sprite('user', -1) },
       agent: { 1: sprite('agent', 1), [-1]: sprite('agent', -1) },
     };
-    const hats = {
-      witch: { 1: hatSprite('witch', 1), [-1]: hatSprite('witch', -1) },
-      santa: { 1: hatSprite('santa', 1), [-1]: hatSprite('santa', -1) },
-    };
+    const hats = Object.fromEntries(
+      (Object.keys(DUCK_HATS) as DuckHat[]).map((h) => [
+        h,
+        { 1: hatSprite(h, 1), [-1]: hatSprite(h, -1) },
+      ]),
+    ) as Record<DuckHat, Record<1 | -1, HTMLCanvasElement>>;
     const accent = getComputedStyle(canvas).getPropertyValue('--accent').trim() || '#7d7aff';
 
     const build = () => {
