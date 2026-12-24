@@ -20,6 +20,7 @@ import {
   pointerWithin,
   useSensor,
   useSensors,
+  type Collision,
   type CollisionDetection,
   type DropAnimation,
   type Modifier,
@@ -86,11 +87,15 @@ const kindOf = (data: { current?: Record<string, unknown> } | undefined): DragKi
 /**
  * Collision strategy:
  *  - columns: nearest column center (horizontal reorder),
- *  - cards: what is under the pointer, preferring cards over their column,
- *    falling back to the closest corners (keyboard drags have no pointer).
+ *  - cards: what is under the pointer, preferring cards over their column.
  *    The column under the pointer is found first and then only its cards are
  *    checked: testing every card on each move read the scroll position of
  *    their containers hundreds of times per frame (story 11).
+ *  - between two columns (or above or below them): the column nearest to the
+ *    pointer. Columns do not move when cards do, so the answer holds. The
+ *    closest card corners flipped between the two columns after each move,
+ *    and the card jumped back and forth until React gave up (blank page).
+ *  - keyboard drags have no pointer: the closest corners.
  */
 const collisionDetection: CollisionDetection = (args) => {
   if (kindOf(args.active.data) === 'column') {
@@ -111,7 +116,17 @@ const collisionDetection: CollisionDetection = (args) => {
     const cardHits = pointerWithin({ ...args, droppableContainers: cards });
     return cardHits.length ? cardHits : [column];
   }
-  return closestCorners(args);
+  const pointer = args.pointerCoordinates;
+  if (!pointer) return closestCorners(args);
+  let nearest: Collision | null = null;
+  for (const c of columns) {
+    const rect = args.droppableRects.get(c.id);
+    if (!rect) continue;
+    const distance = Math.abs(rect.left + rect.width / 2 - pointer.x);
+    if (!nearest || distance < (nearest.data?.value as number))
+      nearest = { id: c.id, data: { droppableContainer: c, value: distance } };
+  }
+  return nearest ? [nearest] : [];
 };
 
 /**
