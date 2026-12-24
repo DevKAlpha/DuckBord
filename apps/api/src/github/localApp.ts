@@ -32,7 +32,7 @@ export function createGithubApp(gh: GithubConfig, fetchFn?: Fetch) {
   app.use(
     '/api/github',
     express.json({ limit: '1mb' }),
-    githubRoutes(new GithubController(service, gh.webhookSecret)),
+    githubRoutes(new GithubController(service, gh.webhookSecret), { device: true }),
   );
   app.use(notFound);
   app.use(errorHandler);

@@ -28,6 +28,15 @@ export interface DeviceCode {
   interval: number;
 }
 
+/** An error GitHub's GraphQL API sent, maybe next to partial data. */
+export interface GraphqlError {
+  message: string;
+  /** FORBIDDEN, NOT_FOUND… */
+  type?: string;
+  /** Where in the answer it happened, e.g. viewer › organizations › nodes › 0 › projectsV2. */
+  path?: (string | number)[];
+}
+
 interface TokenResponse {
   /** Device Flow: authorization_pending, slow_down, expired_token, access_denied… */
   error?: string;
@@ -60,19 +69,29 @@ export class GithubClient {
   ) {}
 
   /** Runs a GraphQL operation as the user. GitHub errors become HTTP 502 with its message. */
-  async graphql<T>(token: string, query: string, variables: Record<string, unknown> = {}) {
+  /**
+   * GraphQL call as the user. GitHub can answer partial data plus errors;
+   * any error fails the call, except those `tolerate` accepts.
+   */
+  async graphql<T>(
+    token: string,
+    query: string,
+    variables: Record<string, unknown> = {},
+    tolerate?: (error: GraphqlError) => boolean,
+  ) {
     const res = await this.fetchFn(`${API}/graphql`, {
       method: 'POST',
       headers: { ...HEADERS, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, variables }),
     });
     if (res.status === 401) throw new HttpError(401, 'github_unauthorized', 'GitHub session ended');
-    const body = (await res.json()) as { data?: T; errors?: { message: string }[] };
-    if (!res.ok || body.errors?.length || !body.data) {
+    const body = (await res.json()) as { data?: T; errors?: GraphqlError[] };
+    const errors = (body.errors ?? []).filter((e) => !tolerate?.(e));
+    if (!res.ok || errors.length || !body.data) {
       throw new HttpError(
         502,
         'github_error',
-        body.errors?.map((e) => e.message).join('; ') ?? `GitHub answered ${res.status}`,
+        body.errors?.map((e) => e.message).join('; ') || `GitHub answered ${res.status}`,
       );
     }
     return body.data;

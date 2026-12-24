@@ -86,6 +86,8 @@ describe('github api', () => {
       oauthApp: false,
       accessUrl: 'https://github.com/apps/devbord-test/installations/new',
     });
+    // Sign-in by code is only for the desktop app's local server.
+    expect((await request(app).post('/api/github/device')).status).toBe(404);
   });
 
   it('signs in with the Device Flow, without a client secret (desktop app)', async () => {
@@ -100,6 +102,9 @@ describe('github api', () => {
       verificationUri: 'https://github.com/login/device',
     });
     const poll = () => request(app).post(`/api/github/device/${start.body.flow}`);
+    // A passing failure (a GitHub error page) keeps waiting: the code still stands.
+    fake.deviceGlitches = 1;
+    expect((await poll()).body).toEqual({ status: 'pending' });
     // The user has not typed the code yet, then approves.
     expect((await poll()).body).toEqual({ status: 'pending' });
     const done = await poll();
@@ -111,6 +116,11 @@ describe('github api', () => {
       oauthApp: true,
       accessUrl: 'https://github.com/settings/connections/applications/id',
     });
+    // An organization that has not approved the App hides only its own Projects.
+    fake.blockedOrg = true;
+    const partial = await request(app).get('/api/github/projects').set(auth);
+    expect(partial.status).toBe(200);
+    expect(partial.body.projects).toHaveLength(2);
     // No secret ever left the app, and the finished flow cannot be reused.
     expect(fake.tokenRequests.every((b) => !('client_secret' in b))).toBe(true);
     // Scopes for an OAuth App (personal Projects); a GitHub App ignores them.
@@ -124,7 +134,7 @@ describe('github api', () => {
   it('reports a device sign-in cancelled on GitHub', async () => {
     const fake = new FakeGithub();
     fake.deviceAnswer = 'denied';
-    const app = createApp({ github: { ...CONFIG, clientSecret: '' }, githubFetch: fake.fetch });
+    const app = createGithubApp({ ...CONFIG, clientSecret: '', appSlug: '' }, fake.fetch);
     apps.push(app);
     const { flow } = (await request(app).post('/api/github/device')).body as { flow: string };
     const res = await request(app).post(`/api/github/device/${flow}`);
