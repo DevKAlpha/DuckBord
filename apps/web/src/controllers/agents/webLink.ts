@@ -77,7 +77,13 @@ export function connect(
     let serverNonce = '';
     const pageNonce = randomHex();
     const stop = () => socket.close();
-    signal.addEventListener('abort', stop, { once: true });
+    // Does not wait for the socket to say it closed: a page that is leaving
+    // may never hear it, and it would keep the link.
+    const abort = () => {
+      stop();
+      resolve(linked);
+    };
+    signal.addEventListener('abort', abort, { once: true });
 
     const receive = async (raw: unknown) => {
       if (typeof raw !== 'string') return stop();
@@ -115,14 +121,35 @@ export function connect(
       last = last.then(() => receive(event.data)).catch(stop);
     };
     socket.onclose = () => {
-      signal.removeEventListener('abort', stop);
+      signal.removeEventListener('abort', abort);
       resolve(linked);
     };
   });
 }
 
-/** Keeps the link while this browser is paired. Returns how to end it. */
+/**
+ * Keeps the link while this browser is paired. Returns how to end it.
+ *
+ * A page someone leaves in the same tab is not closed: the browser keeps it
+ * frozen, to go back to it. It gives the link up, or agents would wait for a
+ * page that cannot answer, and takes it again if the person comes back.
+ */
 export function startWebLink(answer: Answer): () => void {
+  let stop = holdLink(answer);
+  const leave = () => stop();
+  const back = (event: PageTransitionEvent) => {
+    if (event.persisted) stop = holdLink(answer);
+  };
+  addEventListener('pagehide', leave);
+  addEventListener('pageshow', back);
+  return () => {
+    removeEventListener('pagehide', leave);
+    removeEventListener('pageshow', back);
+    stop();
+  };
+}
+
+function holdLink(answer: Answer): () => void {
   const end = new AbortController();
   let wake = () => {};
   let connection = new AbortController();
@@ -152,6 +179,7 @@ export function startWebLink(answer: Answer): () => void {
       }
       connection = new AbortController();
       const linked = await connect(key, pairing !== null, answer, connection.signal);
+      if (end.signal.aborted) return;
       failures = linked ? 0 : failures + 1;
       // A pairing link works once and for a short time: a stale one is dropped.
       if (pairing && !linked && failures >= 3) localStorage.removeItem(PAIRING);
