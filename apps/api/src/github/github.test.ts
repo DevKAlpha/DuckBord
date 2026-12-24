@@ -82,13 +82,17 @@ describe('github api', () => {
     expect((await request(app).get('/api/github/me').set(auth)).body.login).toBe('octocat');
     const list = await request(app).get('/api/github/projects').set(auth);
     expect(list.body.projects[0]).toMatchObject({ id: PROJECT, owner: 'devbord-demo' });
-    expect(list.body.installUrl).toBe('https://github.com/apps/devbord-test/installations/new');
+    expect(list.body).toMatchObject({
+      oauthApp: false,
+      accessUrl: 'https://github.com/apps/devbord-test/installations/new',
+    });
   });
 
   it('signs in with the Device Flow, without a client secret (desktop app)', async () => {
     const fake = new FakeGithub();
-    // The desktop app runs only the GitHub module (localApp), without the secret.
-    const app = createGithubApp({ ...CONFIG, clientSecret: '' }, fake.fetch);
+    // The desktop app runs only the GitHub module (localApp), without the secret,
+    // with an OAuth App (no slug): the only kind that reaches personal Projects.
+    const app = createGithubApp({ ...CONFIG, clientSecret: '', appSlug: '' }, fake.fetch);
     apps.push(app);
     const start = await request(app).post('/api/github/device');
     expect(start.body).toMatchObject({
@@ -102,8 +106,15 @@ describe('github api', () => {
     expect(done.body.status).toBe('done');
     const auth = { Authorization: `Bearer ${done.body.session}` };
     expect((await request(app).get('/api/github/me').set(auth)).body.login).toBe('octocat');
+    // Access is managed on the OAuth App's page in the user's settings.
+    expect((await request(app).get('/api/github/projects').set(auth)).body).toMatchObject({
+      oauthApp: true,
+      accessUrl: 'https://github.com/settings/connections/applications/id',
+    });
     // No secret ever left the app, and the finished flow cannot be reused.
     expect(fake.tokenRequests.every((b) => !('client_secret' in b))).toBe(true);
+    // Scopes for an OAuth App (personal Projects); a GitHub App ignores them.
+    expect(fake.deviceRequests[0]?.scope).toBe('repo read:org project');
     expect((await poll()).status).toBe(410);
     // Nothing else of the server: no webhooks, no boards API.
     expect((await request(app).post('/api/github/webhooks')).status).toBe(404);

@@ -39,6 +39,13 @@ interface TokenResponse {
 }
 
 const API = 'https://api.github.com';
+/**
+ * Scopes asked in the Device Flow. They matter for an OAuth App, the only
+ * kind that reaches Projects of a personal account (a GitHub App gets
+ * organization Projects only, and ignores scopes: its permissions are set
+ * on the App).
+ */
+const DEVICE_SCOPES = 'repo read:org project';
 const HEADERS = {
   Accept: 'application/vnd.github+json',
   'X-GitHub-Api-Version': '2022-11-28',
@@ -88,7 +95,7 @@ export class GithubClient {
     const res = await this.fetchFn('https://github.com/login/device/code', {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ client_id: this.clientId }),
+      body: JSON.stringify({ client_id: this.clientId, scope: DEVICE_SCOPES }),
     });
     const body = (await res.json()) as {
       device_code?: string;

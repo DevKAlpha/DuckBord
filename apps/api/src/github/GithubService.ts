@@ -223,8 +223,15 @@ export class GithubService {
       }));
     return {
       projects,
-      /** Where to install the App on more organizations or repositories. */
-      installUrl: `https://github.com/apps/${this.cfg.appSlug}/installations/new`,
+      /**
+       * Where the user decides what DuckBord reaches: installing the GitHub App
+       * on more organizations or repositories, or (an OAuth App, without a
+       * slug) its page in the user's settings, to grant organizations or revoke it.
+       */
+      oauthApp: !this.cfg.appSlug,
+      accessUrl: this.cfg.appSlug
+        ? `https://github.com/apps/${this.cfg.appSlug}/installations/new`
+        : `https://github.com/settings/connections/applications/${this.cfg.clientId}`,
     };
   }
 
