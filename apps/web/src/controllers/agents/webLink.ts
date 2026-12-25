@@ -20,6 +20,8 @@ const KEY = 'devbord:agents:key';
 /** The key of a pairing link that was accepted and not used yet. */
 const PAIRING = 'devbord:agents:pairing';
 const LOCK = 'devbord-agents-link';
+/** Sent in this tab when the browser is paired or unpaired. */
+export const PAIRED_EVENT = 'devbord-agents-paired';
 
 const RETRY_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
 
@@ -35,7 +37,7 @@ const read = (key: string) => {
 /** Starts a pairing the person accepted; the link uses it on its next try. */
 export function acceptPairing(key: string) {
   localStorage.setItem(PAIRING, key);
-  dispatchEvent(new Event('devbord-agents-paired'));
+  dispatchEvent(new Event(PAIRED_EVENT));
 }
 
 export const isPaired = () => read(KEY) !== null || read(PAIRING) !== null;
@@ -44,7 +46,7 @@ export const isPaired = () => read(KEY) !== null || read(PAIRING) !== null;
 export function unpair() {
   localStorage.removeItem(KEY);
   localStorage.removeItem(PAIRING);
-  dispatchEvent(new Event('devbord-agents-paired'));
+  dispatchEvent(new Event(PAIRED_EVENT));
 }
 
 const Hello = z.object({ nonce: z.string().regex(/^[0-9a-f]{64}$/) });
@@ -157,7 +159,7 @@ function holdLink(answer: Answer): () => void {
     connection.abort();
     wake();
   };
-  addEventListener('devbord-agents-paired', changed);
+  addEventListener(PAIRED_EVENT, changed);
 
   const wait = (ms: number | null) =>
     new Promise<void>((resolve) => {
@@ -191,7 +193,7 @@ function holdLink(answer: Answer): () => void {
     void navigator.locks.request(LOCK, { signal: end.signal }, run).catch(() => {});
 
   return () => {
-    removeEventListener('devbord-agents-paired', changed);
+    removeEventListener(PAIRED_EVENT, changed);
     connection.abort();
     end.abort();
     wake();
