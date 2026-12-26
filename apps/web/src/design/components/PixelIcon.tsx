@@ -1,8 +1,10 @@
 /**
- * 16×16 pixel icons drawn with rects (crisp at any size, no icon font).
- * Each icon is a list of [x, y, width, height] in grid units.
+ * 16×16 pixel icons (crisp at any size, no icon font).
+ * Each icon is a list of [x, y, width, height] in grid units, drawn as a
+ * single path (design/pixelPath.ts).
  */
 import type { SVGProps } from 'react';
+import { rectsPath } from '../pixelPath';
 
 type Rect = readonly [number, number, number, number];
 
@@ -555,6 +557,14 @@ export interface PixelIconProps extends SVGProps<SVGSVGElement> {
   label?: string;
 }
 
+/** Each icon's path, built the first time it is drawn. */
+const PATHS = new Map<IconName, string>();
+const pathOf = (name: IconName) => {
+  let d = PATHS.get(name);
+  if (d === undefined) PATHS.set(name, (d = rectsPath(ICONS[name])));
+  return d;
+};
+
 export function PixelIcon({ name, size = 16, label, ...rest }: PixelIconProps) {
   return (
     <svg
@@ -568,9 +578,7 @@ export function PixelIcon({ name, size = 16, label, ...rest }: PixelIconProps) {
       aria-hidden={label ? undefined : true}
       {...rest}
     >
-      {ICONS[name].map(([x, y, w, h], i) => (
-        <rect key={i} x={x} y={y} width={w} height={h} />
-      ))}
+      <path d={pathOf(name)} />
     </svg>
   );
 }

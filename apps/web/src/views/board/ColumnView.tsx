@@ -166,7 +166,9 @@ export const ColumnView = memo(function ColumnView({
     id: column.id,
     data: { type: 'column' },
     // A folded column still takes cards (they go to its end); unfold it to move it.
-    disabled: locked || readOnly ? true : { draggable: folded, droppable: false },
+    // A linked column (its Status, owned by GitHub) never moves but takes cards
+    // too: the drag finds the column under the pointer first, then its cards.
+    disabled: readOnly ? true : { draggable: locked || folded, droppable: false },
     transition: SHIFT,
   });
   const shown = visibleCards ?? column.cards;
@@ -381,7 +383,12 @@ export const ColumnView = memo(function ColumnView({
         )}
       </header>
 
-      <SortableContext items={shown.map((c) => c.id)} strategy={verticalListSortingStrategy}>
+      {/* The column's id names its cards' container: the board finds collisions column by column. */}
+      <SortableContext
+        id={column.id}
+        items={shown.map((c) => c.id)}
+        strategy={verticalListSortingStrategy}
+      >
         <ul className="-mx-1 flex min-h-8 flex-col gap-2.5 overflow-y-auto px-1 py-1">
           {shown.map((card) => {
             const mood = cardMood(card, column, isLastColumn, now);

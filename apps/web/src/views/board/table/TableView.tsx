@@ -11,7 +11,7 @@
  *
  * The header row and the card names stay in sight while the table scrolls.
  */
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   CARD_TITLE_MAX,
   GITHUB_TITLE_MAX,
@@ -87,6 +87,49 @@ function CommitInput({
   );
 }
 
+/**
+ * A cell select that builds its option list on first use (pointer, focus or a
+ * key) and until then holds only the chosen option. The options of 200 rows
+ * were a quarter of the table's nodes and slowed its opening (story 11). The
+ * pointer handler runs before the browser opens the list, so it opens full.
+ */
+function CellSelect({
+  value,
+  options,
+  label,
+  className = control,
+  onChange,
+}: {
+  value: string;
+  options: readonly { value: string; label: string }[];
+  label: string;
+  className?: string;
+  onChange: (value: string) => void;
+}) {
+  const [ready, setReady] = useState(false);
+  const wake = () => setReady(true);
+  // A value with no option shows the first one, as a full select would.
+  const chosen = options.filter((o) => o.value === value);
+  const shown = ready ? options : chosen.length ? chosen : options.slice(0, 1);
+  return (
+    <select
+      aria-label={label}
+      className={className}
+      value={value}
+      onPointerDown={wake}
+      onFocus={wake}
+      onKeyDown={wake}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      {shown.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 /** The card's labels; editable ones open a checklist of the board's labels. */
 function LabelsCell({
   board,
@@ -103,6 +146,36 @@ function LabelsCell({
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  // The checklist exists only while open: one per row, closed, made up a
+  // third of the table's nodes (story 11).
+  const [open, setOpen] = useState(false);
+  useLayoutEffect(() => {
+    // Closed: no measuring, or every row would force a layout as it mounts.
+    if (!open) return;
+    const el = menu.current;
+    const at = trigger.current?.getBoundingClientRect();
+    if (!el || !at) return;
+    // Under the cell, kept inside the window (the list is 14rem wide).
+    el.style.top = `${Math.min(at.bottom + 4, window.innerHeight - 40)}px`;
+    el.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - 232))}px`;
+    el.showPopover();
+    el.querySelector<HTMLElement>('input')?.focus();
+    // Closing with focus inside the list (Escape): focus goes back to the
+    // cell, not to the page. Checked before hiding, which moves it away.
+    const onBeforeToggle = (e: Event) => {
+      if ((e as ToggleEvent).newState === 'closed' && el.contains(document.activeElement))
+        trigger.current?.focus();
+    };
+    const onToggle = (e: Event) => {
+      if ((e as ToggleEvent).newState === 'closed') setOpen(false);
+    };
+    el.addEventListener('beforetoggle', onBeforeToggle);
+    el.addEventListener('toggle', onToggle);
+    return () => {
+      el.removeEventListener('beforetoggle', onBeforeToggle);
+      el.removeEventListener('toggle', onToggle);
+    };
+  }, [open]);
   const chosen = board.labels.filter((l) => card.labelIds.includes(l.id));
   const badges = chosen.length ? (
     <span className="flex flex-wrap gap-1">
@@ -117,16 +190,6 @@ function LabelsCell({
   );
   if (readOnly || !board.labels.length) return badges;
 
-  const open = () => {
-    const el = menu.current;
-    const at = trigger.current?.getBoundingClientRect();
-    if (!el || !at) return;
-    // Under the cell, kept inside the window (the list is 14rem wide).
-    el.style.top = `${Math.min(at.bottom + 4, window.innerHeight - 40)}px`;
-    el.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - 232))}px`;
-    el.showPopover();
-    el.querySelector<HTMLElement>('input')?.focus();
-  };
   const toggle = (labelId: string) =>
     ctrl().updateCard(board.id, card.id, {
       labelIds: card.labelIds.includes(labelId)
@@ -141,39 +204,42 @@ function LabelsCell({
         type="button"
         aria-label={label}
         aria-haspopup="dialog"
-        aria-controls={id}
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
         className="flex min-h-7 w-full items-center rounded-md border border-transparent px-1.5 text-left hover:border-line focus-visible:border-line"
-        onClick={open}
+        onClick={() => setOpen(true)}
       >
         {badges}
       </button>
-      <div
-        ref={menu}
-        id={id}
-        popover="auto"
-        role="dialog"
-        aria-label={label}
-        className="fixed m-0 max-h-72 w-56 flex-col gap-0.5 overflow-y-auto rounded-xl border border-line-soft bg-surface p-1.5 text-ink shadow-lift [&:popover-open]:flex"
-        style={{ inset: 'auto' }}
-      >
-        <p className="px-1.5 pb-1 text-xs text-muted">
-          {t('table.labelsFor', { card: card.title })}
-        </p>
-        {board.labels.map((l) => (
-          <label
-            key={l.id}
-            className="flex items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-surface-3/70"
-          >
-            <input
-              type="checkbox"
-              className="size-4 accent-[var(--accent)]"
-              checked={card.labelIds.includes(l.id)}
-              onChange={() => toggle(l.id)}
-            />
-            <Badge color={l.color}>{l.name}</Badge>
-          </label>
-        ))}
-      </div>
+      {open && (
+        <div
+          ref={menu}
+          id={id}
+          popover="auto"
+          role="dialog"
+          aria-label={label}
+          className="fixed m-0 max-h-72 w-56 flex-col gap-0.5 overflow-y-auto rounded-xl border border-line-soft bg-surface p-1.5 text-ink shadow-lift [&:popover-open]:flex"
+          style={{ inset: 'auto' }}
+        >
+          <p className="px-1.5 pb-1 text-xs text-muted">
+            {t('table.labelsFor', { card: card.title })}
+          </p>
+          {board.labels.map((l) => (
+            <label
+              key={l.id}
+              className="flex items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-surface-3/70"
+            >
+              <input
+                type="checkbox"
+                className="size-4 accent-[var(--accent)]"
+                checked={card.labelIds.includes(l.id)}
+                onChange={() => toggle(l.id)}
+              />
+              <Badge color={l.color}>{l.name}</Badge>
+            </label>
+          ))}
+        </div>
+      )}
     </>
   );
 }
@@ -220,19 +286,15 @@ function FieldCell({
       );
     case 'list':
       return (
-        <select
-          aria-label={label}
-          className={control}
+        <CellSelect
+          label={label}
           value={typeof value === 'string' ? value : ''}
-          onChange={(e) => set(e.target.value || null)}
-        >
-          <option value="">—</option>
-          {field.options.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: '', label: '—' },
+            ...field.options.map((o) => ({ value: o.id, label: o.name })),
+          ]}
+          onChange={(v) => set(v || null)}
+        />
       );
     case 'date':
       return (
@@ -324,6 +386,17 @@ export function TableView({
     })),
   ];
 
+  // Built once per render and shared by every row.
+  const columnOptions = board.columns.map((c) => ({ value: c.id, label: c.title }));
+  const priorityOptions = [
+    { value: '', label: '—' },
+    ...PrioritySchema.options.map((p) => ({ value: p, label: t(PRIORITY_META[p].label) })),
+  ];
+  const pointOptions = [
+    { value: '', label: '—' },
+    ...STORY_POINTS.map((p) => ({ value: String(p), label: String(p) })),
+  ];
+
   const cell = (row: (typeof rows)[number], col: ColumnDef): ReactNode => {
     const { card, column } = row;
     const label = `${col.label} · ${card.title}`;
@@ -359,21 +432,15 @@ export function TableView({
           column.title
         ) : (
           <span className="flex items-center gap-1">
-            <select
-              aria-label={label}
-              className={control}
+            <CellSelect
+              label={label}
               value={column.id}
-              onChange={(e) => {
-                const to = board.columns.find((c) => c.id === e.target.value);
+              options={columnOptions}
+              onChange={(v) => {
+                const to = board.columns.find((c) => c.id === v);
                 if (to) ctrl().moveCard(board.id, card.id, to.id, to.cards.length);
               }}
-            >
-              {board.columns.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
+            />
             {done && <PixelIcon name="check" size={12} className="shrink-0 text-muted" />}
           </span>
         );
@@ -381,23 +448,16 @@ export function TableView({
         return <LabelsCell board={board} card={card} label={label} readOnly={readOnly} />;
       case 'priority':
         return can(link?.fields.priority) ? (
-          <select
-            aria-label={label}
-            className={control}
+          <CellSelect
+            label={label}
             value={card.priority ?? ''}
-            onChange={(e) =>
+            options={priorityOptions}
+            onChange={(v) =>
               ctrl().updateCard(board.id, card.id, {
-                priority: e.target.value ? PrioritySchema.parse(e.target.value) : null,
+                priority: v ? PrioritySchema.parse(v) : null,
               })
             }
-          >
-            <option value="">—</option>
-            {PrioritySchema.options.map((p) => (
-              <option key={p} value={p}>
-                {t(PRIORITY_META[p].label)}
-              </option>
-            ))}
-          </select>
+          />
         ) : card.priority ? (
           <Badge color={PRIORITY_META[card.priority].color}>
             {t(PRIORITY_META[card.priority].label)}
@@ -407,25 +467,17 @@ export function TableView({
         );
       case 'points':
         return can(link?.fields.estimate) ? (
-          <select
-            aria-label={label}
+          <CellSelect
+            label={label}
             className={cx(control, 'tabular-nums')}
-            value={card.storyPoints ?? ''}
-            onChange={(e) =>
+            value={card.storyPoints === null ? '' : String(card.storyPoints)}
+            options={pointOptions}
+            onChange={(v) =>
               ctrl().updateCard(board.id, card.id, {
-                storyPoints: e.target.value
-                  ? StoryPointsSchema.parse(Number(e.target.value))
-                  : null,
+                storyPoints: v ? StoryPointsSchema.parse(Number(v)) : null,
               })
             }
-          >
-            <option value="">—</option>
-            {STORY_POINTS.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
+          />
         ) : (
           <span className="tabular-nums">{card.storyPoints ?? '—'}</span>
         );
@@ -434,24 +486,18 @@ export function TableView({
           return card.sprint ?? <span className="text-faint">—</span>;
         return link ? (
           // GitHub: the Project's iterations.
-          <select
-            aria-label={label}
-            className={control}
+          <CellSelect
+            label={label}
             value={card.sprint ?? ''}
-            onChange={(e) =>
-              ctrl().updateCard(board.id, card.id, { sprint: e.target.value || null })
-            }
-          >
-            <option value="">—</option>
-            {card.sprint && !link.iterations.some((i) => i.title === card.sprint) && (
-              <option value={card.sprint}>{card.sprint}</option>
-            )}
-            {link.iterations.map((i) => (
-              <option key={i.id} value={i.title}>
-                {i.title}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: '', label: '—' },
+              ...(card.sprint && !link.iterations.some((i) => i.title === card.sprint)
+                ? [{ value: card.sprint, label: card.sprint }]
+                : []),
+              ...link.iterations.map((i) => ({ value: i.title, label: i.title })),
+            ]}
+            onChange={(v) => ctrl().updateCard(board.id, card.id, { sprint: v || null })}
+          />
         ) : (
           <CommitInput
             label={label}

@@ -39,6 +39,16 @@ export class GithubController {
     res.redirect(await this.service.callback(code, state));
   };
 
+  /** Device Flow (desktop app): starts a sign-in and returns the code to show. */
+  deviceStart = async (_req: Request, res: Response) => {
+    res.json(await this.service.startDevice());
+  };
+
+  /** Device Flow: `{ status: 'pending' }` until the user approves, then the session id. */
+  devicePoll = async (req: Request<{ flow: string }>, res: Response) => {
+    res.json(await this.service.pollDevice(req.params.flow));
+  };
+
   me = async (req: Request, res: Response) => {
     res.json(await this.service.me(sessionOf(req)));
   };
@@ -99,10 +109,16 @@ export class GithubController {
 export const githubWebhookRoute = (controller: GithubController) =>
   Router().post('/', express.raw({ type: '*/*', limit: '5mb' }), controller.webhook);
 
-export function githubRoutes(controller: GithubController): Router {
-  return Router()
-    .get('/login', controller.login)
-    .get('/callback', controller.callback)
+/**
+ * GitHub routes. `device`: sign-in by code (Device Flow), only for the desktop
+ * app's local server. The public server signs in by redirect, and nobody can
+ * start flows with its App and fill its memory with them.
+ */
+export function githubRoutes(controller: GithubController, { device = false } = {}): Router {
+  const router = Router().get('/login', controller.login).get('/callback', controller.callback);
+  if (device)
+    router.post('/device', controller.deviceStart).post('/device/:flow', controller.devicePoll);
+  return router
     .get('/me', controller.me)
     .post('/logout', controller.logout)
     .get('/projects', controller.projects)

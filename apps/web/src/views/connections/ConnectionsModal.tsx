@@ -19,6 +19,7 @@ import {
 } from '../../integrations/slack';
 import { ProviderMark } from './ProviderMark';
 import { GithubProjectsModal } from './GithubProjectsModal';
+import { GithubCodeSignIn } from './GithubCodeSignIn';
 import { useGithub } from '../../controllers/githubController';
 import { useT, type MessageKey } from '../../i18n';
 
@@ -281,6 +282,7 @@ function GithubSection({ board }: { board: Board }) {
           </Button>
         )}
       </div>
+      <GithubCodeSignIn />
       <GithubProjectsModal open={picking} onClose={() => setPicking(false)} />
     </div>
   );

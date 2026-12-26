@@ -65,17 +65,67 @@ export const isMotionLite = () => document.documentElement.dataset.motion === 'l
 // ─── Decorative loops: run only where they are seen ──────────────────────────
 //
 // Infinite decorative animations (twinkles, snow, spiders…) cost main-thread
-// time every frame, even when nothing else moves. They are paused through the
+// time every frame, even when nothing else moves. They are stopped through the
 // Web Animations API (no style recalculation) while they cannot be enjoyed:
 // behind a modal, during a drag, or scrolled out of view.
+//
+// Stopped means cancelled, then played again: a paused transform animation
+// keeps its compositor layer. On a board with dozens of cobweb spiders, those
+// layers (and the ones they force by overlapping) made every drag frame
+// re-layer the whole board (story 11). Loops still in sight (drag, modal) are
+// frozen where they are first, so nothing jumps to its unanimated base.
 
 const isLoop = (a: Animation) => a.effect?.getTiming().iterations === Infinity;
 
-let holds = 0;
-const held = new Set<Animation>();
+/** Keys of a keyframe that are not CSS properties. */
+const KEYFRAME_META = new Set(['offset', 'computedOffset', 'easing', 'composite']);
+const cssName = (key: string) =>
+  key.startsWith('--')
+    ? key
+    : key === 'cssFloat'
+      ? 'float'
+      : key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
 /**
- * Pauses every running decorative loop on the page (except inside an open
+ * Stops a loop that is still in sight where it is: its current look is written
+ * inline, then it is cancelled. Without that, cancelling would drop each
+ * decoration to its unanimated base (a bat to the left edge, a snowflake to the
+ * top row). Pseudo-elements take no inline style: those only pause (a few
+ * layers stay). Returns the thaw: it puts the element's own inline style back
+ * and, with `play`, goes on from the same moment (no restart from frame 0).
+ */
+function freeze(a: Animation): (play: boolean) => void {
+  const effect = a.effect as KeyframeEffect | null;
+  const el = effect?.target;
+  if (!effect || effect.pseudoElement || !(el instanceof HTMLElement || el instanceof SVGElement)) {
+    a.pause();
+    return (play) => play && a.play();
+  }
+  const time = a.currentTime;
+  const props = [...new Set(effect.getKeyframes().flatMap((k) => Object.keys(k)))]
+    .filter((k) => !KEYFRAME_META.has(k))
+    .map(cssName);
+  const before = props.map((p) => el.style.getPropertyValue(p));
+  try {
+    a.commitStyles();
+  } catch {
+    // Not rendered (display: none…): nobody sees it jump.
+  }
+  a.cancel();
+  return (play) => {
+    props.forEach((p, i) => el.style.setProperty(p, before[i] ?? ''));
+    if (!play) return;
+    a.play();
+    a.currentTime = time;
+  };
+}
+
+let holds = 0;
+/** Loops stopped by holdLoops, with their thaw. */
+const held = new Map<Animation, (play: boolean) => void>();
+
+/**
+ * Stops every running decorative loop on the page (except inside an open
  * dialog) until the returned function is called. Holds nest.
  */
 export function holdLoops(): () => void {
@@ -83,8 +133,7 @@ export function holdLoops(): () => void {
     for (const a of document.getAnimations()) {
       const target = (a.effect as KeyframeEffect | null)?.target;
       if (a.playState === 'running' && isLoop(a) && !target?.closest('dialog[open]')) {
-        a.pause();
-        held.add(a);
+        held.set(a, freeze(a));
       }
     }
   }
@@ -93,30 +142,43 @@ export function holdLoops(): () => void {
     if (released) return;
     released = true;
     if (--holds > 0) return;
-    for (const a of held) a.play();
+    for (const [a, thaw] of held) {
+      // A loop in a column that scrolled away meanwhile waits until it is seen.
+      const target = (a.effect as KeyframeEffect | null)?.target;
+      const away = target && [...offscreen.keys()].find((el) => el.contains(target));
+      thaw(!away);
+      if (away) offscreen.get(away)!.push(a);
+    }
     held.clear();
   };
 }
 
-const offscreen = new WeakSet<Element>();
+/**
+ * Loops stopped while their element is out of view, by element. A cancelled
+ * animation is no longer listed by getAnimations, so they are kept here.
+ */
+const offscreen = new Map<Element, Animation[]>();
 const seen =
   typeof IntersectionObserver === 'function'
     ? new IntersectionObserver((entries) => {
         for (const { target, isIntersecting } of entries) {
           if (isIntersecting === !offscreen.has(target)) continue;
-          if (isIntersecting) offscreen.delete(target);
-          else offscreen.add(target);
-          for (const a of target.getAnimations({ subtree: true })) {
-            // A loop paused by holdLoops stays with it.
-            if (!isLoop(a) || held.has(a)) continue;
-            if (isIntersecting) a.play();
-            else a.pause();
+          if (isIntersecting) {
+            // A loop stopped by holdLoops starts again with it.
+            for (const a of offscreen.get(target)!) if (!held.has(a)) a.play();
+            offscreen.delete(target);
+          } else {
+            const loops = target
+              .getAnimations({ subtree: true })
+              .filter((a) => isLoop(a) && !held.has(a));
+            for (const a of loops) a.cancel();
+            offscreen.set(target, loops);
           }
         }
       })
     : null;
 
-/** Pauses the decorative loops inside `el` while it is out of view (columns of a wide board). */
+/** Stops the decorative loops inside `el` while it is out of view (columns of a wide board). */
 export function pauseLoopsOffscreen(el: Element): () => void {
   if (!seen) return () => {};
   seen.observe(el);

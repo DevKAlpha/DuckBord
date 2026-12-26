@@ -20,6 +20,7 @@ import {
   pointerWithin,
   useSensor,
   useSensors,
+  type Collision,
   type CollisionDetection,
   type DropAnimation,
   type Modifier,
@@ -86,8 +87,15 @@ const kindOf = (data: { current?: Record<string, unknown> } | undefined): DragKi
 /**
  * Collision strategy:
  *  - columns: nearest column center (horizontal reorder),
- *  - cards: what is under the pointer, preferring cards over their column,
- *    falling back to the closest corners (keyboard drags have no pointer).
+ *  - cards: what is under the pointer, preferring cards over their column.
+ *    The column under the pointer is found first and then only its cards are
+ *    checked: testing every card on each move read the scroll position of
+ *    their containers hundreds of times per frame (story 11).
+ *  - between two columns (or above or below them): the column nearest to the
+ *    pointer. Columns do not move when cards do, so the answer holds. The
+ *    closest card corners flipped between the two columns after each move,
+ *    and the card jumped back and forth until React gave up (blank page).
+ *  - keyboard drags have no pointer: the closest corners.
  */
 const collisionDetection: CollisionDetection = (args) => {
   if (kindOf(args.active.data) === 'column') {
@@ -96,14 +104,29 @@ const collisionDetection: CollisionDetection = (args) => {
       droppableContainers: args.droppableContainers.filter((c) => kindOf(c.data) === 'column'),
     });
   }
-  const hits = pointerWithin(args);
-  if (hits.length) {
-    const cardHits = hits.filter(
-      (h) => kindOf(args.droppableContainers.find((c) => c.id === h.id)?.data) === 'card',
+  const columns = args.droppableContainers.filter((c) => kindOf(c.data) === 'column');
+  const [column] = pointerWithin({ ...args, droppableContainers: columns });
+  if (column) {
+    const cards = args.droppableContainers.filter(
+      (c) =>
+        kindOf(c.data) === 'card' &&
+        (c.data.current?.sortable as { containerId?: unknown } | undefined)?.containerId ===
+          column.id,
     );
-    return cardHits.length ? cardHits : hits;
+    const cardHits = pointerWithin({ ...args, droppableContainers: cards });
+    return cardHits.length ? cardHits : [column];
   }
-  return closestCorners(args);
+  const pointer = args.pointerCoordinates;
+  if (!pointer) return closestCorners(args);
+  let nearest: Collision | null = null;
+  for (const c of columns) {
+    const rect = args.droppableRects.get(c.id);
+    if (!rect) continue;
+    const distance = Math.abs(rect.left + rect.width / 2 - pointer.x);
+    if (!nearest || distance < (nearest.data?.value as number))
+      nearest = { id: c.id, data: { droppableContainer: c, value: distance } };
+  }
+  return nearest ? [nearest] : [];
 };
 
 /**
@@ -210,8 +233,20 @@ export function BoardCanvas({
   const scrollRef = useRef<HTMLDivElement>(null);
   const positions = useRef<FlipPositions>(new Map());
   useLayoutEffect(() => {
-    if (!scrollRef.current || activeId !== null) return;
-    positions.current = flip(scrollRef.current, positions.current, { animate: true });
+    const el = scrollRef.current;
+    if (!el || activeId !== null) return;
+    if (positions.current.size === 0) {
+      // First render: nothing to animate yet. Measuring here forced the whole
+      // board's first layout inside React's commit, one long task (story 11).
+      // Two frames later the layout is done and the reads are cheap.
+      let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          positions.current = flip(el, positions.current, { animate: false });
+        });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    positions.current = flip(el, positions.current, { animate: true });
   });
   /** Where everything sits right now (the drag preview included): the FLIP starting point. */
   const measure = () => {

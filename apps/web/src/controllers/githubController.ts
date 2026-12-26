@@ -16,8 +16,10 @@ import {
   GithubApiError,
   githubApi,
   githubSession,
+  SIGN_IN_WITH_CODE,
   watchProject,
-  type GithubProjectSummary,
+  type DeviceSignIn,
+  type GithubProjectList,
 } from '../integrations/github/client';
 import { setGithubSink, useBoardController } from './boardController';
 import { t } from '../i18n';
@@ -32,11 +34,16 @@ interface GithubState {
   busy: boolean;
   error: string | null;
   sync: SyncState;
+  /** Desktop app: the code to type on github.com while a sign-in waits. */
+  device: DeviceSignIn | null;
   /** Loads the signed-in user, if a session exists. */
   init: () => Promise<void>;
+  /** A popup on the web; a code typed on github.com in the desktop app (Device Flow). */
   signIn: () => Promise<void>;
+  /** Gives up a sign-in by code. */
+  cancelSignIn: () => void;
   signOut: () => Promise<void>;
-  listProjects: () => Promise<{ projects: GithubProjectSummary[]; installUrl: string }>;
+  listProjects: () => Promise<GithubProjectList>;
   /** Opens a Project as a board (creates it the first time). Returns the board id. */
   openProject: (projectId: string) => Promise<string>;
   /** Keeps a linked board in sync while it is on screen. Returns the stop function. */
@@ -53,6 +60,9 @@ const boardById = (id: string) => boards().find((b) => b.id === id);
 
 const message = (e: unknown) =>
   e instanceof GithubApiError || e instanceof Error ? e.message : t('github.error');
+
+/** The sign-in by code in progress, to cancel it. */
+let codeSignIn: AbortController | null = null;
 
 /** Ops waiting or running per board; snapshots only land when it reaches 0. */
 const pending = new Map<string, number>();
@@ -106,6 +116,7 @@ export const useGithub = create<GithubState>((set, get) => {
     busy: false,
     error: null,
     sync: 'off',
+    device: null,
 
     init: async () => {
       if (!GITHUB_API || !githubSession() || get().user) return;
@@ -117,15 +128,33 @@ export const useGithub = create<GithubState>((set, get) => {
     },
 
     signIn: async () => {
+      if (get().busy) return;
       set({ busy: true, error: null });
+      const abort = (codeSignIn = new AbortController());
       try {
-        await githubApi.signIn();
+        if (SIGN_IN_WITH_CODE) {
+          await githubApi.signInWithCode((device) => set({ device }), abort.signal);
+        } else {
+          await githubApi.signIn();
+        }
         set({ user: await githubApi.me() });
       } catch (e) {
-        set({ error: message(e) });
+        // Cancelled by the user: nothing to report.
+        if (!abort.signal.aborted) set({ error: message(e) });
       } finally {
-        set({ busy: false });
+        // A cancelled sign-in must not clear the one started after it.
+        if (codeSignIn === abort) {
+          codeSignIn = null;
+          set({ busy: false, device: null });
+        }
       }
+    },
+
+    cancelSignIn: () => {
+      codeSignIn?.abort();
+      codeSignIn = null;
+      // The check in progress ends on its own; the code goes away now.
+      set({ device: null, busy: false });
     },
 
     signOut: async () => {

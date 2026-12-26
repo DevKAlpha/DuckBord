@@ -816,9 +816,16 @@ export const en: Messages = {
   'github.bringMany': 'Bring {n} Projects',
   'github.bringOne': 'Bring Project',
   'github.install': 'Missing a Project? Install the App in another organization or repository',
+  'github.access': 'Missing a Project? Check on GitHub which organizations DuckBord can reach',
   'github.connectAccount': 'Connect your GitHub account.',
   'github.noConnection': 'No connection to the DuckBord server.',
   'github.noSession': 'GitHub did not return the session.',
+  'github.codeIntro': 'Type this code on GitHub to connect your account:',
+  'github.codeOpen': 'Copy code and open GitHub',
+  'github.codeWaiting': 'Waiting for you to approve it on GitHub…',
+  'github.codeExpired': 'The code expired. Connect again to get a new one.',
+  'github.codeDenied': 'The sign-in was cancelled on GitHub.',
+  'github.codeCancelled': 'Sign-in cancelled.',
 
   // --- whiteboard (story 24) ----------------------------------------------------
   'sketch.title': 'Whiteboard',

@@ -810,9 +810,16 @@ export const ko: Messages = {
   'github.bringMany': 'Project {n}개 가져오기',
   'github.bringOne': 'Project 가져오기',
   'github.install': 'Project가 없나요? 다른 조직이나 저장소에 App을 설치하세요',
+  'github.access': 'Project가 없나요? GitHub에서 DuckBord가 접근할 수 있는 조직을 확인하세요',
   'github.connectAccount': 'GitHub 계정을 연결하세요.',
   'github.noConnection': 'DuckBord 서버에 연결할 수 없어요.',
   'github.noSession': 'GitHub가 세션을 돌려주지 않았어요.',
+  'github.codeIntro': 'GitHub에서 이 코드를 입력하면 계정이 연결돼요:',
+  'github.codeOpen': '코드 복사하고 GitHub 열기',
+  'github.codeWaiting': 'GitHub에서 승인하기를 기다리고 있어요…',
+  'github.codeExpired': '코드가 만료됐어요. 다시 연결해서 새 코드를 받으세요.',
+  'github.codeDenied': 'GitHub에서 로그인이 취소됐어요.',
+  'github.codeCancelled': '로그인을 취소했어요.',
 
   // --- whiteboard (story 24) ----------------------------------------------------
   'sketch.title': '화이트보드',

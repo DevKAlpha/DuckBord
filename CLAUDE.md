@@ -3,12 +3,14 @@
 DuckBord es una app de tableros Kanban (tipo Trello o Jira) para usuarios **técnicos y no técnicos**. La entrada debe ser muy fácil: un onboarding por perfil y plantilla. La app debe sentirse bien de usar. Más adelante se integrará con agentes de IA, GitHub, suites de Google y Microsoft, y herramientas DevOps.
 
 **Nombre**: el nombre oficial es **DuckBord** (repo `DevKAlpha/DuckBord`, web `https://devkalpha.github.io/DuckBord/`). Antes se llamaba Devbord. Los identificadores internos siguen como `devbord` a propósito y **no se renombran**:
+
 - los paquetes `@devbord/*`;
 - las claves `devbord:*` de localStorage y la base IndexedDB, porque cambiarlas pierde los tableros y preferencias guardados;
 - el formato de archivo `devbord.board`, para que se sigan importando las exportaciones viejas;
 - la sala del estanque y el canal OAuth `devbord-oauth`.
 
 ## Reglas de arquitectura (del usuario, no negociables)
+
 1. Stack: **React + Node.js + Tailwind CSS + TypeScript**.
 2. Acceso actual: **GitHub Pages** (solo estático). El backend Node no corre en Pages.
 3. Patrón **MVC** en web y en API.
@@ -20,6 +22,7 @@ DuckBord es una app de tableros Kanban (tipo Trello o Jira) para usuarios **téc
 9. Compatibilidad futura con las APIs de **GitHub, Google y Microsoft** (y sus suites).
 
 ## Estructura
+
 ```
 apps/web        React SPA (Vite). Se publica en GitHub Pages.
 apps/api        Node + Express. Corre en Docker/Dokploy, no en Pages.
@@ -29,6 +32,7 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
 ```
 
 ### MVC en `apps/web/src`
+
 - `models/`: entidades y **repositorios**. `BoardRepository` es la interfaz. Hoy se usa `IndexedDbBoardRepository`. `HttpBoardRepository` reemplazará al anterior cuando la API esté desplegada (se cambia en `models/repositories/index.ts`).
 - `controllers/`: stores Zustand y hooks. Toda la lógica de negocio va aquí.
 - `views/`: componentes React **presentacionales**. Nunca importan repositorios ni Dexie.
@@ -52,7 +56,7 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   - Rompe la compatibilidad con 0.2B-pre y anteriores: no se encuentran en la sala hasta actualizar (los datos se fusionan al volver a verse).
 - **Personas asignadas** (historia 39, solo tableros de equipo): la identidad tiene un `id` estable (`identityController`, `devbord:identity`). `Board.members` recuerda a quien abrió el tablero (`joinTeam` → `upsertMember`, desde `BoardPage`) y `Card.assignees` guarda sus ids (máx. 10). En Yjs, los miembros van en el mapa raíz `members` (una clave por persona, nunca se borra), para que dos personas que entran a la vez no se pisen; `collabController` relee el tablero cuando cambia. Avatares en la tarjeta (`Avatar small` de `TeamBar`), fila "Personas" con "Asignarme" en el detalle y filtro "Asignadas a mí" (`CardFilter.mine`, `cardMatches(..., me)`). Los tableros vinculados siguen con los asignados de GitHub.
 - `views/sketch/` + `models/sketch/` + `controllers/sketchController.ts`: **pizarra** superpuesta al tablero (trazos, formas, texto y notas adhesivas). Vive en un documento Yjs: local para tableros individuales (`docStore`, clave `sketch:<id>`) y dentro del documento de colaboración para los de equipo, así se sincroniza en vivo por la misma sesión. Deshacer con `Y.UndoManager` (solo lo propio). Se carga bajo demanda. Aspecto de Excalidraw (historia 24): los trazos se dibujan a mano (`views/sketch/render.ts`: rough.js para formas, iconos y pasos, con una semilla por trazo para que se vean igual en todas las pantallas; perfect-freehand para lápiz y marcador), papel de puntos y texto con fuente a mano (Shantell Sans, Gaegu para coreano, se pide al abrir la pizarra). Herramientas: seleccionar (mover, redimensionar por las esquinas, cambiar estilo, duplicar, borrar), lápiz, marcador, línea, flecha, rectángulo, rombo, círculo, texto, nota, iconos propios de DuckBord (`views/sketch/icons.ts`), pasos numerados, borrador y láser. Panel de estilo (`StylePanel`): color, grosor, línea, trazo a mano y relleno; con selección cambia lo seleccionado. Atajos como Excalidraw (V, P, L, A, R, D, O, T, K…). Los tableros individuales tienen **varias pizarras** (`SketchBook`, lista en `sketch.sheets` del mismo documento) con selector; los de equipo comparten **una sola** pizarra a propósito (sin selector, para no desorientar al equipo). En equipo, la presencia lleva el puntero de la pizarra (`pen`, con `laser`) y la nota que cada uno edita (`editingNote`).
-- **Escritorio** (historia 27, `apps/desktop`, guía en `docs/escritorio.md`): Electron carga la web compilada (`npm run web -w @devbord/desktop` la copia a `apps/desktop/web`) desde el esquema propio `duckbord://app` (origen real: localStorage, módulos y fetch funcionan como en la web). El preload expone `window.duckbord` (`DesktopBridge` en shared): `models/desktop.ts` lo detecta, y entonces `DesktopBoardRepository` y `docStore` guardan en SQLite (`apps/desktop/src/store.ts`, `node:sqlite`, sin módulos nativos; migraciones con `PRAGMA user_version`, solo se añaden pasos). Datos en la carpeta del usuario (`%APPDATA%\DuckBord`), nunca en la del programa. Registro de errores en `logs/duckbord.log` (`src/log.ts`: errores del proceso principal, de la base, de la página con su stack y avisos de consola; rota al pasar 1 MB). Menús y corrector nativo siguen el idioma de la web (`setLocale`). Ventana con `contextIsolation` + `sandbox`; los enlaces se abren en el navegador. Instalador de Windows por defecto en `Program Files (x86)\DuckBord` (`resources/installer.nsh`), por pedido del usuario. Electron va fijado a una versión exacta (electron-builder lo exige). La versión pública es `displayVersion` en `apps/desktop/package.json` (0.2C-pre: nombres de los instaladores, etiqueta, Release y Acerca de); `version` sigue numérica (0.2.2) porque npm y el instalador de Windows lo exigen. Una etiqueta con guion (`v0.2C-pre`) se publica como pre-release. Configuración del instalador en `apps/desktop/electron-builder.ts`. Instaladores de los 3 sistemas con `.github/workflows/desktop.yml`; una etiqueta `v*` los publica en GitHub Releases.
+- **Escritorio** (historia 27, `apps/desktop`, guía en `docs/escritorio.md`): Electron carga la web compilada (`npm run web -w @devbord/desktop` la copia a `apps/desktop/web`) desde el esquema propio `duckbord://app` (origen real: localStorage, módulos y fetch funcionan como en la web). El preload expone `window.duckbord` (`DesktopBridge` en shared): `models/desktop.ts` lo detecta, y entonces `DesktopBoardRepository` y `docStore` guardan en SQLite (`apps/desktop/src/store.ts`, `node:sqlite`, sin módulos nativos; migraciones con `PRAGMA user_version`, solo se añaden pasos). Datos en la carpeta del usuario (`%APPDATA%\DuckBord`), nunca en la del programa. Registro de errores en `logs/duckbord.log` (`src/log.ts`: errores del proceso principal, de la base, de la página con su stack y avisos de consola; rota al pasar 1 MB). Menús y corrector nativo siguen el idioma de la web (`setLocale`). Ventana con `contextIsolation` + `sandbox`; los enlaces se abren en el navegador. Instalador de Windows por defecto en `Program Files (x86)\DuckBord` (`resources/installer.nsh`), por pedido del usuario. Electron va fijado a una versión exacta (electron-builder lo exige). La versión pública es `displayVersion` en `apps/desktop/package.json` (0.2A: nombres de los instaladores, etiqueta, Release y Acerca de); `version` sigue numérica (0.2.3) porque npm y el instalador de Windows lo exigen. Una etiqueta con guion (`v0.2C-pre`) se publica como pre-release. Configuración del instalador en `apps/desktop/electron-builder.ts`. Instaladores de los 3 sistemas con `.github/workflows/desktop.yml`; una etiqueta `v*` los publica en GitHub Releases.
 - Tableros **individuales** y **de equipo** se eligen al crear (`Board.mode`) y nunca se mezclan: se listan por separado.
 - **Importar de Trello** (historia 28): el botón "Importar JSON" del inicio también acepta la exportación JSON de un tablero de Trello. `models/boardFile.parseBoardFile` la reconoce (`isTrelloBoard`) y `models/trello.ts` la convierte (puro, con tests):
   - listas abiertas → columnas, con `softLimit` como WIP;
@@ -61,12 +65,15 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   - campos "Story points" y "Priority" (con `snapPoints`/`priorityOf` de shared).
 
   La fecha de inicio y el recordatorio (`dueReminder`, al valor de `REMINDER_DAYS` más cercano) también se importan. Lo archivado, los miembros y los comentarios no. El tablero toma el perfil preferido, o técnico si trae puntos o prioridad.
+
 - **Guardar como plantilla** (historia 45): "Exportar → Guardar como plantilla…" (`views/board/SaveTemplateModal`, con "Deshacer" al guardar). `templates/fromBoard.ts` (puro, con tests) convierte el tablero en un `BoardTemplate`: columnas (WIP, descripción y color), etiquetas, campos, `cardTemplate` y hasta 100 tarjetas modelo, con las fechas relativas (`dueInDays`, `startInDays`) y las subtareas sin marcar. No guarda comentarios, actividad, personas, espejos ni automatizaciones. Se guardan en este dispositivo (`models/userTemplates`, `devbord:templates`, máx. 10) y salen en "Mis plantillas" de `NewBoardModal` (`controllers/templatesController`), con su perfil bloqueado y botón para eliminarlas.
 
 ### MVC en `apps/api/src`
+
 `routes → controllers → services → models`. La validación usa los schemas de `@devbord/shared`.
 
 ### GitHub Projects (estilo Zenhub)
+
 - Un tablero con `Board.github` es **espejo de un Project v2**, y GitHub es la fuente de verdad. Los ids se reutilizan: `Column.id` = opción de Status (`none` = sin estado), `Card.id` = item del Project, `Label.id` = etiqueta del repo.
 - API (`apps/api/src/github`):
   - Inicia sesión con la GitHub App (OAuth de usuario). La web solo guarda un id de sesión opaco; los tokens se guardan cifrados en SQLite (`node:sqlite`, `DATA_DIR`).
@@ -74,27 +81,35 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   - `ProjectOps` valida las ops con zod y las escribe por GraphQL como el usuario.
   - `LiveHub` avisa por SSE. Lo disparan los webhooks firmados y un sondeo de los Projects abiertos.
   - `GITHUB_FAKE=1` levanta un GitHub en memoria para tests y pruebas locales.
+  - Inicio de sesión con código (Device Flow, `POST /api/github/device` y `/device/:flow`): sin Client secret. GitHub se consulta como mucho una vez por su intervalo.
+- **Escritorio sin servidor** (historia 19):
+  - `apps/desktop/src/githubServer.ts` corre solo el módulo de GitHub (`localApp.ts`) en 127.0.0.1. `main.ts` le reenvía `duckbord://app/api/github/…` (mismo origen, sin CORS). El puerto exige una clave aleatoria y el Host exacto.
+  - Usa una **OAuth App** (`Ov23lizo0fxxX37iVIvA`, slug vacío), no una GitHub App: solo la OAuth App llega a los Projects de una cuenta personal. Permisos `repo read:org project`; el enlace "¿Falta un Project?" lleva a su página en los ajustes del usuario (`accessUrl`, `oauthApp`).
+  - Client ID en `apps/desktop/package.json` (`githubApp`), o `DUCKBORD_GITHUB_CLIENT_ID`; `DUCKBORD_GITHUB_FAKE=1` usa el GitHub falso. Sin Client ID, GitHub sale sin configurar.
+  - Tokens en `github.db`, cifrados con una clave que guarda `safeStorage` (`github.key`). Sondeo cada 30 s, sin webhooks.
+  - La web lo detecta con `window.duckbord.github` (`GITHUB_API` = su origen) y entra con código (`views/connections/GithubCodeSignIn`) en vez de popup.
 - Web:
-  - `controllers/githubController` hace el sign-in en popup, encola las ops en orden y aplica los snapshots con `mergeSnapshot` (shared), que conserva lo que solo existe en DuckBord.
+  - `controllers/githubController` hace el sign-in (popup en la web, código en escritorio), encola las ops en orden y aplica los snapshots con `mergeSnapshot` (shared), que conserva lo que solo existe en DuckBord.
   - `boardController` le pasa las ops de cada intent mediante `setGithubSink`. Solo manda los campos que cambiaron.
   - Las columnas de un tablero vinculado no se editan en DuckBord (son el campo Status y se editan en GitHub).
 - Guía de configuración (GitHub App, variables, despliegue): `docs/github.md`.
 
 ## Git
+
 - Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, `ci:`).
 - **Ramas por apartado** (permanentes, una por área de la app). Todo cambio se hace en la rama de su área y **se hace push a esa rama directamente**, sin preguntar:
-  | Rama | Apartado |
-  |---|---|
-  | `area/shared` | `packages/shared`: modelo de dominio, schemas, operaciones puras |
-  | `area/design` | `apps/web/src/design` + `views/cursor`: tokens, componentes base, animaciones, cursor pixel |
-  | `area/board` | `views/board`, `controllers/boardController`: tablero, columnas, tarjetas, DnD, estados |
-  | `area/boards` | `views/pages`, `views/components`, `templates`, `models/boardFile`: inicio, onboarding, plantillas, importar/exportar |
-  | `area/collab` | `models/collab`, `views/team`, `controllers/collab*`, `controllers/identity*`: tableros de equipo en tiempo real |
-  | `area/sketch` | `views/sketch`, `models/sketch`, `controllers/sketchController`: pizarra y notas adhesivas |
-  | `area/integrations` | `integrations/`, `controllers/connections*`, `views/connections`: Google, Microsoft, Slack |
-  | `area/api` | `apps/api` (incluye el módulo GitHub `apps/api/src/github`) |
-  | `area/desktop` | `apps/desktop`, `models/desktop.ts`, `models/repositories/DesktopBoardRepository.ts`: app de escritorio e instaladores |
-  | `area/infra` | Docker, CI/CD, configuración, documentación |
+  | Rama                | Apartado                                                                                                               |
+  | ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+  | `area/shared`       | `packages/shared`: modelo de dominio, schemas, operaciones puras                                                       |
+  | `area/design`       | `apps/web/src/design` + `views/cursor`: tokens, componentes base, animaciones, cursor pixel                            |
+  | `area/board`        | `views/board`, `controllers/boardController`: tablero, columnas, tarjetas, DnD, estados                                |
+  | `area/boards`       | `views/pages`, `views/components`, `templates`, `models/boardFile`: inicio, onboarding, plantillas, importar/exportar  |
+  | `area/collab`       | `models/collab`, `views/team`, `controllers/collab*`, `controllers/identity*`: tableros de equipo en tiempo real       |
+  | `area/sketch`       | `views/sketch`, `models/sketch`, `controllers/sketchController`: pizarra y notas adhesivas                             |
+  | `area/integrations` | `integrations/`, `controllers/connections*`, `views/connections`: Google, Microsoft, Slack                             |
+  | `area/api`          | `apps/api` (incluye el módulo GitHub `apps/api/src/github`)                                                            |
+  | `area/desktop`      | `apps/desktop`, `models/desktop.ts`, `models/repositories/DesktopBoardRepository.ts`: app de escritorio e instaladores |
+  | `area/infra`        | Docker, CI/CD, configuración, documentación                                                                            |
 - Un cambio que toca varias áreas va en la rama del área principal y se menciona en el commit.
 - Flujo: `area/*` (push directo) → merge `--no-ff` a **`develop`** (integración; el CI corre en cada push) → **`main` = producción**.
 - Antes de empezar en un área: `git switch area/<x> && git merge develop`, para partir de lo último integrado.
@@ -103,13 +118,19 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
 - **Sin atribución de IA**: nunca añadir `Co-Authored-By` ni "Generated with Claude Code" en commits o PRs. El único autor es la cuenta del usuario (DevKAlpha).
 
 ## Código
+
 - TypeScript `strict`. Nada de `any` salvo con un comentario que lo justifique.
 - JSDoc en los exports públicos. Los comentarios explican el **por qué**, no el qué.
 - Accesibilidad: todo lo arrastrable también se opera con teclado (dnd-kit KeyboardSensor). Usar labels y foco visible.
 - Mobile-first. Pantallas de portátil: el inicio y el Calendario hacen un solo scroll bajo la barra superior; el Kanban deja la cabecera fija y cada columna con su scroll; la Tabla y el Timeline, la cabecera fija y su propio scroll; el Dashboard, un solo scroll como el Calendario. Por debajo de 1800 px de ancho, la barra del tablero solo muestra iconos (`ToolButton` en `BoardPage`, `compact` en `ExportMenu`; el nombre queda como `aria-label` y pista del cursor). La variante `short:` de Tailwind (`tokens.css`, ≤820 px de alto) ajusta los rellenos. En el móvil, el logo de la barra superior es solo el pato (`Logo compact`).
-- Animaciones: usar los helpers de `design/motion.ts` (`animateIn/Out/Land/Flash/Shake`, `flip`). Solo `transform`/`opacity`/`clip-path` y `steps()`. **Todo efecto queda dentro de la caja de su elemento** (las listas hacen scroll y recortan): nada de escalar hacia fuera, brillos ni sombras difusas; para chispas o destellos usar `pixelBurst`/`animateFlash`, que dibujan en una capa recortada a la tarjeta. Sombras pixel duras (`shadow-pixel`, `shadow-lift`). Respetar `html[data-motion="lite"]` (solo hardware modesto; el ajuste "reducir movimiento" del SO no las apaga, decisión de producto): nada de bucles decorativos ni filtros en lite. Lite se activa solo para la sesión si se miden menos de ~40 fps (`watchMotion` en `controllers/motionController`). Los bucles decorativos se pausan con la Web Animations API cuando no se ven: detrás de un modal y al arrastrar (`holdLoops`), y en columnas fuera de pantalla (`pauseLoopsOffscreen`). Medir antes de optimizar: coste de main thread con Edge headless y CDP (`Performance.getMetrics`).
+- Animaciones: usar los helpers de `design/motion.ts` (`animateIn/Out/Land/Flash/Shake`, `flip`). Solo `transform`/`opacity`/`clip-path` y `steps()`. **Todo efecto queda dentro de la caja de su elemento** (las listas hacen scroll y recortan): nada de escalar hacia fuera, brillos ni sombras difusas; para chispas o destellos usar `pixelBurst`/`animateFlash`, que dibujan en una capa recortada a la tarjeta. Sombras pixel duras (`shadow-pixel`, `shadow-lift`). Respetar `html[data-motion="lite"]` (solo hardware modesto; el ajuste "reducir movimiento" del SO no las apaga, decisión de producto): nada de bucles decorativos ni filtros en lite. Lite se activa solo para la sesión si se miden menos de ~40 fps (`watchMotion` en `controllers/motionController`). Los bucles decorativos se detienen con la Web Animations API cuando no se ven: detrás de un modal y al arrastrar (`holdLoops`), y en columnas fuera de pantalla (`pauseLoopsOffscreen`). Se cancelan y se vuelven a reproducir, no se pausan: una animación de transform en pausa conserva su capa del compositor, y las arañas de las telarañas hacían re-componer todo el tablero en cada fotograma del arrastre. Medir antes de optimizar: coste de main thread con Edge headless y CDP (`Performance.getMetrics`).
+- **Rendimiento** (historia 11): `node scripts/perf/measure.mjs` (tras `npm run build -w @devbord/web`) sirve la compilación y la abre en Edge o Chrome headless con la CPU 4× más lenta. Mide el JS hasta que se ve el inicio, el chunk principal, abrir un tablero de 200 tarjetas (tiempo, tarea más larga y nodos del DOM), arrastrar una tarjeta (fps) y el inicio en reposo y con la pestaña oculta. `--cpu 1` mide sin ralentizar, `--profile` guarda perfiles de CPU y `--trace` el tiempo de estilo, layout y pintado. Con otras cargas en la máquina los tiempos varían mucho: comparar alternando antes y después, y fiarse de los nodos, los kB y el tiempo de CPU del hilo principal (`tdur` de la traza), que casi no dependen de la carga. Vista Tabla: la lista de etiquetas de una celda solo existe abierta y los selectores crean sus opciones al primer uso (`CellSelect`).
+  - Los sprites pixel se dibujan con un `<path>` por color (`design/pixelPath.ts`), nunca un `<rect>` por píxel: las telarañas llevaban el tablero de prueba a 25 600 nodos (hoy 5 300).
+  - La pantalla del tablero (`BoardPage`, con las vistas y dnd-kit) y la bandeja se cargan bajo demanda; `App` descarga `BoardPage` 2 s después de mostrar el inicio, así abrir un tablero no espera a la red.
+  - Las colisiones del arrastre buscan primero la columna bajo el puntero y luego solo sus tarjetas (`SortableContext id={column.id}`). FLIP no mide en el primer render del tablero: espera dos fotogramas.
+  - Probado y descartado: `content-visibility: auto` en las tarjetas abre antes, pero alarga el inicio del arrastre (de ~100 a ~600 ms).
 - **Recorrido** (botón en el tablero): cada tarjeta guarda las columnas por las que pasa (`Card.trail`, últimas 50; `cardTrail` en shared rellena las antiguas). `views/board/journey.ts` calcula los movimientos (puro, con tests) y `JourneyModal` dibuja el diagrama pixel (adelante arriba, atrás abajo) y el recorrido de cada tarjeta.
-- **Favicon por tema**: `themeController` pone el pato con sombrero del tema (`duckFaviconUri` en `design/duck.ts`) y vuelve a `favicon.svg` en el tema por defecto.
+- **Favicon por tema** (historia 21): `themeController` pone el pato disfrazado según el tema (`duckFaviconUri` en `design/duck.ts`): diablito en Halloween (cuernos con diadema) y reno en Navidad (astas y nariz roja). Vuelve a `favicon.svg` en el tema por defecto. Los patitos del estanque llevan el mismo disfraz (`DUCK_HATS`: `grid` en la cabeza, `marks` sobre el pato).
 - Estados de tarjeta (telaraña, caliente, congelada): lógica pura en `views/board/cardMood.ts`, sprites en `MoodDecor.tsx`.
 - **Títulos de tarjeta** (historia 29): hasta 500 caracteres (`CARD_TITLE_MAX`); la tarjeta muestra 4 líneas y el detalle el resto. En tableros vinculados a GitHub el límite es 256 (`GITHUB_TITLE_MAX`, el de las issues), en el compositor, el detalle y las ops de la API.
 - **Checklist** (historia 30): `Card.checklist` (máx. 50 subtareas de 300 caracteres) se edita en el borrador del detalle (`views/board/CardChecklist`) y se guarda con la tarjeta. La tarjeta muestra el progreso "3/5" con una barra (`checklistProgress` en shared). No viaja a GitHub: `mergeSnapshot` lo conserva. "Ocultar marcadas" es solo de la vista, no se guarda.
@@ -126,6 +147,7 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   `views/board/CardActivity` muestra la línea de tiempo (`activity.ts`, pura; las tarjetas antiguas cuentan sus movimientos desde `Card.trail`). `TrashModal` restaura o vacía.
 
   En equipo, los comentarios van como `Y.Array` dentro de la tarjeta (`yBoard.ts`), para que dos comentarios simultáneos no se pisen; la papelera es un valor más del tablero. La exportación JSON sale sin papelera.
+
 - **Vista Calendario** (historia 34): el selector de vista de la cabecera (Tablero, Calendario, Tabla, Timeline, Dashboard; estado de la página, no se guarda; en portátiles solo la vista abierta lleva su nombre) cambia `BoardCanvas` por `views/board/CalendarView`. Hay vista de mes (6 semanas, 3 tarjetas por día y "+n más", que abre esa semana) y de semana. Los días son `YYYY-MM-DD` locales (`calendarGrid.ts`, puro, con tests); la semana empieza el lunes en español y el domingo en inglés y coreano.
   - Mover: arrastrar una tarjeta a otro día (dnd-kit) o Alt+flechas (un día o una semana), que cambia `dueDate`.
   - Crear: "+" crea en la primera columna con esa fecha (`addCard(..., { dueDate })`). No se ofrece en tableros vinculados a GitHub, que solo mueven si el Project tiene campo de fecha.
@@ -190,6 +212,7 @@ docker/         Dockerfiles. docker-compose.yml en la raíz.
   - Los recordatorios (#38) avisan una vez por familia. La exportación JSON sale con `mirror: null`, y una copia entre tableros (`copyCardsInto`) no es espejo.
 
 ## Comandos
+
 ```
 npm install
 npm run dev        # web en http://localhost:5173
@@ -202,6 +225,7 @@ npm run dist -w @devbord/desktop    # instalador del sistema actual (apps/deskto
 ```
 
 ## Skills / MCP en uso
+
 - `ponytail`: cambio mínimo, sin sobre-ingeniería.
 - `graphify`: grafo de conocimiento del código (`graphify-out/`, ignorado en git).
 - `caveman`: estilo de respuesta en chat. No afecta al código ni a los commits.

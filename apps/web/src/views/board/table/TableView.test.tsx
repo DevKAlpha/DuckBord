@@ -52,6 +52,9 @@ describe('TableView', () => {
   it('edits a cell in place', async () => {
     const { rerender } = render(<TableView board={board()} />);
     const [select] = screen.getAllByRole('combobox', { name: /^Prioridad · Sin prioridad/ });
+    // The options are built on first use (story 11).
+    expect(select!.querySelectorAll('option')).toHaveLength(1);
+    await userEvent.click(select!);
     await userEvent.selectOptions(select!, 'high');
     rerender(<TableView board={board()} />);
     const card = board().columns[0]!.cards.find((c) => c.title === 'Sin prioridad');

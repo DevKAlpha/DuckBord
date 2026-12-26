@@ -1,6 +1,16 @@
 import { duckRects } from '../duck';
+import { rectsPath, type PixelRect } from '../pixelPath';
 
-const RECTS = duckRects();
+/** One path per color: the same pixels with a few elements (design/pixelPath.ts). */
+const PATHS = (() => {
+  const byFill = new Map<string, PixelRect[]>();
+  for (const r of duckRects()) {
+    const list = byFill.get(r.fill) ?? [];
+    list.push([r.x, r.y, r.w, 1]);
+    byFill.set(r.fill, list);
+  }
+  return [...byFill].map(([fill, rects]) => ({ fill, d: rectsPath(rects) }));
+})();
 
 /** The pixel rubber duck (see design/duck.ts). Decorative unless `label` is given. */
 export function PixelDuck({ size = 16, label }: { size?: number; label?: string }) {
@@ -14,8 +24,8 @@ export function PixelDuck({ size = 16, label }: { size?: number; label?: string 
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      {RECTS.map((r, i) => (
-        <rect key={i} x={r.x} y={r.y} width={r.w} height={1} fill={r.fill} />
+      {PATHS.map((p) => (
+        <path key={p.fill} d={p.d} fill={p.fill} />
       ))}
     </svg>
   );

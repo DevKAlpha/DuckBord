@@ -7,6 +7,7 @@
  * - An error log (log.ts) with errors of the app, the database and the page.
  * - Native spellchecker in the app's language, with suggestions on right click.
  * - Subscribable calendar links on 127.0.0.1 (calendarServer.ts, story 50).
+ * - GitHub Projects without a DuckBord server (githubServer.ts, story 19).
  *
  * The app files are served from a private scheme (duckbord://app) instead of
  * file://: a real origin keeps localStorage, modules and fetch working as on
@@ -21,6 +22,7 @@ import {
   Menu,
   net,
   protocol,
+  safeStorage,
   session,
   shell,
   type ContextMenuParams,
@@ -28,11 +30,14 @@ import {
   type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
 } from 'electron';
+import { randomBytes } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 // Bundled by esbuild: the public version (0.1A), not the numeric one npm needs.
 import pkg from '../package.json';
 import { pathToFileURL } from 'node:url';
 import { createCalendarServer, newFeedToken, type CalendarServer } from './calendarServer';
+import { startGithubServer, type GithubServer } from './githubServer';
 import { createLog, describe, type Level } from './log';
 import { openStore, type Store } from './store';
 import { fill, langOf, SPELL_LANGUAGES, TEXTS, type Lang, type Texts } from './texts';
@@ -61,19 +66,95 @@ const dataDir = app.getPath('userData');
 const log = createLog(path.join(dataDir, 'logs'));
 const webRoot = path.join(__dirname, '..', 'web');
 
+/**
+ * GitHub app the desktop app signs in with (Device Flow). An OAuth App (no
+ * slug): a GitHub App would only reach Projects of organizations. Its client
+ * ID is public; DUCKBORD_GITHUB_CLIENT_ID overrides it, and
+ * DUCKBORD_GITHUB_FAKE=1 uses an in-memory GitHub. Without a client ID,
+ * GitHub shows as not set up.
+ */
+const GITHUB_APP = {
+  clientId: process.env.DUCKBORD_GITHUB_CLIENT_ID || pkg.githubApp.clientId,
+  appSlug: process.env.DUCKBORD_GITHUB_APP_SLUG || pkg.githubApp.slug,
+  fake: process.env.DUCKBORD_GITHUB_FAKE === '1',
+};
+
 let store: Store | null = null;
+/** Set when this build has a GitHub App; resolves once its server listens (null if it failed). */
+let github: Promise<GithubServer | null> | null = null;
 let calendar: CalendarServer | null = null;
 let win: BrowserWindow | null = null;
 let lang: Lang = langOf(app.getLocale());
 const texts = (): Texts => TEXTS[lang];
 
+/** Linux password stores that do not protect anything (see githubSecret). */
+const WEAK_STORES = new Set(['basic_text', 'unknown']);
+
 process.on('uncaughtException', (err) => log.write('error', 'main', ...describe(err)));
 process.on('unhandledRejection', (err) => log.write('error', 'main', ...describe(err)));
 
-/** Serves the built web app (apps/desktop/web), never a file outside it. */
+/**
+ * Key that encrypts the stored GitHub tokens. The system keeps it (Keychain,
+ * DPAPI, the Linux keyring); without one, a fresh key each time: GitHub asks
+ * to sign in again after a restart, but no token can be read from the disk.
+ */
+async function githubSecret() {
+  const fresh = () => randomBytes(32).toString('base64url');
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) return fresh();
+  // Linux without a keyring (basic_text) still "encrypts", with a fixed
+  // password everyone knows: as good as plain text, so it counts as none.
+  if (process.platform === 'linux' && WEAK_STORES.has(safeStorage.getSelectedStorageBackend()))
+    return fresh();
+  const file = path.join(dataDir, 'github.key');
+  try {
+    const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(readFileSync(file));
+    // The system changed its own key: keep ours under the new one.
+    if (shouldReEncrypt) writeFileSync(file, await safeStorage.encryptStringAsync(result));
+    return result;
+  } catch {
+    // None yet, or unreadable: a new key (old sessions are dropped).
+  }
+  const secret = fresh();
+  writeFileSync(file, await safeStorage.encryptStringAsync(secret));
+  return secret;
+}
+
+function startGithub() {
+  if (!GITHUB_APP.clientId && !GITHUB_APP.fake) return;
+  // Set at once: the page asks whether GitHub exists as it loads.
+  github = githubSecret()
+    .then((sessionSecret) =>
+      startGithubServer({
+        clientId: GITHUB_APP.clientId,
+        appSlug: GITHUB_APP.appSlug,
+        fake: GITHUB_APP.fake,
+        database: GITHUB_APP.fake ? ':memory:' : path.join(dataDir, 'github.db'),
+        sessionSecret,
+      }),
+    )
+    .catch((err: unknown) => {
+      log.write('error', 'github', ...describe(err));
+      return null;
+    });
+}
+
+/**
+ * Serves the built web app (apps/desktop/web), never a file outside it, and
+ * forwards /api/github/… to the local GitHub server: same origin, no CORS.
+ */
 function serveApp() {
   protocol.handle(SCHEME, async (request) => {
     const { pathname } = new URL(request.url);
+    if (pathname.startsWith('/api/github/')) {
+      const server = await github;
+      if (!server) return new Response(null, { status: 503 });
+      try {
+        return await server.forward(request);
+      } catch (err) {
+        log.write('error', 'github', ...describe(err));
+        return new Response(null, { status: 502 });
+      }
+    }
     const file = path.resolve(
       webRoot,
       decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html',
@@ -126,6 +207,10 @@ function bridge() {
   handle('calendar:remove', async (db, boardId) => {
     db.removeFeed(boardId);
     if (!db.hasFeeds()) await calendar?.stop();
+  });
+  // Asked once, as the page loads: is GitHub available in this build?
+  ipcMain.on('app:github', (event) => {
+    event.returnValue = fromApp(event) && github !== null;
   });
   ipcMain.on('app:locale', (event, locale: unknown) => {
     if (fromApp(event) && typeof locale === 'string') applyLanguage(langOf(locale));
@@ -397,6 +482,7 @@ if (!app.requestSingleInstanceLock()) {
           permission === 'notifications',
       ),
     );
+    startGithub();
     serveApp();
     const db = store;
     calendar = createCalendarServer(
@@ -418,6 +504,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('will-quit', () => {
     void calendar?.stop();
+    void github?.then((server) => server?.stop());
     store?.close();
     log.write('info', 'app', 'DuckBord closed');
   });

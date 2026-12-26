@@ -1,12 +1,16 @@
 {
   "name": "@devbord/desktop",
   "productName": "DuckBord",
-  "version": "0.2.2",
-  "displayVersion": "0.2C-pre",
+  "version": "0.2.3",
+  "displayVersion": "0.2A",
   "private": true,
   "description": "DuckBord para escritorio (Windows, macOS y Linux): la app web dentro de Electron, con los tableros guardados en SQLite en el equipo.",
   "author": "DevKAlpha",
   "homepage": "https://devkalpha.github.io/DuckBord/",
+  "githubApp": {
+    "clientId": "Ov23lizo0fxxX37iVIvA",
+    "slug": ""
+  },
   "main": "dist/main.js",
   "scripts": {
     "build": "esbuild src/main.ts src/preload.ts --bundle --platform=node --target=node22 --format=cjs --external:electron --sourcemap --outdir=dist",

@@ -136,11 +136,49 @@ export class FakeGithub {
     ];
   }
 
+  /** Bodies sent to start a Device Flow, oldest first. */
+  readonly deviceRequests: Record<string, unknown>[] = [];
+  /** Bodies sent to the OAuth token endpoint, oldest first. */
+  readonly tokenRequests: Record<string, unknown>[] = [];
+  /** Device Flow: how many checks answer "still waiting" before the user approves. */
+  devicePending = 1;
+  /** Device Flow: 'denied' makes the user cancel on GitHub. */
+  deviceAnswer: 'approve' | 'denied' = 'approve';
+  /** Device Flow: how many checks fail first, with an HTML error page as GitHub sometimes sends. */
+  deviceGlitches = 0;
+  /**
+   * An organization that has not approved the OAuth App: the Project list
+   * answers FORBIDDEN for its Projects, next to the others.
+   */
+  blockedOrg = false;
+
   /** Drop-in `fetch` for GithubClient. */
   readonly fetch: Fetch = async (input, init) => {
     const url = String(input);
     const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+    if (url.endsWith('/login/device/code')) {
+      this.deviceRequests.push(body);
+      return json({
+        device_code: 'fake-device',
+        user_code: 'FAKE-1234',
+        verification_uri: 'https://github.com/login/device',
+        expires_in: 900,
+        interval: 0,
+      });
+    }
     if (url.endsWith('/login/oauth/access_token')) {
+      this.tokenRequests.push(body);
+      if (body.grant_type === 'urn:ietf:params:oauth:grant-type:device_code') {
+        if (this.deviceGlitches > 0) {
+          this.deviceGlitches--;
+          return new Response('<html>502 Bad Gateway</html>', { status: 502 });
+        }
+        if (this.deviceAnswer === 'denied') return json({ error: 'access_denied' });
+        if (this.devicePending > 0) {
+          this.devicePending--;
+          return json({ error: 'authorization_pending' });
+        }
+      }
       return json({
         access_token: 'fake-token',
         expires_in: 28_800,
@@ -151,7 +189,23 @@ export class FakeGithub {
     if (url.endsWith('/graphql')) {
       const name = /(?:query|mutation)\s+(DuckBord\w+)/.exec(String(body.query))?.[1] ?? '';
       const vars = (body.variables ?? {}) as Record<string, unknown>;
-      return json({ data: this.graphql(name, vars) });
+      const data = this.graphql(name, vars);
+      if (name === 'DuckBordProjects' && this.blockedOrg) {
+        const orgs = (data as { viewer: { organizations: { nodes: unknown[] } } }).viewer
+          .organizations.nodes;
+        orgs.push({ login: 'acme', projectsV2: null });
+        return json({
+          data,
+          errors: [
+            {
+              type: 'FORBIDDEN',
+              path: ['viewer', 'organizations', 'nodes', orgs.length - 1, 'projectsV2'],
+              message: 'The `acme` organization has enabled OAuth App access restrictions',
+            },
+          ],
+        });
+      }
+      return json({ data });
     }
     const rest = /\/repos\/[^/]+\/[^/]+\/issues\/(\d+)$/.exec(url);
     if (rest && init?.method === 'PATCH') {
