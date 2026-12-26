@@ -11,8 +11,8 @@
 import { localDay, type AgentAnswer, type AgentCall, type Board } from '@devbord/shared';
 import { z } from 'zod';
 import { desktop } from '../../models/desktop';
-import { boardRepository } from '../../models/repositories';
 import { activeBoards, BoardLimitError, useBoardController } from '../boardController';
+import { answerPanel } from '../viewsController';
 import { backupOf, restoreBackup, sha256 } from './backup';
 import { boardOf, ToolError } from './refs';
 import { answerFor, askPerson, plain } from './person';
@@ -162,6 +162,7 @@ export async function answerAgent(call: AgentCall): Promise<AgentAnswer> {
   try {
     if (useBoardController.getState().status !== 'ready')
       throw new ToolError('DuckBord could not open its boards. The person sees why in the app.');
+    if (call.kind === 'panel') return answerPanel(call.name, call.args);
     if (call.kind === 'tool') return await runTool(call.name, call.args, agent);
     const step = Object.hasOwn(STEPS, call.name) ? STEPS[call.name] : undefined;
     if (!step) throw new ToolError('This DuckBord is older than its MCP server. Update DuckBord.');
@@ -191,12 +192,7 @@ function watchOtherTabs(): () => void {
   const channel = new BroadcastChannel(CHANNEL);
   // One by one, not a reload: the person may be writing in this tab.
   channel.onmessage = async ({ data }: MessageEvent<string[]>) => {
-    for (const id of data) {
-      const board = await boardRepository.get(id);
-      if (board) useBoardController.getState().receiveBoard(board);
-      // Deleted there: kept here, the next change would bring it back.
-      else useBoardController.setState((s) => ({ boards: s.boards.filter((b) => b.id !== id) }));
-    }
+    for (const id of data) await useBoardController.getState().readAgain(id);
   };
   setAnnouncer((boards) => boards.length && channel.postMessage(boards.map((b) => b.id)));
   return () => {

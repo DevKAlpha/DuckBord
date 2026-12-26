@@ -1,14 +1,14 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { MAX_ACTIVE_BOARDS, MAX_ARCHIVED_BOARDS, type Board } from '@devbord/shared';
-import { Badge, Button, IconButton, PixelIcon, confirm } from '../../design';
+import { Badge, Button, IconButton, PixelIcon } from '../../design';
 import {
   activeBoards,
   archivedBoards,
   BoardLimitError,
   useBoardController,
 } from '../../controllers/boardController';
-import { removeBoard } from '../../controllers/boardLifecycle';
+import { confirmRemoval, removeBoard } from '../../controllers/boardLifecycle';
 import { downloadBoardJson } from '../board/downloadBoard';
 import { AppShell } from '../components/AppShell';
 import { NewBoardModal } from '../components/NewBoardModal';
@@ -232,10 +232,11 @@ function ArchivedTile({ board: b }: { board: Board }) {
           icon="trash"
           label={t('common.deleteNamed', { name: b.name })}
           onClick={async () => {
-            const ok = await confirm(t('home.deleteArchived', { name: b.name }), {
-              confirmLabel: t('common.delete'),
-              danger: true,
-            });
+            const ok = await confirmRemoval(
+              b,
+              t('home.deleteArchived', { name: b.name }),
+              t('common.delete'),
+            );
             if (ok) await removeBoard(b);
           }}
         />

@@ -43,6 +43,11 @@ const es = {
     'Los agentes de IA de este equipo podrán leer y cambiar tus tableros, también con DuckBord cerrado. Para eliminar o archivar un tablero, siempre te preguntarán a ti.\n\nPuedes cambiarlo cuando quieras en el menú Archivo.',
   agentsYes: 'Permitir',
   agentsNo: 'No permitir',
+  panelRemove: '¿Eliminar el tablero «{name}»?',
+  panelRemoveDetail:
+    'Lo has pedido desde el panel de Terminal_Duck. Se borra de este equipo y no se puede deshacer.',
+  remove: 'Eliminar',
+  cancel: 'Cancelar',
 };
 
 export type Texts = typeof es;
@@ -88,6 +93,11 @@ const en: Texts = {
     'The AI agents on this computer will be able to read and change your boards, also while DuckBord is closed. They will always ask you before deleting or archiving a board.\n\nYou can change this at any time in the File menu.',
   agentsYes: 'Allow',
   agentsNo: 'Do not allow',
+  panelRemove: 'Delete the board "{name}"?',
+  panelRemoveDetail:
+    'You asked for it in the panel of Terminal_Duck. It is deleted from this computer and this cannot be undone.',
+  remove: 'Delete',
+  cancel: 'Cancel',
 };
 
 const ko: Texts = {
@@ -131,6 +141,11 @@ const ko: Texts = {
     '이 컴퓨터의 AI 에이전트가 DuckBord가 닫혀 있을 때도 보드를 읽고 변경할 수 있게 됩니다. 보드를 삭제하거나 보관하기 전에는 항상 직접 확인을 받습니다.\n\n파일 메뉴에서 언제든지 바꿀 수 있습니다.',
   agentsYes: '허용',
   agentsNo: '허용 안 함',
+  panelRemove: '"{name}" 보드를 삭제할까요?',
+  panelRemoveDetail:
+    'Terminal_Duck 패널에서 요청했습니다. 이 컴퓨터에서 삭제되며 되돌릴 수 없습니다.',
+  remove: '삭제',
+  cancel: '취소',
 };
 
 export const TEXTS = { es, en, ko } as const;

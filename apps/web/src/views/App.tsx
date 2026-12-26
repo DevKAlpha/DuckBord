@@ -11,6 +11,7 @@ import { useT } from '../i18n';
 import { desktop } from '../models/desktop';
 import { SpellAssist } from './components/SpellAssist';
 import { PixelCursor } from './cursor/PixelCursor';
+import { followViews } from '../controllers/viewsController';
 import { AgentPairPage } from './pages/AgentPairPage';
 import { BoardPage } from './pages/BoardPage';
 import { BoardsPage } from './pages/BoardsPage';
@@ -42,15 +43,18 @@ export function App() {
       .getState()
       .load()
       .then(() => {
-        if (!gone) closeDoor = openAgentDoor();
+        if (gone) return;
+        followViews();
+        closeDoor = openAgentDoor();
       });
     // Say hello to the lobby: every open DuckBord is a duck on the home page.
-    // Not when an agent started DuckBord with no window: nobody is there.
+    // Not when an agent started DuckBord with no window: nobody is there. Nor in
+    // the panel of Terminal_Duck: DuckBord's window is one duck already.
     const greet = () => void useLobby.getState().start();
     if (desktop?.agents?.background) desktop.agents.onShown(greet);
-    else greet();
+    else if (!desktop?.panel) greet();
     // Public calendar links follow their boards (story 50).
-    const stopFeeds = watchCalendarFeeds();
+    const stopFeeds = desktop?.panel ? () => {} : watchCalendarFeeds();
     // Adapt animations to the machine, and keep drags smooth.
     const stopMotion = watchMotion();
     return () => {

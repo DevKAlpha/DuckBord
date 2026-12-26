@@ -41,8 +41,14 @@ const writeFeeds = (feeds: Record<string, ServerFeed>) => {
   }
 };
 
-/** Whether each kind of link exists in this build. */
-export const calendarLinks = { local: desktop !== null, server: CALENDAR_API !== null };
+/**
+ * Whether each kind of link exists in this build. The server's needs a secret
+ * that stays in DuckBord's window: not in the panel of Terminal_Duck.
+ */
+export const calendarLinks = {
+  local: desktop !== null,
+  server: CALENDAR_API !== null && !desktop?.panel,
+};
 
 /** The .ics last published for each board this session: unchanged boards are not sent again. */
 const published = new Map<string, string>();

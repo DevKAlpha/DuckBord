@@ -4,14 +4,14 @@
  * and the main process checks each one.
  */
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AgentCall, DesktopBridge } from '@devbord/shared';
+import type { AgentCall, DesktopBridge, ViewChange } from '@devbord/shared';
 
 const bridge: DesktopBridge = {
   platform: process.platform,
   boards: {
     list: () => ipcRenderer.invoke('boards:list'),
     get: (id) => ipcRenderer.invoke('boards:get', id),
-    save: (board) => ipcRenderer.invoke('boards:save', board),
+    save: (board, base) => ipcRenderer.invoke('boards:save', board, base),
     remove: (id) => ipcRenderer.invoke('boards:remove', id),
   },
   docs: {
@@ -23,6 +23,14 @@ const bridge: DesktopBridge = {
     get: (boardId) => ipcRenderer.invoke('calendar:get', boardId),
     create: (boardId) => ipcRenderer.invoke('calendar:create', boardId),
     remove: (boardId) => ipcRenderer.invoke('calendar:remove', boardId),
+  },
+  views: {
+    onChange: (run) => {
+      ipcRenderer.removeAllListeners('views:change');
+      ipcRenderer.on('views:change', (_event, change: ViewChange) => run(change));
+    },
+    share: (key, value) => void ipcRenderer.invoke('views:share', key, value),
+    shareGithub: (state) => ipcRenderer.send('views:github', state),
   },
   agents: {
     background: process.argv.includes('--duckbord-background'),

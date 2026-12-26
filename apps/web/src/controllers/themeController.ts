@@ -11,6 +11,7 @@
 import { create } from 'zustand';
 import type { BoardSkin } from '@devbord/shared';
 import { SKIN_HAT, duckFaviconUri } from '../design';
+import { keepSetting } from '../models/settings';
 
 export type ThemeBase = 'light' | 'dark';
 
@@ -95,7 +96,7 @@ export const useThemeController = create<ThemeState>((set, get) => {
     toggleMode: () => {
       const next: ThemeBase = get().mode === 'dark' ? 'light' : 'dark';
       try {
-        localStorage.setItem(THEME_STORAGE_KEY, next);
+        keepSetting(THEME_STORAGE_KEY, next);
       } catch {
         /* non-fatal: the choice just won't persist */
       }

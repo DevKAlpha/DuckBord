@@ -8,6 +8,9 @@
  *   "changed" (webhook or polling) and the board reloads its snapshot.
  *
  * Snapshots go through mergeSnapshot, which keeps DuckBord-only settings.
+ *
+ * In the side panel of Terminal_Duck there is no session: DuckBord's window
+ * writes to GitHub and listens to it, and the panel gets the board from it.
  */
 import { create } from 'zustand';
 import { mergeSnapshot, newId, type Board, type GithubOp } from '@devbord/shared';
@@ -19,6 +22,7 @@ import {
   watchProject,
   type GithubProjectSummary,
 } from '../integrations/github/client';
+import { desktop } from '../models/desktop';
 import { setGithubSink, useBoardController } from './boardController';
 import { t } from '../i18n';
 
@@ -42,6 +46,8 @@ interface GithubState {
   /** Keeps a linked board in sync while it is on screen. Returns the stop function. */
   watch: (boardId: string) => () => void;
   refresh: (boardId: string) => Promise<void>;
+  /** Writes changes of a linked board to its Project, in order. */
+  send: (board: Board, ops: GithubOp[]) => void;
   /** GitHub-only intents (no local equivalent): assignees and epic. */
   setAssignees: (boardId: string, cardId: string, logins: string[]) => void;
   setEpic: (boardId: string, cardId: string, parentCardId: string | null) => void;
@@ -53,6 +59,18 @@ const boardById = (id: string) => boards().find((b) => b.id === id);
 
 const message = (e: unknown) =>
   e instanceof GithubApiError || e instanceof Error ? e.message : t('github.error');
+
+/** How the link with GitHub is, for the other view: who is signed in, never the session. */
+type GithubLinkState = Pick<GithubState, 'configured' | 'user' | 'sync' | 'error'>;
+export const githubLink = (): GithubLinkState => {
+  const { configured, user, sync, error } = useGithub.getState();
+  return { configured, user, sync, error };
+};
+export const receiveGithub = (state: unknown) => {
+  if (desktop?.panel) useGithub.setState(state as GithubLinkState);
+};
+/** In the panel of Terminal_Duck: asks DuckBord's window to do it. */
+const panel = desktop?.panel;
 
 /** Ops waiting or running per board; snapshots only land when it reaches 0. */
 const pending = new Map<string, number>();
@@ -71,7 +89,9 @@ export const useGithub = create<GithubState>((set, get) => {
     if (pending.get(boardId)) return; // a newer local change is still on its way
     const local = boardById(boardId);
     if (!local) return;
-    useBoardController.getState().receiveBoard(mergeSnapshot(local, remote));
+    useBoardController
+      .getState()
+      .receiveBoard(mergeSnapshot(local, remote), (stored) => mergeSnapshot(stored, remote));
   };
 
   const fail = (e: unknown, boardId?: string) => {
@@ -83,6 +103,7 @@ export const useGithub = create<GithubState>((set, get) => {
 
   /** Sends ops in order; one board's ops never overlap. */
   const enqueue = (board: Board, ops: GithubOp[]) => {
+    if (panel) return panel.errand({ do: 'github', boardId: board.id, ops });
     const projectId = board.github?.projectId;
     if (!projectId) return;
     const boardId = board.id;
@@ -113,6 +134,8 @@ export const useGithub = create<GithubState>((set, get) => {
     busy: false,
     error: null,
     sync: 'off',
+    ...((panel?.github ?? {}) as Partial<GithubLinkState>),
+    send: enqueue,
 
     init: async () => {
       if (!GITHUB_API || !githubSession() || get().user) return;
@@ -157,6 +180,10 @@ export const useGithub = create<GithubState>((set, get) => {
     },
 
     watch: (boardId) => {
+      if (panel) {
+        panel.errand({ do: 'watch', boardId });
+        return () => panel.errand({ do: 'watch', boardId: null });
+      }
       const projectId = boardById(boardId)?.github?.projectId;
       if (!projectId || !GITHUB_API) return () => undefined;
       void get().init();
@@ -177,6 +204,7 @@ export const useGithub = create<GithubState>((set, get) => {
     },
 
     refresh: async (boardId) => {
+      if (panel) return panel.errand({ do: 'refresh', boardId });
       const projectId = boardById(boardId)?.github?.projectId;
       if (!projectId || !githubSession()) return;
       try {
@@ -198,3 +226,10 @@ export const useGithub = create<GithubState>((set, get) => {
     clearError: () => set({ error: null }),
   };
 });
+
+// The panel shows the same dot as the window.
+if (desktop && !panel)
+  useGithub.subscribe((now, before) => {
+    if (now.user !== before.user || now.sync !== before.sync || now.error !== before.error)
+      desktop?.views.shareGithub(githubLink());
+  });

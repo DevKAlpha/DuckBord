@@ -6,6 +6,7 @@
  * a preference, not board data. It sets `data-colorblind` on <html>.
  */
 import { create } from 'zustand';
+import { keepSetting } from '../models/settings';
 
 const KEY = 'devbord:colorblind';
 
@@ -33,8 +34,7 @@ export const useColorblind = create<ColorblindState>((set, get) => ({
   toggle: () => {
     const on = !get().on;
     try {
-      if (on) localStorage.setItem(KEY, '1');
-      else localStorage.removeItem(KEY);
+      keepSetting(KEY, on ? '1' : null);
     } catch {
       /* storage blocked: lasts for this visit */
     }

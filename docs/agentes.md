@@ -40,6 +40,15 @@ Los agentes entienden estas órdenes con tus palabras («empieza la tarjeta 12»
 
 Probado con Chrome y Edge. Safari no permite que una página `https` se conecte con un programa del equipo.
 
+## Dentro de Terminal_Duck
+
+La pestaña «DuckBord» de su panel lateral muestra esta misma app, con los mismos tableros. No es una copia ni la versión web: Terminal_Duck pide cada archivo y cada dato a este DuckBord por la tubería de los agentes.
+
+- Lo que cambias en una ventana se ve en la otra. Si las dos cambian el mismo tablero a la vez, se conservan los dos cambios.
+- Las cuentas (GitHub, Slack, Google) se conectan en la ventana de DuckBord y no salen de ella. El panel le pide que publique.
+- Eliminar un tablero desde el panel lo pregunta DuckBord en un diálogo del sistema.
+- Si cierras la ventana con el panel abierto, DuckBord sigue sin ventana. Se cierra solo cuando nadie lo usa.
+
 ## Por dentro
 
 Todo está en `apps/web/src/controllers/agents`:
@@ -53,4 +62,6 @@ Todo está en `apps/web/src/controllers/agents`:
 | `person.ts`                                | Las preguntas que solo contesta la persona                                                               |
 | `webLink.ts`, `handshake.ts`               | El enlace del navegador con el servidor                                                                  |
 
-`apps/desktop/src/agentDoor.ts` es la entrada en el escritorio. Al cambiar una herramienta, copia `catalog.json` a `catalog/` de DuckBord_MCP.
+`apps/desktop/src/agentDoor.ts` es la entrada en el escritorio. El panel de Terminal_Duck usa la misma: `panel.ts` contesta a su página, `panelPage.ts` es su `window.duckbord` y `views.ts` avisa a cada vista de lo que hizo la otra (en la web, `controllers/viewsController.ts`).
+
+Al cambiar una herramienta, copia `catalog.json` a `catalog/` de DuckBord_MCP.

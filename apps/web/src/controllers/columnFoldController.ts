@@ -4,6 +4,7 @@
  * must not hide it for everyone else.
  */
 import { create } from 'zustand';
+import { keepSetting, watchSetting } from '../models/settings';
 
 const KEY = 'devbord:folded';
 
@@ -35,7 +36,7 @@ interface FoldState {
 
 const save = (folded: FoldMap) => {
   try {
-    localStorage.setItem(KEY, JSON.stringify(folded));
+    keepSetting(KEY, JSON.stringify(folded));
   } catch {
     // Storage full or blocked: folding still works for this session.
   }
@@ -55,6 +56,8 @@ export const useColumnFold = create<FoldState>((set, get) => ({
     set({ folded });
   },
 }));
+
+watchSetting(KEY, () => useColumnFold.setState({ folded: read() }));
 
 const NONE: string[] = [];
 

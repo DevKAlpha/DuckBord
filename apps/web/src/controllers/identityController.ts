@@ -7,6 +7,7 @@
  */
 import { create } from 'zustand';
 import { newId } from '@devbord/shared';
+import { keepSetting, watchSetting } from '../models/settings';
 
 const KEY = 'devbord:identity';
 
@@ -25,7 +26,7 @@ interface Identity {
 
 const save = (identity: Identity) => {
   try {
-    localStorage.setItem(KEY, JSON.stringify(identity));
+    keepSetting(KEY, JSON.stringify(identity));
   } catch {
     /* storage blocked: it lasts for this session */
   }
@@ -64,3 +65,4 @@ export const useIdentity = create<IdentityState>((set, get) => ({
     set(next);
   },
 }));
+watchSetting(KEY, () => useIdentity.setState(read()));

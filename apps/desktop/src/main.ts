@@ -9,6 +9,7 @@
  * - Subscribable calendar links on 127.0.0.1 (calendarServer.ts, story 50).
  * - A door for the AI agents of this computer (agentDoor.ts), which can start
  *   DuckBord with no window (--background).
+ * - The same page, with the same boards, inside Terminal_Duck (panel.ts).
  *
  * The app files are served from a private scheme (duckbord://app) instead of
  * file://: a real origin keeps localStorage, modules and fetch working as on
@@ -30,17 +31,27 @@ import {
   type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
 } from 'electron';
+import { readFileSync } from 'node:fs';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 // Bundled by esbuild: the public version (0.1A), not the numeric one npm needs.
 import pkg from '../package.json';
 import { pathToFileURL } from 'node:url';
-import { TERMINAL_SCHEME, terminalLink, type AgentAnswer, type AgentCall } from '@devbord/shared';
+import {
+  TERMINAL_SCHEME,
+  terminalLink,
+  type AgentAnswer,
+  type AgentCall,
+  type ViewChange,
+} from '@devbord/shared';
 import catalog from '../../web/src/controllers/agents/catalog.json';
 import { createAgentDoor, plain, type AgentDoor } from './agentDoor';
 import { createCalendarServer, newFeedToken, type CalendarServer } from './calendarServer';
 import { createLog, describe, type Level } from './log';
+import { createPanel, type Panel, type PanelStart } from './panel';
 import { openStore, type Store } from './store';
 import { fill, langOf, SPELL_LANGUAGES, TEXTS, type Lang, type Texts } from './texts';
+import { createViews, type View, type Views } from './views';
 
 const SCHEME = 'duckbord';
 const ORIGIN = `${SCHEME}://app`;
@@ -70,6 +81,7 @@ let store: Store | null = null;
 let calendar: CalendarServer | null = null;
 let win: BrowserWindow | null = null;
 let door: AgentDoor | null = null;
+let panel: Panel | null = null;
 /** Started by an agent: no window until a person opens DuckBord. */
 let background = process.argv.includes('--background');
 let lang: Lang = langOf(app.getLocale());
@@ -78,15 +90,18 @@ const texts = (): Texts => TEXTS[lang];
 process.on('uncaughtException', (err) => log.write('error', 'main', ...describe(err)));
 process.on('unhandledRejection', (err) => log.write('error', 'main', ...describe(err)));
 
-/** Serves the built web app (apps/desktop/web), never a file outside it. */
+/** A file of the built web app (apps/desktop/web), or null for one outside it. */
+function appFile(name: string): string | null {
+  const file = path.resolve(webRoot, name);
+  return file.startsWith(webRoot + path.sep) ? file : null;
+}
+
+/** Serves it to the window. */
 function serveApp() {
   protocol.handle(SCHEME, async (request) => {
     const { pathname } = new URL(request.url);
-    const file = path.resolve(
-      webRoot,
-      decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html',
-    );
-    if (!file.startsWith(webRoot + path.sep)) return new Response('Not found', { status: 404 });
+    const file = appFile(decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html');
+    if (!file) return new Response('Not found', { status: 404 });
     try {
       return await net.fetch(pathToFileURL(file).toString());
     } catch {
@@ -99,41 +114,54 @@ function serveApp() {
 const fromApp = (event: IpcMainEvent | IpcMainInvokeEvent) =>
   event.senderFrame?.url.startsWith(`${ORIGIN}/`) === true;
 
-/** A database call from the page: errors are logged, then reported back to it. */
-function handle(channel: string, run: (db: Store, ...args: unknown[]) => unknown) {
-  ipcMain.handle(channel, (event, ...args: unknown[]) => {
-    if (!fromApp(event) || !store) throw new Error('Not available');
-    try {
-      return run(store, ...args);
-    } catch (err) {
-      log.write('error', 'database', `${channel}: ${describe(err)[0]}`, describe(err)[1]);
-      throw err;
-    }
-  });
-}
+/** The window, as one of the views of the boards (views.ts). */
+const inWindow: View = { tell: (change) => win?.webContents.send('views:change', change) };
 
-function bridge() {
-  handle('boards:list', (db) => db.listBoards());
-  handle('boards:get', (db, id) => db.getBoard(id));
-  handle('boards:save', (db, board) => db.saveBoard(board));
-  handle('boards:remove', (db, id) => db.removeBoard(id));
-  handle('docs:get', (db, key) => db.getDoc(key));
-  handle('docs:put', (db, key, state) => db.putDoc(key, state));
-  handle('docs:remove', (db, key) => db.removeDoc(key));
+/** What a page can ask for, from the window or from the panel (panel.ts). */
+const storeCalls = (db: Store, shared: Views) => ({
+  'boards:list': () => db.listBoards(),
+  'boards:get': (_: View, id: unknown) => db.getBoard(id),
+  'boards:save': (from: View, board: unknown, base: unknown) => shared.saveBoard(from, board, base),
+  'boards:remove': (from: View, id: unknown) => shared.removeBoard(from, id),
+  'docs:get': (_: View, key: unknown) => db.getDoc(key),
+  'docs:put': (from: View, key: unknown, state: unknown) => shared.putDoc(from, key, state),
+  'docs:remove': (_: View, key: unknown) => db.removeDoc(key),
   // Calendar links (story 50): the page asks, the main process keeps the token.
-  handle('calendar:get', async (db, boardId) => {
+  'calendar:get': async (_: View, boardId: unknown) => {
     const token = db.getFeed(boardId);
     return token && calendar ? { url: calendar.url(token), serving: await calendar.start() } : null;
-  });
-  handle('calendar:create', async (db, boardId) => {
+  },
+  'calendar:create': async (_: View, boardId: unknown) => {
     if (!calendar) throw new Error('Not available');
     const token = newFeedToken();
     db.setFeed(boardId, token);
     return { url: calendar.url(token), serving: await calendar.start() };
-  });
-  handle('calendar:remove', async (db, boardId) => {
+  },
+  'calendar:remove': async (_: View, boardId: unknown) => {
     db.removeFeed(boardId);
     if (!db.hasFeeds()) await calendar?.stop();
+  },
+  'views:share': (from: View, key: unknown, value: unknown) => {
+    if (typeof key !== 'string' || (value !== null && typeof value !== 'string')) return;
+    shared.tell(from, { kind: 'setting', key, value });
+  },
+});
+type StoreCalls = Record<string, (view: View, ...args: unknown[]) => unknown>;
+
+/** The calls of the window: errors are logged, then reported back to it. */
+function bridge(calls: StoreCalls, shared: Views) {
+  for (const [channel, run] of Object.entries(calls))
+    ipcMain.handle(channel, (event, ...args: unknown[]) => {
+      if (!fromApp(event) || !store) throw new Error('Not available');
+      try {
+        return run(inWindow, ...args);
+      } catch (err) {
+        log.write('error', 'database', `${channel}: ${describe(err)[0]}`, describe(err)[1]);
+        throw err;
+      }
+    });
+  ipcMain.on('views:github', (event, state: unknown) => {
+    if (fromApp(event)) shared.tell(inWindow, { kind: 'github', state } satisfies ViewChange);
   });
   ipcMain.on('app:locale', (event, locale: unknown) => {
     if (!fromApp(event) || typeof locale !== 'string') return;
@@ -162,6 +190,9 @@ let lastCall = 0;
 let lastUse = Date.now();
 /** Questions on screen: DuckBord does not close under them. */
 let questions = 0;
+/** The person chose to quit, not only to close the window. */
+let quitting = false;
+app.on('before-quit', () => (quitting = true));
 
 /** Resolves when the page can answer agents; a new one after each load. */
 let page = newPage();
@@ -259,6 +290,11 @@ function openAgentDoor() {
     catalog: `${JSON.stringify(catalog, null, 2)}\n`,
     allow: askConsent,
     answer: askPage,
+    panel: (request) => {
+      lastUse = Date.now();
+      if (!panel) throw new Error('Not available');
+      return panel.answer(request);
+    },
     log: (message, detail) => log.write('warn', 'agents', message, detail),
   });
   ipcMain.on('agents:ready', (event) => {
@@ -294,8 +330,40 @@ function openAgentDoor() {
   });
   void door.open();
   setInterval(() => {
-    if (background && !questions && !calls.size && Date.now() - lastUse > IDLE_MS) app.quit();
+    const idle = !questions && !calls.size && !panel?.inUse();
+    if (background && idle && Date.now() - lastUse > IDLE_MS) app.quit();
   }, 30_000).unref();
+}
+
+/** The panel of Terminal_Duck, the other view of the boards. */
+function openPanel(calls: StoreCalls, shared: Views): Panel {
+  /** What only the window can do or knows. */
+  const fromWindow = (name: string, args: unknown) =>
+    askPage({ kind: 'panel', name, args, agent: 'Terminal_Duck' });
+  let script: string | null = null;
+  return createPanel({
+    views: shared,
+    calls,
+    file: async (name) => {
+      const file = appFile(name);
+      return file ? fs.readFile(file).catch(() => null) : null;
+    },
+    script: () => (script ??= readFileSync(path.join(__dirname, 'panel.js'), 'utf8')),
+    start: async () => {
+      const { ok, text, data } = await fromWindow('start', {});
+      if (!ok) throw new Error(text);
+      return data as PanelStart;
+    },
+    errand: (errand) => void fromWindow('errand', errand),
+    askRemove: async (boardId) => {
+      const board = store?.getBoard(boardId) as { name?: unknown } | null | undefined;
+      if (!board) return false;
+      const t = texts();
+      const name = plain(String(board.name), 80);
+      return askPerson(fill(t.panelRemove, { name }), t.panelRemoveDetail, t.remove, t.cancel);
+    },
+    log: (message, detail) => log.write('warn', 'panel', message, detail),
+  });
 }
 
 /** A person opened DuckBord: from now on it is an app like any other. */
@@ -528,6 +596,15 @@ function createWindow() {
   contents.on('preload-error', (_event, _path, err) =>
     log.write('error', 'preload', ...describe(err)),
   );
+  // Terminal_Duck still shows the boards: DuckBord goes on with no window, as
+  // when an agent starts it, and closes by itself later.
+  win.on('close', (event) => {
+    if (quitting || !panel?.inUse()) return;
+    event.preventDefault();
+    win?.hide();
+    background = true;
+    contents.setBackgroundThrottling(false);
+  });
   win.on('unresponsive', () => log.write('warn', 'window', 'The window stopped responding'));
   win.on('closed', () => {
     win = null;
@@ -601,7 +678,11 @@ if (!app.requestSingleInstanceLock()) {
     );
     // Calendar apps keep asking for their links: serve them as soon as DuckBord opens.
     if (store.hasFeeds()) void calendar.start();
-    bridge();
+    const views = createViews(store);
+    views.add(inWindow);
+    const calls: StoreCalls = storeCalls(store, views);
+    bridge(calls, views);
+    panel = openPanel(calls, views);
     // Not known before the app is ready.
     applyLanguage(langOf(store.getSetting('lang') ?? app.getLocale()));
     createWindow();

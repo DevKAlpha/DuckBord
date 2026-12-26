@@ -255,6 +255,9 @@ export const ko: Messages = {
 
   // --- card detail --------------------------------------------------------------------------
   'cardDetail.title': '카드 상세',
+  'conn.inDuckBord':
+    '계정은 DuckBord 창에서 연결하며 그곳에만 저장됩니다. 이 패널에서 보는 보드에도 적용됩니다.',
+  'conn.openDuckBord': 'DuckBord 열기',
   'cardDetail.openInTerminal': 'Terminal_Duck에서 열기',
   'cardDetail.openInTerminalHint':
     '이 보드의 프로젝트를 열고 에이전트를 준비합니다. Enter는 직접 누르세요.',

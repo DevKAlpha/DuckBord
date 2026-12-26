@@ -257,6 +257,9 @@ export const es = {
 
   // --- card detail ------------------------------------------------------------------
   'cardDetail.title': 'Detalle de la tarjeta',
+  'conn.inDuckBord':
+    'Las cuentas se conectan en la ventana de DuckBord y se quedan allí. También valen para los tableros que ves en este panel.',
+  'conn.openDuckBord': 'Abrir DuckBord',
   'cardDetail.openInTerminal': 'Abrir en Terminal_Duck',
   'cardDetail.openInTerminalHint':
     'Abre el proyecto de este tablero con tu agente listo. Tú pulsas Enter.',

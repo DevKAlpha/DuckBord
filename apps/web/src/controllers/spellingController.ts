@@ -7,6 +7,7 @@
  */
 import { create } from 'zustand';
 import type { Hint } from '../i18n/spelling';
+import { keepSetting, watchSetting, type SettingKey } from '../models/settings';
 
 const KEY = 'devbord:spell';
 const SKIP_KEY = 'devbord:spell-skip';
@@ -29,9 +30,11 @@ const read = <T>(key: string, fallback: T): T => {
   }
 };
 
-const write = (key: string, value: unknown) => {
+const readSkip = () => new Set(read<string[]>(SKIP_KEY, []).filter((w) => typeof w === 'string'));
+
+const write = (key: SettingKey, value: unknown) => {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    keepSetting(key, JSON.stringify(value));
   } catch {
     /* storage blocked: lasts for this visit */
   }
@@ -50,7 +53,7 @@ interface SpellingState {
 
 export const useSpelling = create<SpellingState>((set, get) => ({
   enabled: read<unknown>(KEY, true) !== false,
-  skip: new Set(read<string[]>(SKIP_KEY, []).filter((w) => typeof w === 'string')),
+  skip: readSkip(),
   hint: null,
 
   toggle: () => {
@@ -69,3 +72,4 @@ export const useSpelling = create<SpellingState>((set, get) => ({
 
   showHint: (hint) => set({ hint }),
 }));
+watchSetting(SKIP_KEY, () => useSpelling.setState({ skip: readSkip() }));

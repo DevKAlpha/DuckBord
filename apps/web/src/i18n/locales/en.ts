@@ -254,6 +254,9 @@ export const en: Messages = {
 
   // --- card detail --------------------------------------------------------------------------
   'cardDetail.title': 'Card details',
+  'conn.inDuckBord':
+    'Accounts are connected in the DuckBord window and stay there. They also work for the boards you see in this panel.',
+  'conn.openDuckBord': 'Open DuckBord',
   'cardDetail.openInTerminal': 'Open in Terminal_Duck',
   'cardDetail.openInTerminalHint':
     "Opens this board's project with your agent ready. You press Enter.",

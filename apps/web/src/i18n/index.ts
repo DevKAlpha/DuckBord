@@ -21,6 +21,7 @@
  */
 import { create } from 'zustand';
 import { desktop } from '../models/desktop';
+import { keepSetting } from '../models/settings';
 import type { BoardTemplate } from '../templates/model';
 import { es, type MessageKey, type Messages } from './locales/es';
 import { TEMPLATES_ES } from '../templates/locales/es';
@@ -140,7 +141,7 @@ export const useLocale = create<LocaleState>((set, get) => ({
       }
     }
     try {
-      localStorage.setItem(STORAGE_KEY, locale);
+      keepSetting(STORAGE_KEY, locale);
     } catch {
       /* storage blocked: the choice lasts for this visit */
     }

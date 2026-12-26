@@ -129,6 +129,7 @@ describe('catalog', () => {
       runButton: 'cards_edit',
       runSchedules: 'inside: they run by themselves',
       emptyTrash: 'not offered: it loses cards for good',
+      readAgain: 'inside: the other view of the desktop app changed it',
       setTeamKeys: 'not offered: it changes who can enter a team board',
       joinTeam: 'not offered: agents are not members of the team',
     } satisfies Record<Exclude<keyof BoardState, 'boards' | 'status' | 'error'>, string>;

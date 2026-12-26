@@ -17,6 +17,8 @@ import {
   saveSlack,
   type SlackConfig,
 } from '../../integrations/slack';
+import { desktop } from '../../models/desktop';
+import { InDuckBord } from './InDuckBord';
 import { ProviderMark } from './ProviderMark';
 import { GithubProjectsModal } from './GithubProjectsModal';
 import { useGithub } from '../../controllers/githubController';
@@ -34,7 +36,7 @@ export function ConnectionsModal({
   const t = useT();
   return (
     <Modal open={open} title={t('board.connections')} onClose={onClose}>
-      {open && <ConnectionList board={board} />}
+      {open && (desktop?.panel ? <InDuckBord /> : <ConnectionList board={board} />)}
     </Modal>
   );
 }

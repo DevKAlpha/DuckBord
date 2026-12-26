@@ -17,8 +17,11 @@
  *   DuckBord  { duckbord: 1, nonce }
  *   server    { nonce, proof, agent }
  *   DuckBord  { proof, version, catalog: "sha256 of the catalog" }
- *   server    { id, kind: "tool" | "step" | "catalog", name, args }
+ *   server    { id, kind: "tool" | "step" | "catalog" | "page", name, args }
  *   DuckBord  { id, ok, text, data? }
+ *
+ * "page" is a request of DuckBord's page in the side panel of Terminal_Duck
+ * (panel.ts). No tool of an agent makes one.
  *
  * The words that are signed are in DuckBord_MCP (src/handshake.rs) too.
  */
@@ -51,6 +54,8 @@ export interface DoorOptions {
   /** Whether the person lets agents in; may ask them. Asked for every call. */
   allow(agent: string): Promise<boolean>;
   answer(call: AgentCall): Promise<AgentAnswer>;
+  /** Answers the page in the side panel of Terminal_Duck. */
+  panel(request: unknown): Promise<unknown>;
   log(message: string, detail?: string): void;
   limits?: Partial<DoorLimits>;
 }
@@ -122,7 +127,7 @@ export function createAgentDoor(options: DoorOptions): AgentDoor {
   async function reply(message: Record<string, unknown>, agent: string): Promise<AgentAnswer> {
     const { kind, name, args } = message;
     if (kind === 'catalog') return { ok: true, text: '', data: catalog };
-    if ((kind !== 'tool' && kind !== 'step') || typeof name !== 'string')
+    if ((kind !== 'tool' && kind !== 'step' && kind !== 'page') || typeof name !== 'string')
       return { ok: false, text: 'DuckBord does not understand its MCP server. Update both.' };
     let timer: NodeJS.Timeout | undefined;
     const permission = await Promise.race([
@@ -133,6 +138,7 @@ export function createAgentDoor(options: DoorOptions): AgentDoor {
     ]).finally(() => clearTimeout(timer));
     if (permission === null) return waiting;
     if (!permission) return denied;
+    if (kind === 'page') return { ok: true, text: '', data: await options.panel(args) };
     return options.answer({ kind, name, args, agent });
   }
 

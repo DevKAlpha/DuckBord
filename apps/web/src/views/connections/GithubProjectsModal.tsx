@@ -11,12 +11,14 @@ import { MAX_ACTIVE_BOARDS } from '@devbord/shared';
 import { activeBoards, useBoardController } from '../../controllers/boardController';
 import type { GithubProjectSummary } from '../../integrations/github/client';
 import { useT } from '../../i18n';
+import { desktop } from '../../models/desktop';
+import { InDuckBord } from './InDuckBord';
 
 export function GithubProjectsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
   return (
     <Modal open={open} title={t('home.connectGithub')} onClose={onClose}>
-      {open && <ProjectPicker onClose={onClose} />}
+      {open && (desktop?.panel ? <InDuckBord /> : <ProjectPicker onClose={onClose} />)}
     </Modal>
   );
 }

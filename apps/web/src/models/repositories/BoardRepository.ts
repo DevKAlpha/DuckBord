@@ -11,7 +11,13 @@ export interface BoardRepository {
   /** All boards, most recently updated first. */
   list(): Promise<Board[]>;
   get(id: string): Promise<Board | null>;
-  /** Insert or replace (boards are saved as one aggregate document). */
-  save(board: Board): Promise<void>;
+  /**
+   * Insert or replace (boards are saved as one aggregate document).
+   *
+   * `base`: the `updatedAt` the board had before the change. Where a board can
+   * be on screen twice (DesktopBoardRepository), it saves nothing and answers
+   * false when it is not the last one any more. Without it, it always saves.
+   */
+  save(board: Board, base?: string): Promise<boolean>;
   remove(id: string): Promise<void>;
 }

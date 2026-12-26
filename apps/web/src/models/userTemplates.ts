@@ -4,8 +4,9 @@
  * localStorage too, so they survive there as well.
  */
 import type { BoardTemplate } from '../templates/model';
+import { keepSetting } from './settings';
 
-const KEY = 'devbord:templates';
+export const TEMPLATES_KEY = 'devbord:templates';
 
 /** Saved templates per device; past it, one must be deleted first. */
 export const USER_TEMPLATES_MAX = 10;
@@ -29,7 +30,7 @@ const isTemplate = (v: unknown): v is BoardTemplate => {
 /** The saved templates, newest first. Damaged entries are skipped, never fatal. */
 export function loadUserTemplates(): BoardTemplate[] {
   try {
-    const list: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+    const list: unknown = JSON.parse(localStorage.getItem(TEMPLATES_KEY) ?? '[]');
     return Array.isArray(list) ? list.filter(isTemplate) : [];
   } catch {
     return [];
@@ -39,7 +40,7 @@ export function loadUserTemplates(): BoardTemplate[] {
 /** Stores the whole list. Throws TemplateStorageError when it does not fit. */
 export function storeUserTemplates(list: readonly BoardTemplate[]): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(list));
+    keepSetting(TEMPLATES_KEY, JSON.stringify(list));
   } catch (e) {
     throw new TemplateStorageError(e instanceof Error ? e.message : String(e));
   }

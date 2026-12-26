@@ -7,6 +7,7 @@ import { useMotion } from '../../controllers/motionController';
 import { useSpelling } from '../../controllers/spellingController';
 import { useThemeController } from '../../controllers/themeController';
 import { useT } from '../../i18n';
+import { desktop } from '../../models/desktop';
 import { InboxPanel } from './InboxPanel';
 import { LanguageMenu } from './LanguageMenu';
 import { Logo } from './Logo';
@@ -137,7 +138,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
-      <ReminderToasts />
+      {/* DuckBord's window reminds already, not twice from the panel of Terminal_Duck. */}
+      {!desktop?.panel && <ReminderToasts />}
       {inbox && <InboxPanel />}
     </div>
   );

@@ -1,17 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BoardSchema,
   addCard,
   createBoard,
   createCard,
   findCard,
+  type Board,
   type GithubOp,
   MAX_ACTIVE_BOARDS,
   MAX_ARCHIVED_BOARDS,
   recurrenceFor,
 } from '@devbord/shared';
-import { IndexedDbBoardRepository } from '../models/repositories';
-import { BoardLimitError, createBoardController, setGithubSink } from './boardController';
+import { IndexedDbBoardRepository, type BoardRepository } from '../models/repositories';
+import {
+  BoardLimitError,
+  createBoardController,
+  setGithubSink,
+  whenSaved,
+} from './boardController';
 
 let n = 0;
 const setup = () => {
@@ -335,5 +341,154 @@ describe('board changes described in words (story 48)', () => {
     expect(titles()).toEqual(['To do', 'Doing', 'Done']);
     // Nothing left to change: no step to revert.
     expect(store.getState().editBoard(board.id, undo!)).toBeNull();
+  });
+});
+
+/** Two views on the same boards: the desktop app's window and the panel of Terminal_Duck. */
+describe('boardController with a second view', () => {
+  /** A store that refuses a save made on an old board, like apps/desktop/src/views.ts. */
+  const shared = () => {
+    const boards = new Map<string, Board>();
+    const gates: (() => void)[] = [];
+    let slow = false;
+    const repo = (others: () => ReturnType<typeof createBoardController>[]): BoardRepository => ({
+      list: async () => [...boards.values()],
+      get: async (id) => boards.get(id) ?? null,
+      save: async (board, base) => {
+        if (slow) await new Promise<void>((open) => gates.push(open));
+        if (base !== undefined && boards.get(board.id)?.updatedAt !== base) return false;
+        boards.set(board.id, board);
+        for (const other of others()) void other.getState().readAgain(board.id);
+        return true;
+      },
+      remove: async (id) => {
+        boards.delete(id);
+        for (const other of others()) void other.getState().readAgain(id);
+      },
+    });
+    const window: ReturnType<typeof createBoardController> = createBoardController(
+      repo(() => [panel]),
+    );
+    const panel: ReturnType<typeof createBoardController> = createBoardController(
+      repo(() => [window]),
+    );
+    return {
+      boards,
+      window,
+      panel,
+      hold: () => (slow = true),
+      release: () => {
+        slow = false;
+        gates.splice(0).forEach((open) => open());
+      },
+    };
+  };
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) {
+      await whenSaved();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  };
+  const start = async () => {
+    const all = shared();
+    const board = await all.window
+      .getState()
+      .createBoard({ name: 'B', profile: 'simple', columnTitles: ['A', 'Z'] });
+    await settle();
+    // Dates tell one version from another: each change here gets its own.
+    let now = Date.now();
+    vi.spyOn(Date.prototype, 'toISOString').mockImplementation(function (this: Date) {
+      return new Date(++now).toJSON();
+    });
+    vi.spyOn(Date.prototype, 'toJSON').mockImplementation(function (this: Date) {
+      return `2030-01-01T00:00:00.${String(this.getTime() % 1000).padStart(3, '0')}Z`;
+    });
+    return { ...all, id: board.id, columns: board.columns.map((c) => c.id) };
+  };
+  afterEach(() => void vi.restoreAllMocks());
+  const titles = (board: Board | undefined) =>
+    board?.columns.map((c) => c.cards.map((card) => card.title));
+
+  it('shows in one what the other did', async () => {
+    const { window, panel, id, columns } = await start();
+    expect(panel.getState().boards.map((b) => b.name)).toEqual(['B']);
+    panel.getState().addCard(id, columns[0]!, 'from the panel');
+    await settle();
+    expect(titles(window.getState().boards[0])).toEqual([['from the panel'], []]);
+    await window.getState().deleteBoard(id);
+    await settle();
+    expect(panel.getState().boards).toEqual([]);
+  });
+
+  it('keeps both when the two change the same board at once', async () => {
+    const { window, panel, boards, id, columns, hold, release } = await start();
+    hold();
+    window.getState().addCard(id, columns[0]!, 'agent 1');
+    panel.getState().addCard(id, columns[1]!, 'person 1');
+    window.getState().addCard(id, columns[0]!, 'agent 2');
+    panel.getState().addCard(id, columns[1]!, 'person 2');
+    release();
+    await settle();
+    const all = [
+      ['agent 1', 'agent 2'],
+      ['person 1', 'person 2'],
+    ];
+    expect(titles(boards.get(id))).toEqual(all);
+    expect(titles(window.getState().boards[0])).toEqual(all);
+    expect(titles(panel.getState().boards[0])).toEqual(all);
+    const numbers = boards.get(id)!.columns.flatMap((c) => c.cards.map((card) => card.number));
+    expect(new Set(numbers).size).toBe(4);
+  });
+
+  it('goes on editing a card whose creation had to be made again', async () => {
+    const { window, panel, boards, id, columns, hold, release } = await start();
+    hold();
+    window.getState().renameBoard(id, 'Renamed');
+    panel.getState().addCard(id, columns[0]!, 'draft');
+    const card = panel.getState().boards[0]!.columns[0]!.cards[0]!;
+    panel.getState().updateCard(id, card.id, { title: 'final' });
+    release();
+    await settle();
+    expect(boards.get(id)!.name).toBe('Renamed');
+    expect(titles(boards.get(id))).toEqual([['final'], []]);
+  });
+
+  it('does not bring back a board the other one deleted', async () => {
+    const { window, panel, boards, id, columns, hold, release } = await start();
+    hold();
+    panel.getState().addCard(id, columns[0]!, 'late');
+    await window.getState().deleteBoard(id);
+    release();
+    await settle();
+    expect(boards.size).toBe(0);
+    expect(panel.getState().boards).toEqual([]);
+  });
+
+  it('does not make again a change that is being undone', async () => {
+    const { window, panel, boards, id, columns, hold, release } = await start();
+    const before = window.getState().boards[0]!;
+    hold();
+    panel.getState().addCard(id, columns[1]!, 'person');
+    window.getState().addCard(id, columns[0]!, 'a trial');
+    window.getState().putBack([before]);
+    release();
+    await settle();
+    expect(titles(boards.get(id))).toEqual([[], ['person']]);
+    expect(titles(window.getState().boards[0])).toEqual([[], ['person']]);
+  });
+
+  it('keeps a change that could not be saved for the next one', async () => {
+    const { panel, boards, id, columns } = await start();
+    const { set } = boards;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    boards.set = () => {
+      throw new Error('disk full');
+    };
+    panel.getState().addCard(id, columns[0]!, 'one');
+    await settle();
+    boards.set = set;
+    panel.getState().addCard(id, columns[0]!, 'two');
+    await settle();
+    expect(titles(boards.get(id))).toEqual([['one', 'two'], []]);
   });
 });

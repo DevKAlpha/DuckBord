@@ -31,11 +31,12 @@ export class HttpBoardRepository implements BoardRepository {
     return res.status === 404 ? null : BoardSchema.parse(await res.json());
   }
 
-  async save(board: Board): Promise<void> {
+  async save(board: Board): Promise<boolean> {
     await this.request(`/${encodeURIComponent(board.id)}`, {
       method: 'PUT',
       body: JSON.stringify(board),
     });
+    return true;
   }
 
   async remove(id: string): Promise<void> {

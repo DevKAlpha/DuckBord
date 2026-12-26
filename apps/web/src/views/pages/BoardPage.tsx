@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useParams } from 'react-router';
 import { isObserver, type Label } from '@devbord/shared';
 import { Button, IconButton, PixelIcon, confirm, cx, type IconName } from '../../design';
 import { useBoard, useBoardController } from '../../controllers/boardController';
-import { removeBoard } from '../../controllers/boardLifecycle';
+import { confirmRemoval, removeBoard } from '../../controllers/boardLifecycle';
 import { ArchiveFullModal } from '../components/ArchiveFullModal';
 import { BoardCanvas } from '../board/BoardCanvas';
 import { ExportMenu } from '../board/ExportMenu';
@@ -194,7 +194,8 @@ export function BoardPage() {
         className={cx('flex min-h-0 flex-1 flex-col', PAGE_SCROLL.has(view) && 'overflow-y-auto')}
       >
         <header className="mx-auto flex w-full max-w-[1600px] flex-wrap items-end gap-x-4 gap-y-2 px-4 pt-5 pb-3 short:pt-2 short:pb-2">
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          {/* In a narrow window (the panel of Terminal_Duck) the toolbar goes below, not over the name. */}
+          <div className="flex min-w-0 grow basis-72 flex-col gap-0.5">
             {/* The view toggle sits by the switcher: next to the name it would squeeze it. */}
             <div className="flex items-center gap-3">
               <BoardSwitcher currentId={board.id} />
@@ -338,13 +339,14 @@ export function BoardPage() {
               icon="trash"
               label={t('board.delete')}
               onClick={async () => {
-                const ok = await confirm(
+                const ok = await confirmRemoval(
+                  board,
                   team
                     ? t('board.leaveTeam', { name: board.name })
                     : board.github
                       ? t('board.removeGithub', { name: board.name })
                       : t('board.deleteConfirm', { name: board.name }),
-                  { confirmLabel: t('common.delete'), danger: true },
+                  t('common.delete'),
                 );
                 if (!ok) return;
                 await removeBoard(board);

@@ -7,6 +7,7 @@
  */
 import { create } from 'zustand';
 import { BoardSkinSchema, ProfileSchema, type BoardSkin, type Profile } from '@devbord/shared';
+import { keepSetting, watchSetting } from '../models/settings';
 
 const KEY = 'devbord:prefs';
 
@@ -34,7 +35,7 @@ const read = (): Prefs => {
 
 const write = (prefs: Prefs) => {
   try {
-    localStorage.setItem(KEY, JSON.stringify(prefs));
+    keepSetting(KEY, JSON.stringify(prefs));
   } catch {
     /* storage blocked: preferences last for this session only */
   }
@@ -62,3 +63,4 @@ export const usePreferences = create<PreferencesState>((set, get) => {
     },
   };
 });
+watchSetting(KEY, () => usePreferences.setState(read()));

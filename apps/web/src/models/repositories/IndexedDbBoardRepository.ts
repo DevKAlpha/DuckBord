@@ -46,8 +46,9 @@ export class IndexedDbBoardRepository implements BoardRepository {
     return row ? parse(row) : null;
   }
 
-  async save(board: Board): Promise<void> {
+  async save(board: Board): Promise<boolean> {
     await this.db.boards.put(board);
+    return true;
   }
 
   async remove(id: string): Promise<void> {

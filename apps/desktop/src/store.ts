@@ -70,6 +70,7 @@ export function openStore(file: string, onBroken: (id: string) => void = () => {
   const sql = {
     list: db.prepare('SELECT id, data FROM boards ORDER BY updated_at DESC'),
     get: db.prepare('SELECT id, data FROM boards WHERE id = ?'),
+    date: db.prepare('SELECT updated_at FROM boards WHERE id = ?'),
     save: db.prepare(
       `INSERT INTO boards (id, data, updated_at) VALUES (?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
@@ -118,6 +119,12 @@ export function openStore(file: string, onBroken: (id: string) => void = () => {
     getBoard(id: unknown): unknown {
       const row = sql.get.get(text(id, 'board id')) as { id: string; data: string } | undefined;
       return row ? parse(row) : null;
+    },
+
+    /** When the board was last changed, or null when it is not there. */
+    boardDate(id: unknown): string | null {
+      const row = sql.date.get(text(id, 'board id')) as { updated_at: string } | undefined;
+      return row?.updated_at ?? null;
     },
 
     saveBoard(board: unknown): void {

@@ -4,7 +4,9 @@
  */
 import { create } from 'zustand';
 import type { Board } from '@devbord/shared';
+import { watchSetting } from '../models/settings';
 import {
+  TEMPLATES_KEY,
   USER_TEMPLATES_MAX,
   TemplateStorageError,
   loadUserTemplates,
@@ -50,3 +52,4 @@ export const useTemplates = create<TemplatesState>((set, get) => ({
     set({ templates: next });
   },
 }));
+watchSetting(TEMPLATES_KEY, () => useTemplates.setState({ templates: loadUserTemplates() }));

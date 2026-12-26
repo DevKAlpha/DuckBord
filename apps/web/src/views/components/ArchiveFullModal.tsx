@@ -4,9 +4,9 @@
  * board they wanted to archive is archived.
  */
 import { MAX_ARCHIVED_BOARDS } from '@devbord/shared';
-import { Button, IconButton, Modal, confirm } from '../../design';
+import { Button, IconButton, Modal } from '../../design';
 import { archivedBoards, useBoardController } from '../../controllers/boardController';
-import { removeBoard } from '../../controllers/boardLifecycle';
+import { confirmRemoval, removeBoard } from '../../controllers/boardLifecycle';
 import { downloadBoardJson } from '../board/downloadBoard';
 import { dateFormat, useT } from '../../i18n';
 
@@ -54,9 +54,10 @@ export function ArchiveFullModal({
                 icon="trash"
                 label={t('common.deleteNamed', { name: b.name })}
                 onClick={async () => {
-                  const ok = await confirm(
+                  const ok = await confirmRemoval(
+                    b,
                     t('archiveFull.confirm', { archived: b.name, name: boardName }),
-                    { confirmLabel: t('archiveFull.confirmLabel'), danger: true },
+                    t('archiveFull.confirmLabel'),
                   );
                   if (!ok) return;
                   await removeBoard(b);

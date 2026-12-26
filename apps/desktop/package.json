@@ -9,7 +9,7 @@
   "homepage": "https://devkalpha.github.io/DuckBord/",
   "main": "dist/main.js",
   "scripts": {
-    "build": "esbuild src/main.ts src/preload.ts --bundle --platform=node --target=node22 --format=cjs --external:electron --sourcemap --outdir=dist",
+    "build": "esbuild src/main.ts src/preload.ts --bundle --platform=node --target=node22 --format=cjs --external:electron --sourcemap --outdir=dist && esbuild src/panelPage.ts --bundle --format=iife --target=chrome120 --minify --outfile=dist/panel.js",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "web": "npm run build -w @devbord/web -- --outDir ../desktop/web --emptyOutDir",

@@ -30,8 +30,8 @@ export class DesktopBoardRepository implements BoardRepository {
     return raw ? parse(raw) : null;
   }
 
-  save(board: Board): Promise<void> {
-    return this.bridge.boards.save(board);
+  save(board: Board, base?: string): Promise<boolean> {
+    return this.bridge.boards.save(board, base ?? null);
   }
 
   remove(id: string): Promise<void> {

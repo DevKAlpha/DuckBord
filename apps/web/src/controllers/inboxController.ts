@@ -8,6 +8,7 @@
  */
 import { create } from 'zustand';
 import { GITHUB_TITLE_MAX, newId } from '@devbord/shared';
+import { keepSetting, watchSetting } from '../models/settings';
 import { useBoardController } from './boardController';
 
 /** Ideas kept at most. */
@@ -52,7 +53,7 @@ function load(): readonly Idea[] {
 
 function store(ideas: readonly Idea[]) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(ideas));
+    keepSetting(KEY, JSON.stringify(ideas));
   } catch {
     /* storage blocked or full: the ideas last for this visit */
   }
@@ -111,3 +112,5 @@ export const useInbox = create<InboxState>((set, get) => {
     setHosted: (hosted) => set({ hosted }),
   };
 });
+// Ideas jotted down in another tab or view: kept, not written over.
+watchSetting(KEY, () => useInbox.setState({ ideas: load() }));

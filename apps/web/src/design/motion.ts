@@ -17,6 +17,8 @@
  *    list edge; effects reveal, blink or sparkle within the card instead.
  */
 
+import { keepSetting } from '../models/settings';
+
 type NavigatorHints = Navigator & {
   deviceMemory?: number;
   connection?: { saveData?: boolean };
@@ -53,7 +55,7 @@ export function setMotionLite(lite: boolean) {
   const level = lite ? 'lite' : 'full';
   document.documentElement.dataset.motion = level;
   try {
-    localStorage.setItem(MOTION_STORAGE_KEY, level);
+    keepSetting(MOTION_STORAGE_KEY, level);
   } catch {
     /* non-fatal: the choice lasts for this session only */
   }

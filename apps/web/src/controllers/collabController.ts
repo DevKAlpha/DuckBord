@@ -17,6 +17,7 @@ import type * as Y from 'yjs';
 import { create } from 'zustand';
 import { newShareKey, type Board } from '@devbord/shared';
 import type { CollabChannel, Presence } from '../models/collab';
+import { desktop } from '../models/desktop';
 import { useBoardController } from './boardController';
 import { useIdentity } from './identityController';
 import { t } from '../i18n';
@@ -147,7 +148,8 @@ export const useCollab = create<CollabState>((set, get) => {
         tr.changed.has(boardRoot) ||
         tr.changedParentTypes.has(boardRoot) ||
         tr.changed.has(membersRoot);
-      if (origin === 'remote' && touchesBoard) {
+      // 'view': from the other view of DuckBord on this computer (viewsController).
+      if ((origin === 'remote' || origin === 'view') && touchesBoard) {
         const read = readBoard(doc);
         const board = read && withKeys(read);
         if (board) {
@@ -283,13 +285,16 @@ export const useCollab = create<CollabState>((set, get) => {
   }
 });
 
+/** Where anyone can open DuckBord: the desktop app has an address only this computer knows. */
+const publicPage = () =>
+  desktop ? 'https://devkalpha.github.io/DuckBord/' : `${location.origin}${location.pathname}`;
+
 /** Edit link for a team board (the secret travels in the URL fragment, never to a server). */
-export const inviteLink = (board: Board) =>
-  `${location.origin}${location.pathname}#/join/${board.id}/${board.shareKey}`;
+export const inviteLink = (board: Board) => `${publicPage()}#/join/${board.id}/${board.shareKey}`;
 
 /** Read-only link (story 43): carries the view key, which can read but not sign. */
 export const watchLink = async (board: Board) => {
   const { viewKeyOf } = await import('../models/collab');
   const viewKey = board.viewKey ?? (board.shareKey ? await viewKeyOf(board.shareKey) : null);
-  return viewKey ? `${location.origin}${location.pathname}#/watch/${board.id}/${viewKey}` : null;
+  return viewKey ? `${publicPage()}#/watch/${board.id}/${viewKey}` : null;
 };

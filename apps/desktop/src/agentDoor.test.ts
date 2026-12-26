@@ -25,6 +25,7 @@ async function setup(options: Partial<DoorOptions> = {}) {
     catalog: '{"tools":[]}\n',
     allow: async () => true,
     answer,
+    panel: async (request) => ({ asked: request }),
     log,
     limits: { handshakeMs: 300, consentMs: 100 },
     ...options,
@@ -172,6 +173,22 @@ describe('the door of AI agents', () => {
     v.send({ id: 2, kind: 'tool', name: 'boards_list' });
     expect(await v.read()).toMatchObject({ ok: false });
     expect(answer).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers the page of Terminal_Duck under the same yes, and never as an agent', async () => {
+    let allowed = true;
+    const { address, key, answer } = await setup({ allow: async () => allowed });
+    const v = await enter(address, key, 'Terminal_Duck');
+    v.send({ id: 1, kind: 'page', name: 'page', args: { path: '/' } });
+    expect(await v.read()).toMatchObject({ ok: true, data: { asked: { path: '/' } } });
+    allowed = false;
+    v.send({ id: 2, kind: 'page', name: 'page', args: { path: '/' } });
+    expect(await v.read()).toMatchObject({ ok: false });
+    // What the desktop app asks its own window for cannot come from outside.
+    allowed = true;
+    v.send({ id: 3, kind: 'panel', name: 'start', args: {} });
+    expect(await v.read()).toMatchObject({ ok: false });
+    expect(answer).not.toHaveBeenCalled();
   });
 
   it('changes its key on every start and leaves nothing behind', async () => {

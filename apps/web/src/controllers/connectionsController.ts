@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import type { Board } from '@devbord/shared';
 import { getToken, signIn, signOut, type AccountId } from '../integrations/accounts';
 import { moveMessage, postToSlack, readSlack } from '../integrations/slack';
+import { desktop } from '../models/desktop';
 import { t } from '../i18n';
 
 interface ConnectionsState {
@@ -46,28 +47,37 @@ export const useConnections = create<ConnectionsState>((set) => ({
   refresh: () => set({ signedIn: readSignedIn() }),
 }));
 
+/** Cards that changed column, as the notice tells it. */
+export type CardsMoved = Parameters<typeof moveMessage>[0];
+
 /**
- * Tells the board's Slack channel (if it has one) that cards are about to
- * change column. Takes the board *before* the move, so cards already in the
- * target column are left out. Fire-and-forget: a failed notice never blocks
- * the move.
+ * Tells the board's Slack channel, if it has one. Fire-and-forget: a failed
+ * notice never blocks the move. The channel is only in DuckBord's window, so
+ * the panel of Terminal_Duck leaves it to it.
+ */
+export function tellSlack(boardId: string, move: CardsMoved) {
+  if (desktop?.panel) return desktop.panel.errand({ do: 'moved', boardId, move });
+  const config = readSlack(boardId);
+  if (!config || (config.notify === 'done' && !move.done)) return;
+  void postToSlack(config.webhook, moveMessage(move)).catch(() => undefined);
+}
+
+/**
+ * Tells the board's Slack channel that cards are about to change column. Takes
+ * the board *before* the move, so cards already in the target column are left out.
  */
 export function announceMove(board: Board, cardIds: string[], toColumnId: string) {
-  const config = readSlack(board.id);
-  if (!config) return;
   const index = board.columns.findIndex((c) => c.id === toColumnId);
   const to = board.columns[index];
   if (!to) return;
   // The last column is "done", the same rule the board uses for its celebration.
   const done = index === board.columns.length - 1;
-  if (config.notify === 'done' && !done) return;
   const ids = new Set(cardIds);
   const cards = board.columns.flatMap((col) =>
-    col.id === toColumnId ? [] : col.cards.filter((c) => ids.has(c.id)),
+    col.id === toColumnId
+      ? []
+      : col.cards.filter((c) => ids.has(c.id)).map(({ title, number }) => ({ title, number })),
   );
   if (cards.length === 0) return;
-  void postToSlack(
-    config.webhook,
-    moveMessage({ boardName: board.name, cards, to: to.title, done }),
-  ).catch(() => undefined);
+  tellSlack(board.id, { boardName: board.name, cards, to: to.title, done });
 }

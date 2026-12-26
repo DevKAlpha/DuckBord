@@ -79,7 +79,7 @@ let acting: string | null = null;
  * the team work the same. Synchronous on purpose: nothing the person does can
  * slip in between and be signed by the agent.
  */
-export function actingAs<T>(agent: string, run: () => T): T {
+export function actingAs<T>(agent: string | null, run: () => T): T {
   const before = acting;
   acting = agent;
   try {
@@ -96,6 +96,9 @@ export function actingAs<T>(agent: string, run: () => T): T {
  */
 const actor = (board: Board): ops.Actor =>
   acting ?? (board.mode === 'team' ? useIdentity.getState().name.trim() || null : null);
+
+/** A change to a board: from the board as it is to the board as it stays. */
+type Change = (board: Board) => Board;
 
 /** Writes on their way to storage (see whenSaved). */
 const saving = new Set<Promise<void>>();
@@ -165,9 +168,15 @@ export interface BoardState {
   createBoard: (input: NewBoardInput) => Promise<Board>;
   /**
    * Stores a board that changed elsewhere (a teammate, via the collaboration
-   * layer): inserts or replaces it and persists it locally.
+   * layer): inserts or replaces it and persists it locally. `again` makes it
+   * from the stored board when the other view changed that one meanwhile.
    */
-  receiveBoard: (board: Board) => void;
+  receiveBoard: (board: Board, again?: (stored: Board) => Board) => void;
+  /**
+   * The other view of DuckBord on this computer (the window, or the panel of
+   * Terminal_Duck) saved or deleted this board: shows it as it is stored now.
+   */
+  readAgain: (boardId: string) => Promise<void>;
   /**
    * This device's access to a team board (story 43): a new secret after the
    * links are regenerated, an edit link opened by an observer, or a new watch
@@ -282,9 +291,74 @@ export interface BoardState {
  */
 export function createBoardController(repo: BoardRepository) {
   return create<BoardState>((set, get) => {
-    /** Persists a board. Failures are surfaced in state but never lose the optimistic update. */
-    const persist = (board: Board) => {
-      const write = repo.save(board).catch((e: unknown) => {
+    const boardNow = (id: string) => get().boards.find((b) => b.id === id);
+    const show = (board: Board) =>
+      set({ boards: get().boards.map((b) => (b.id === board.id ? board : b)) });
+
+    /**
+     * What each board still has to save: the changes themselves, to make them
+     * again if the other view of DuckBord changed the board first (see
+     * makeAgain). `busy` while that happens; `stale` when the other view
+     * changed it and this one has yet to read it.
+     */
+    interface Unsaved {
+      changes: Change[];
+      busy: boolean;
+      stale: boolean;
+    }
+    const unsaved = new Map<string, Unsaved>();
+    const unsavedOf = (id: string): Unsaved => {
+      let entry = unsaved.get(id);
+      if (!entry) unsaved.set(id, (entry = { changes: [], busy: false, stale: false }));
+      return entry;
+    };
+
+    /**
+     * The other view got there first: the pending changes are made again on the
+     * board it left, so both stay. A board it deleted stays deleted.
+     */
+    const makeAgain = async (id: string, entry: Unsaved): Promise<void> => {
+      entry.busy = true;
+      try {
+        for (;;) {
+          entry.stale = false;
+          const stored = await repo.get(id);
+          if (!stored) {
+            entry.changes = [];
+            set({ boards: get().boards.filter((b) => b.id !== id) });
+            return;
+          }
+          const count = entry.changes.length;
+          const next = entry.changes.reduce((board, change) => change(board), stored);
+          show(next);
+          if (next !== stored && !(await repo.save(next, stored.updatedAt))) continue;
+          entry.changes.splice(0, count);
+          if (!entry.changes.length && !entry.stale) return;
+        }
+      } finally {
+        entry.busy = false;
+      }
+    };
+
+    /**
+     * Persists a board. Failures are surfaced in state but never lose the optimistic update.
+     * `base` is the board before the change, and `change` how to make it again on another one.
+     */
+    const persist = (board: Board, base?: Board, change: Change = () => board) => {
+      const entry = unsavedOf(board.id);
+      entry.changes.push(change);
+      // makeAgain takes this one too.
+      if (entry.busy) return Promise.resolve();
+      const save = async () => {
+        const saved = await repo.save(board, base?.updatedAt);
+        // An earlier change was refused, and this one was made again with it.
+        if (entry.busy || !entry.changes.includes(change)) return;
+        if (!saved) return makeAgain(board.id, entry);
+        // With the ones before it: this board has them all, even one that failed to save.
+        entry.changes.splice(0, entry.changes.indexOf(change) + 1);
+        if (!entry.changes.length && entry.stale) await makeAgain(board.id, entry);
+      };
+      const write = save().catch((e: unknown) => {
         console.error('[devbord] Failed to save board', e);
         set({ error: t('errors.save') });
       });
@@ -299,25 +373,37 @@ export function createBoardController(repo: BoardRepository) {
       /** For boards linked to GitHub: what to write to the Project. */
       toGithub?: (next: Board) => GithubOp[],
     ) => {
-      const current = get().boards.find((b) => b.id === boardId);
+      const current = boardNow(boardId);
       // Archived boards are read-only, and so are watched team boards (story 43):
       // every edit stops here.
       if (!current || current.archivedAt || ops.isObserver(current)) return;
       // Recurring cards (story 47) come back when any change takes them to the
       // last column: a drag, the keyboard, an automation or a card button.
-      const next = ops.applyRecurrence(current, op(current), ops.localDay(), actor(current));
+      const by = acting;
+      const change: Change = (board) =>
+        board.archivedAt
+          ? board
+          : actingAs(by, () => ops.applyRecurrence(board, op(board), ops.localDay(), actor(board)));
+      const next = change(current);
       if (next === current) return; // no-op operations return the same reference
-      set({ boards: get().boards.map((b) => (b.id === boardId ? next : b)) });
-      void persist(next);
+      show(next);
+      void persist(next, current, change);
       // Mirror cards (story 41): the family in other boards follows the change.
       for (const other of ops.syncMirrors(get().boards, current, next)) {
-        set({ boards: get().boards.map((b) => (b.id === other.id ? other : b)) });
-        void persist(other);
+        const before = boardNow(other.id);
+        show(other);
+        void persist(other, before, (board) => ops.syncMirrors([board], current, next)[0] ?? board);
       }
       if (next.github && toGithub && githubSink) {
         const out = toGithub(next);
         if (out.length) githubSink(next, out);
       }
+    };
+    /** Tells the board's Slack channel, once, before the cards move. */
+    const tellMove = (boardId: string, cardIds: string[], toColumnId: string) => {
+      const board = boardNow(boardId);
+      if (board && !board.archivedAt && !ops.isObserver(board))
+        announceMove(board, cardIds, toColumnId);
     };
     /**
      * Column structure of a linked board is the Project's Status field, edited
@@ -357,19 +443,30 @@ export function createBoardController(repo: BoardRepository) {
         return board;
       },
 
-      receiveBoard: (board) => {
-        const local = get().boards.find((b) => b.id === board.id);
+      receiveBoard: (board, again) => {
+        const local = boardNow(board.id);
         // Archived: nothing from a teammate or GitHub changes it any more.
         if (local?.archivedAt) return;
         // A new board (team invite) needs room under MAX_ACTIVE_BOARDS.
         if (!local && !canAddBoard(get().boards)) return;
-        const exists = Boolean(local);
-        set({
-          boards: exists
-            ? get().boards.map((b) => (b.id === board.id ? board : b))
-            : [board, ...get().boards],
-        });
-        void persist(board);
+        if (local) show(board);
+        else set({ boards: [board, ...get().boards] });
+        void persist(board, local, again);
+      },
+
+      readAgain: async (boardId) => {
+        const entry = unsavedOf(boardId);
+        entry.stale = true;
+        // With changes on their way, it is read after them (see persist).
+        if (entry.busy || entry.changes.length) return;
+        const stored = await repo.get(boardId);
+        if (entry.busy || entry.changes.length) return;
+        entry.stale = false;
+        const local = boardNow(boardId);
+        if (!stored) set({ boards: get().boards.filter((b) => b.id !== boardId) });
+        else if (!local) set({ boards: [stored, ...get().boards] });
+        else if (local.updatedAt !== stored.updatedAt || local.shareKey !== stored.shareKey)
+          show(stored);
       },
 
       setTeamKeys: (boardId, keys) => {
@@ -377,12 +474,13 @@ export function createBoardController(repo: BoardRepository) {
         if (!local || local.mode !== 'team' || local.archivedAt) return;
         if (local.shareKey === keys.shareKey && local.viewKey === keys.viewKey) return;
         const next = { ...local, ...keys };
-        set({ boards: get().boards.map((b) => (b.id === boardId ? next : b)) });
-        void persist(next);
+        show(next);
+        void persist(next, local, (board) => ({ ...board, ...keys }));
       },
 
       deleteBoard: async (boardId) => {
         set({ boards: get().boards.filter((b) => b.id !== boardId) });
+        unsaved.delete(boardId);
         await repo.remove(boardId);
       },
 
@@ -417,13 +515,17 @@ export function createBoardController(repo: BoardRepository) {
       setColumnColor: (id, columnId, color) =>
         mutate(id, (b) => ops.setColumnColor(b, columnId, color)),
 
-      addCard: (id, columnId, title, { index, ...extra } = {}) =>
-        title.trim() &&
+      addCard: (id, columnId, title, { index, ...extra } = {}) => {
+        if (!title.trim()) return;
+        const cardId = ops.newId();
         mutate(
           id,
           (b) => {
             // New cards start from the board template (e.g. the Scrum user story).
-            const card = ops.createCard(title, { description: b.cardTemplate ?? '', ...extra });
+            const card = {
+              ...ops.createCard(title, { description: b.cardTemplate ?? '', ...extra }),
+              id: cardId,
+            };
             // GitHub places new items last, so a linked board does too.
             const placed = ops.addNewCard(b, columnId, card, b.github ? undefined : index);
             const created = ops.recordActivity(placed, [card.id], {
@@ -442,7 +544,8 @@ export function createBoardController(repo: BoardRepository) {
               description: b.cardTemplate ?? '',
             },
           ],
-        ),
+        );
+      },
       updateCard: (id, cardId, patch, ai = []) => {
         const board = get().boards.find((b) => b.id === id);
         const before = board ? ops.findCard(board, cardId)?.card : undefined;
@@ -489,28 +592,24 @@ export function createBoardController(repo: BoardRepository) {
         mutate(id, (b) => ops.addComment(b, cardId, text, actor(b))),
       removeComment: (id, cardId, commentId) =>
         mutate(id, (b) => ops.removeComment(b, cardId, commentId)),
-      moveCard: (id, cardId, toColumnId, toIndex) =>
+      moveCard: (id, cardId, toColumnId, toIndex) => {
+        tellMove(id, [cardId], toColumnId);
         mutate(
           id,
-          (b) => {
-            announceMove(b, [cardId], toColumnId);
-            return automate(
-              b,
-              ops.recordMoves(b, ops.moveCard(b, cardId, toColumnId, toIndex), actor(b)),
-            );
-          },
+          (b) =>
+            automate(b, ops.recordMoves(b, ops.moveCard(b, cardId, toColumnId, toIndex), actor(b))),
           (next) => moveOps(next, [cardId]),
-        ),
-      moveCards: (id, cardIds, toColumnId, toIndex) =>
+        );
+      },
+      moveCards: (id, cardIds, toColumnId, toIndex) => {
+        tellMove(id, cardIds, toColumnId);
         mutate(
           id,
-          (b) => {
-            announceMove(b, cardIds, toColumnId);
-            return automate(
+          (b) =>
+            automate(
               b,
               ops.recordMoves(b, ops.moveCards(b, cardIds, toColumnId, toIndex), actor(b)),
-            );
-          },
+            ),
           // Board order, so each card lands after the one placed before it.
           (next) =>
             moveOps(
@@ -519,7 +618,8 @@ export function createBoardController(repo: BoardRepository) {
                 .flatMap((c) => c.cards.map((card) => card.id))
                 .filter((cid) => cardIds.includes(cid)),
             ),
-        ),
+        );
+      },
       importCards: ({ boardId, columnId, sourceBoardId, cardIds, move }) => {
         const source = get().boards.find((b) => b.id === sourceBoardId);
         if (!source || sourceBoardId === boardId || linked(boardId)) return;
@@ -566,8 +666,11 @@ export function createBoardController(repo: BoardRepository) {
           if (!current || current.archivedAt || ops.isObserver(current)) continue;
           // A new date: teammates and other tabs take it as the latest change.
           const next = { ...board, updatedAt: new Date().toISOString() };
-          set({ boards: get().boards.map((b) => (b.id === board.id ? next : b)) });
-          void persist(next);
+          show(next);
+          // What is undone must not come back if the other view changed the board
+          // meanwhile: then the board stays as that view left it.
+          unsavedOf(board.id).changes = [];
+          void persist(next, current, (stored) => stored);
         }
       },
       runSchedules: (id) =>
