@@ -1,8 +1,8 @@
 {
   "name": "@devbord/desktop",
   "productName": "DuckBord",
-  "version": "0.2.2",
-  "displayVersion": "0.2C-pre",
+  "version": "0.2.3",
+  "displayVersion": "0.2A",
   "private": true,
   "description": "DuckBord para escritorio (Windows, macOS y Linux): la app web dentro de Electron, con los tableros guardados en SQLite en el equipo.",
   "author": "DevKAlpha",
